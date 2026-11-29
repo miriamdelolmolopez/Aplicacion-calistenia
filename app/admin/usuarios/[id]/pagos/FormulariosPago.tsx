@@ -5,7 +5,7 @@ import type { Estado } from "../../../acciones";
 import styles from "../../../admin.module.css";
 import AyudaI from "../../../comunes/AyudaI";
 import { euros } from "@/lib/formato";
-import { anularPagoPersona, cambiarVencimiento, cobrarTodasPendientes, editarPago, cobrarPendiente, guardarPrecioPersonalizado, pagoGuiado, pagoManual, quitarPrecioPersonalizado } from "./acciones";
+import { anularPagoPersona, editarCuota, cobrarTodasPendientes, editarPago, cobrarPendiente, guardarPrecioPersonalizado, pagoGuiado, pagoManual, quitarPrecioPersonalizado } from "./acciones";
 import estilos from "./pagosPersona.module.css";
 
 export type FormaOpcion = { clave: string; nombre: string };
@@ -32,6 +32,8 @@ export type FilaPagoPersona = {
   cuota: string | null; // «Cuota 2 de 3»
   cubreDesde: string | null; // AAAA-MM-DD
   cubreHasta: string | null;
+  cuotaN: number | null;
+  cuotasTotal: number | null;
 };
 
 type Plazo = { importe: string; descuento: string; vence: string; desde: string; hasta: string; pagada: boolean };
@@ -406,19 +408,47 @@ function FormCobrar({ userId, pagoId, formas, hoy, ahora, metodoActual }: { user
   );
 }
 
-function FormVence({ userId, pagoId, vence }: { userId: string; pagoId: string; vence: string | null }) {
-  const [estado, accion, pendiente] = useActionState<Estado, FormData>(cambiarVencimiento, {});
+function FormCuota({ userId, pago }: { userId: string; pago: FilaPagoPersona }) {
+  const [estado, accion, pendiente] = useActionState<Estado, FormData>(editarCuota, {});
+  const id = `cu-${pago.id}`;
   return (
     <form action={accion} className={styles.formularioInterno}>
       <input type="hidden" name="userId" value={userId} />
-      <input type="hidden" name="pagoId" value={pagoId} />
-      <div className={styles.campo}>
-        <label htmlFor={`ve-${pagoId}`}>Vence el</label>
-        <input id={`ve-${pagoId}`} name="vence" type="date" defaultValue={vence ?? ""} required />
+      <input type="hidden" name="pagoId" value={pago.id} />
+      <div className={estilos.dos}>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-vence`}>Vence el <AyudaI texto="El día en que tiene que pagar esta cuota. Te avisamos ese día. Déjalo vacío si no tiene vencimiento." /></label>
+          <input id={`${id}-vence`} name="vence" type="date" defaultValue={pago.vence ?? ""} />
+        </div>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-periodo`}>Corresponde al mes <AyudaI texto="El mes al que cuenta este pago en tus informes (normalmente el mes en que se paga). Formato AAAA-MM, por ejemplo 2026-12." /></label>
+          <input id={`${id}-periodo`} name="periodo" type="month" defaultValue={pago.periodo ?? ""} placeholder="AAAA-MM" />
+        </div>
+      </div>
+      <div className={estilos.dos}>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-desde`}>Cubre desde</label>
+          <input id={`${id}-desde`} name="desde" type="date" defaultValue={pago.cubreDesde ?? ""} />
+        </div>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-hasta`}>hasta</label>
+          <input id={`${id}-hasta`} name="hasta" type="date" defaultValue={pago.cubreHasta ?? ""} />
+        </div>
+      </div>
+      <div className={estilos.dos}>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-n`}>Cuota número <AyudaI texto="Si es una cuota de un pago a plazos: qué número es (por ejemplo 2) y cuántas hay en total (por ejemplo 3). Déjalo vacío si es un pago normal." /></label>
+          <input id={`${id}-n`} name="cuotaN" type="number" min={1} max={24} defaultValue={pago.cuotaN ?? ""} />
+        </div>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-t`}>de (total)</label>
+          <input id={`${id}-t`} name="cuotasTotal" type="number" min={1} max={24} defaultValue={pago.cuotasTotal ?? ""} />
+        </div>
       </div>
       <button type="submit" className={styles.boton} disabled={pendiente}>
-        {pendiente ? "Guardando…" : "Guardar vencimiento"}
+        {pendiente ? "Guardando…" : "Guardar la cuota"}
       </button>
+      <span className={styles.ayuda}>No cambia el importe, el cobro ni las facturas.</span>
       <Mensajes estado={estado} />
     </form>
   );
@@ -562,10 +592,10 @@ export function HistorialPersona({ userId, pagos, formas, hoy, ahora, abrirEdita
               <FormCobrar userId={userId} pagoId={p.id} formas={formas} hoy={hoy} ahora={ahora} metodoActual={p.metodo} />
             </details>
           )}
-          {p.estado === "pendiente" && p.vence && (
+          {(p.estado === "pendiente" || (p.estado === "pagado" && (p.cuota || p.vence))) && (
             <details>
-              <summary className={styles.ayuda}>Cambiar vencimiento</summary>
-              <FormVence userId={userId} pagoId={p.id} vence={p.vence} />
+              <summary className={styles.ayuda}>Editar cuota</summary>
+              <FormCuota userId={userId} pago={p} />
             </details>
           )}
           {p.estado === "anulado" && p.tieneFactura && (

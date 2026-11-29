@@ -461,22 +461,43 @@ export async function cobrarTodasPendientes(_previo: Estado, formData: FormData)
   return { mensaje: cobrados === lista.length ? `Cobrados los ${cobrados} pagos pendientes.` : `Se han cobrado ${cobrados} de ${lista.length} pagos pendientes. Revisa el resto en el historial.` };
 }
 
-// Cambiar la fecha de vencimiento de un pago pendiente (por ejemplo, si la persona pide pagar unos días más tarde).
-export async function cambiarVencimiento(_previo: Estado, formData: FormData): Promise<Estado> {
+// Editar una cuota: vencimiento, periodo que cubre, mes al que corresponde y «cuota X de Y». No toca el importe, el cobro ni las facturas.
+// Sirve para pagos pendientes y para cuotas ya cobradas (solo cambia las fechas y las etiquetas).
+export async function editarCuota(_previo: Estado, formData: FormData): Promise<Estado> {
   await requireAdmin("usuarios");
   const userId = String(formData.get("userId") ?? "");
   const pagoId = String(formData.get("pagoId") ?? "");
   const vence = String(formData.get("vence") ?? "").trim();
+  const desde = String(formData.get("desde") ?? "").trim();
+  const hasta = String(formData.get("hasta") ?? "").trim();
+  const periodo = String(formData.get("periodo") ?? "").trim();
+  const cuotaN = String(formData.get("cuotaN") ?? "").trim();
+  const cuotasTotal = String(formData.get("cuotasTotal") ?? "").trim();
   if (!UUID.test(userId) || !UUID.test(pagoId)) return { error: "No se ha encontrado ese pago." };
-  if (!instanteMadrid(vence, "00:00")) return { error: "La fecha de vencimiento no es válida." };
+  if (vence && !instanteMadrid(vence, "00:00")) return { error: "La fecha de vencimiento no es válida." };
+  const d = desde ? instanteMadrid(desde, "00:00") : null;
+  const h = hasta ? instanteMadrid(hasta, "00:00") : null;
+  if ((desde && !d) || (hasta && !h)) return { error: "Las fechas del periodo no son válidas." };
+  if (d && h && h.getTime() < d.getTime()) return { error: "El periodo tiene que acabar después de empezar." };
+  if (periodo && !MES.test(periodo)) return { error: "El mes al que corresponde no es válido." };
+  let n: number | null = null;
+  let total: number | null = null;
+  if (cuotaN || cuotasTotal) {
+    n = Number(cuotaN);
+    total = Number(cuotasTotal);
+    if (!Number.isInteger(n) || !Number.isInteger(total) || n < 1 || total < 1 || total > 24 || n > total) return { error: "«Cuota X de Y» no es válido (X no puede ser mayor que Y)." };
+  }
 
   const admin = createAdminClient();
   const { data: p } = await admin.from("pagos").select("id, user_id, estado").eq("id", pagoId).maybeSingle();
-  if (!p || p.user_id !== userId || p.estado !== "pendiente") return { error: "Solo se puede cambiar el vencimiento de un pago pendiente." };
-  const { error } = await admin.from("pagos").update({ vence_en: vence }).eq("id", pagoId);
-  if (error) return { error: "No se ha podido guardar el vencimiento." };
+  if (!p || p.user_id !== userId) return { error: "No se ha encontrado ese pago." };
+  if (p.estado === "anulado") return { error: "Un pago anulado no se puede editar." };
+  const cambios: Record<string, unknown> = { vence_en: vence || null, cubre_desde: desde || null, cubre_hasta: hasta || null, cuota_n: n, cuotas_total: total };
+  if (periodo) cambios.periodo = periodo;
+  const { error } = await admin.from("pagos").update(cambios).eq("id", pagoId);
+  if (error) return { error: "No se han podido guardar los cambios." };
   // Si estaba pausada por este retraso, al cambiar la fecha puede volver a activarse.
   await admin.rpc("refrescar_bonos", { p_user: userId });
   refrescar(userId);
-  return { mensaje: "Vencimiento cambiado." };
+  return { mensaje: "Cuota guardada." };
 }

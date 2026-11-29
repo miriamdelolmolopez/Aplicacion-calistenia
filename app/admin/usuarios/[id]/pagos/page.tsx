@@ -111,6 +111,8 @@ export default async function PagosPersona({ params, searchParams }: { params: P
       vence: x.vence_en,
       cubreDesde: x.cubre_desde,
       cubreHasta: x.cubre_hasta,
+      cuotaN: x.cuota_n,
+      cuotasTotal: x.cuotas_total,
       cuota: x.cuotas_total && x.cuotas_total > 1 ? `Cuota ${x.cuota_n ?? 1} de ${x.cuotas_total}` : null,
     };
   });
