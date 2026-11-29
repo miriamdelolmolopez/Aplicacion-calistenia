@@ -105,7 +105,8 @@ async function crearCuotas(admin: ReturnType<typeof createAdminClient>, p: { use
     const bruto = aCentimos(plazo.importe);
     const d = plazo.descuento ? descuentos.find((x) => x.id === plazo.descuento) : undefined;
     const rebaja = d ? rebajaDe(d, bruto) : 0;
-    const periodo = (plazo.desde || plazo.vence).slice(0, 7);
+    // El mes al que corresponde cada cuota es el de su vencimiento (cuando se paga), igual que en la primera.
+    const periodo = plazo.vence.slice(0, 7);
     const { data: nuevo, error } = await admin
       .from("pagos")
       .insert({ user_id: p.userId, bono_id: p.bonoId, importe_centimos: bruto - rebaja, importe_original_centimos: bruto, descuento_centimos: rebaja, descuento_id: d ? d.id : null, metodo: p.metodo, estado: "pendiente", periodo, vence_en: plazo.vence, cubre_desde: plazo.desde || null, cubre_hasta: plazo.hasta || null, cuota_n: i + 1, cuotas_total: total })
