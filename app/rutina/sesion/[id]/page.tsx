@@ -169,7 +169,7 @@ export default function Sesion() {
         {t.minAprox.replace("{n}", String(minutosEstimados(datos.items)))}
       </p>
 
-      {datos.foto && <div style={{ height: 150, margin: "0 0 14px", borderRadius: 18, ...fotoEncajada(datos.foto) }} role="img" aria-label={datos.nombre} />}
+      {datos.foto && <div style={{ height: 150, width: "100%", maxWidth: 360, margin: "0 0 14px", borderRadius: 18, ...fotoEncajada(datos.foto) }} role="img" aria-label={datos.nombre} />}
 
       <ol className={estilos.lista}>
         {datos.items.map((it, pos) => {
