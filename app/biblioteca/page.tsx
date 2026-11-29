@@ -13,6 +13,7 @@ import estilos from "./biblioteca.module.css";
 import Medidor from "./Medidor";
 import { CATEGORIAS } from "@/lib/ejercicios";
 import { createClient } from "@/lib/supabase/client";
+import { imagenDeEjercicio } from "@/lib/video";
 
 type Fila = {
   id: string;
@@ -20,6 +21,8 @@ type Fila = {
   nombre_en: string | null;
   categoria: string;
   foto_url: string | null;
+  video_url: string | null;
+  videos: unknown;
   dificultad: string | null;
   ejercicio_materiales: { materiales: { nombre: string; nombre_en: string | null } | null }[];
 };
@@ -37,7 +40,7 @@ export default function Biblioteca() {
   useEffect(() => {
     createClient()
       .from("ejercicios")
-      .select("id, nombre, nombre_en, categoria, foto_url, dificultad, ejercicio_materiales(materiales(nombre, nombre_en))")
+      .select("id, nombre, nombre_en, categoria, foto_url, video_url, videos, dificultad, ejercicio_materiales(materiales(nombre, nombre_en))")
       .eq("activo", true)
       .order("nombre")
       .then(({ data }) => setLista((data ?? []) as unknown as Fila[]));
@@ -81,7 +84,7 @@ export default function Biblioteca() {
           const materiales = e.ejercicio_materiales.map((m) => (en && m.materiales?.nombre_en) || m.materiales?.nombre).filter(Boolean);
           return (
             <Link key={e.id} href={`/biblioteca/${e.id}`} className={estilos.tarjeta}>
-              <span className={estilos.foto} style={e.foto_url ? fotoEncajada(e.foto_url) : undefined} />
+              <span className={estilos.foto} style={imagenDeEjercicio(e) ? fotoEncajada(imagenDeEjercicio(e) as string) : undefined} />
               <span className={estilos.texto}>
                 <strong>{nombre(e)}</strong>
                 <small>

@@ -76,6 +76,7 @@ export type CatalogoEjercicio = {
   musculos: { musculo: string; rol: string }[];
   materiales: string[];
   foto_url?: string | null;
+  portada?: string | null; // la ilustración o, si no la tiene, la portada de su vídeo
 };
 
 export type ItemRutina = {

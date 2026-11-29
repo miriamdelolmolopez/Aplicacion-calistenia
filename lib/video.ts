@@ -71,3 +71,27 @@ export function analizarVideo(texto: string): Video | null {
 
   return null;
 }
+
+// Portada (imagen fija) de un vídeo de YouTube o de Google Drive, para usarla cuando un ejercicio no tiene ilustración.
+// Los vídeos subidos a la propia app no tienen portada: devuelve null.
+export function portadaDeVideo(texto?: string | null): string | null {
+  if (!texto) return null;
+  const v = analizarVideo(texto);
+  if (!v) return null;
+  if (v.origen === "youtube") {
+    const id = v.enlace.match(/youtu\.be\/([\w-]{11})/)?.[1];
+    return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
+  }
+  if (v.origen === "drive") {
+    const id = v.enlace.match(/\/file\/d\/([\w-]+)/)?.[1];
+    return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w800` : null;
+  }
+  return null;
+}
+
+// Imagen que representa a un ejercicio: su ilustración y, si no tiene, la portada de su primer vídeo.
+export function imagenDeEjercicio(e: { foto_url?: string | null; video_url?: string | null; videos?: unknown }): string | null {
+  if (e.foto_url) return e.foto_url;
+  const lista = Array.isArray(e.videos) ? (e.videos as { url?: string }[]) : [];
+  return portadaDeVideo(lista[0]?.url ?? e.video_url ?? null);
+}

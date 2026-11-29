@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { imagenDeEjercicio } from "@/lib/video";
 import styles from "../../admin.module.css";
 import {
   Constructor,
@@ -66,7 +67,7 @@ export default async function EditarRutina({ params }: { params: Promise<{ id: s
     .maybeSingle(),
     db
       .from("ejercicios")
-      .select("id, nombre, categoria, tipo, activo, foto_url, ejercicio_musculos(musculo, rol), ejercicio_materiales(materiales(nombre))")
+      .select("id, nombre, categoria, tipo, activo, foto_url, video_url, videos, ejercicio_musculos(musculo, rol), ejercicio_materiales(materiales(nombre))")
       .order("nombre"),
     db.from("profiles").select("id, nombre, apellidos, email, rol").in("rol", ["alumno", "invitado"]).order("nombre"),
     db.from("bonos").select("user_id").eq("servicio", "online").eq("estado", "activo"),
@@ -77,7 +78,7 @@ export default async function EditarRutina({ params }: { params: Promise<{ id: s
   if (ejerciciosRespuesta.error || !ejerciciosDatos) {
     const segundo = await db
       .from("ejercicios")
-      .select("id, nombre, categoria, tipo, activo, foto_url, ejercicio_musculos(musculo, rol), ejercicio_materiales(materiales(nombre))")
+      .select("id, nombre, categoria, tipo, activo, foto_url, video_url, videos, ejercicio_musculos(musculo, rol), ejercicio_materiales(materiales(nombre))")
       .order("nombre");
     if (segundo.error || !segundo.data) throw new Error("No se han podido cargar los ejercicios.");
     ejerciciosDatos = segundo.data;
@@ -127,6 +128,7 @@ export default async function EditarRutina({ params }: { params: Promise<{ id: s
       tipo: e.tipo,
       activo: e.activo,
       foto_url: e.foto_url,
+      portada: imagenDeEjercicio(e),
       musculos: e.ejercicio_musculos,
       materiales: e.ejercicio_materiales.map((m) => m.materiales?.nombre ?? "").filter(Boolean),
     }),
