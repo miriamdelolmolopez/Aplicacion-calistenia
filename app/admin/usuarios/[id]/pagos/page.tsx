@@ -86,9 +86,10 @@ export default async function PagosPersona({ params, searchParams }: { params: P
   const totalPendiente = pendientes.reduce((n, x) => n + x.importe, 0);
 
   const { data: facturasDatos } = pagos.length
-    ? await admin.from("facturas").select("pago_id").eq("tipo", "normal").in("pago_id", pagos.map((x) => x.id))
+    ? await admin.from("facturas").select("id, pago_id, tipo, serie, anio, numero, emitida_en").in("pago_id", pagos.map((x) => x.id))
     : { data: [] };
-  const conFactura = new Set(((facturasDatos ?? []) as { pago_id: string }[]).map((f) => f.pago_id));
+  const listaFacturas = (facturasDatos ?? []) as { id: string; pago_id: string; tipo: string; serie: string; anio: number; numero: number; emitida_en: string }[];
+  const conFactura = new Set(listaFacturas.filter((f) => f.tipo === "normal").map((f) => f.pago_id));
 
   const filas: FilaPagoPersona[] = pagos.map((x) => {
     const concepto = x.bonos?.tipos_bono?.nombre ?? x.nota ?? "Pago suelto";
@@ -108,6 +109,9 @@ export default async function PagosPersona({ params, searchParams }: { params: P
       dia: claveDia(cuando),
       hora: textoHora(cuando),
       tieneFactura: conFactura.has(x.id),
+      facturas: listaFacturas
+        .filter((f) => f.pago_id === x.id)
+        .map((f) => ({ id: f.id, numero: `${f.serie}-${f.anio}-${String(f.numero).padStart(3, "0")}`, rectificativa: f.tipo === "rectificativa", fecha: claveDia(f.emitida_en) })),
       vence: x.vence_en,
       cubreDesde: x.cubre_desde,
       cubreHasta: x.cubre_hasta,

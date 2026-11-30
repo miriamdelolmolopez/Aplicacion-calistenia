@@ -20,12 +20,12 @@ export type FilaPago = {
   descuento: number; // céntimos
   metodo: string;
   metodoNombre: string;
-  estado: string; // pagado | pendiente | anulado
+  estado: string; // pagado | pendiente | anulado | rectificativa
   fecha: string; // instante ISO (cuándo se cobró, o cuándo se creó si sigue pendiente)
-  facturas: { numero: string; enlace: string }[]; // facturas de este pago (la normal y, si se anuló, la rectificativa)
+  facturas: { numero: string; enlace: string }[]; // la factura de esta línea (en la línea «rectificativa», la rectificativa)
 };
 
-const ESTADOS: Record<string, string> = { pagado: "Cobrado", pendiente: "Pendiente", anulado: "Anulado" };
+const ESTADOS: Record<string, string> = { pagado: "Cobrado", pendiente: "Pendiente", anulado: "Anulado", rectificativa: "Rectificativa" };
 
 function fechaHora(iso: string): string {
   return new Date(iso).toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" });
@@ -40,7 +40,7 @@ function paraWhatsapp(tel: string): string {
 // Un pago con sus iconos a la derecha: editar, perfil, factura o recibo y contactar.
 function FilaDePago({ p }: { p: FilaPago }) {
   const [contactando, setContactando] = useState(false);
-  const factura = p.estado === "anulado" ? (p.facturas.find((f) => f.numero.startsWith("FSR")) ?? p.facturas[0]) : p.facturas[0];
+  const factura = p.facturas[0];
   const puedeContactar = !!p.userId && !!(p.telefono || p.email);
   return (
     <div className={comunes.fila}>
@@ -66,6 +66,7 @@ function FilaDePago({ p }: { p: FilaPago }) {
         <strong>{euros(p.importe)}</strong>
         <div>
           <span className={p.estado === "pagado" ? styles.etiquetaSuave : styles.etiqueta}>{ESTADOS[p.estado] ?? p.estado}</span>
+          {factura && <div className={styles.ayuda}>{factura.numero}</div>}
         </div>
       </div>
       <div className={comunes.accionesPago}>
@@ -130,6 +131,7 @@ export default function HistorialPagos({ pagos }: { pagos: FilaPago[] }) {
             <option value="pagado">Cobrados</option>
             <option value="pendiente">Pendientes</option>
             <option value="anulado">Anulados</option>
+            <option value="rectificativa">Rectificativas</option>
           </select>
         </div>
         <div className={styles.campo}>

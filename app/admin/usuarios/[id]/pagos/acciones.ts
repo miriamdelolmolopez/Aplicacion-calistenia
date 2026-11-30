@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/admin";
 import { fijarInicioBono, inicioAltaValido } from "@/lib/altaBono";
 import { claveDia, instanteMadrid } from "@/lib/fechas";
 import { aCentimos } from "@/lib/formato";
+import { leerNumeroFactura, seriesDe, type TipoFactura } from "@/lib/facturas";
 import { formaActiva } from "@/lib/formasPago";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Estado } from "../../../acciones";
@@ -500,4 +501,32 @@ export async function editarCuota(_previo: Estado, formData: FormData): Promise<
   await admin.rpc("refrescar_bonos", { p_user: userId });
   refrescar(userId);
   return { mensaje: "Cuota guardada." };
+}
+
+// Cambiar el número y la fecha de una factura (por ejemplo, para que una factura antigua conserve el número que ya tenía).
+// El número tiene que ser único y de la serie que toca: FS o F para las normales, FR para las rectificativas.
+export async function cambiarNumeroFactura(_previo: Estado, formData: FormData): Promise<Estado> {
+  await requireAdmin("usuarios");
+  const userId = String(formData.get("userId") ?? "");
+  const facturaId = String(formData.get("facturaId") ?? "");
+  const texto = String(formData.get("numero") ?? "");
+  const dia = String(formData.get("fecha") ?? "").trim();
+  if (!UUID.test(userId) || !UUID.test(facturaId)) return { error: "No se ha encontrado esa factura." };
+  const nuevo = leerNumeroFactura(texto);
+  if (!nuevo) return { error: "El número tiene que ser así: FS-2026-045 (o FR-2026-003 para una rectificativa, F-2026-001 si es de 400 € o más)." };
+  const emitida = dia ? instanteMadrid(dia, "12:00") : null;
+  if (dia && !emitida) return { error: "La fecha de la factura no es válida." };
+
+  const admin = createAdminClient();
+  const { data: f } = await admin.from("facturas").select("id, pago_id, tipo, pagos(user_id)").eq("id", facturaId).maybeSingle<{ id: string; pago_id: string; tipo: TipoFactura; pagos: { user_id: string | null } | null }>();
+  if (!f || f.pagos?.user_id !== userId) return { error: "No se ha encontrado esa factura." };
+  if (!seriesDe(f.tipo).includes(nuevo.serie)) return { error: f.tipo === "rectificativa" ? "Una rectificativa tiene que empezar por FR." : "Una factura normal tiene que empezar por FS (o F si es de 400 € o más)." };
+  const { data: ocupada } = await admin.from("facturas").select("id").eq("serie", nuevo.serie).eq("anio", nuevo.anio).eq("numero", nuevo.numero).neq("id", facturaId).maybeSingle();
+  if (ocupada) return { error: "Ese número ya lo tiene otra factura." };
+  const cambios: Record<string, unknown> = { serie: nuevo.serie, anio: nuevo.anio, numero: nuevo.numero };
+  if (emitida) cambios.emitida_en = emitida.toISOString();
+  const { error } = await admin.from("facturas").update(cambios).eq("id", facturaId);
+  if (error) return { error: "No se ha podido guardar el número." };
+  refrescar(userId);
+  return { mensaje: "Factura guardada." };
 }

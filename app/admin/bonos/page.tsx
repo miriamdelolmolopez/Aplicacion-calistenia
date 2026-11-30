@@ -9,6 +9,7 @@ import { ajustesCuotas } from "@/lib/cuotas";
 import AjustesCuotas from "./AjustesCuotas";
 import { BotonPagado } from "./Controles";
 import HistorialPagos, { type FilaPago } from "./HistorialPagos";
+import { textoNumeroFactura } from "@/lib/facturas";
 import RegistrarPago from "./RegistrarPago";
 import CabeceraAdmin from "../CabeceraAdmin";
 
@@ -103,15 +104,15 @@ export default async function AdminBonos() {
     .select("id, user_id, importe_centimos, descuento_centimos, metodo, estado, creado_en, pagado_en, persona_nombre, profiles(nombre, apellidos, email, telefono), bonos(tipos_bono(nombre))")
     .order("creado_en", { ascending: false })
     .limit(1000);
-  // Facturas de esos pagos (FS la normal, FSR la rectificativa de un pago anulado).
+  // Facturas de esos pagos (la normal y, si el pago se anuló, su rectificativa, que sale como línea propia).
   const idsPagos = ((historialDatos ?? []) as { id: string }[]).map((h) => h.id);
   const { data: facturasDatos } = idsPagos.length
-    ? await createAdminClient().from("facturas").select("pago_id, tipo, anio, numero").in("pago_id", idsPagos)
+    ? await createAdminClient().from("facturas").select("pago_id, tipo, serie, anio, numero, emitida_en").in("pago_id", idsPagos)
     : { data: [] };
-  const facturasPorPago = new Map<string, { numero: string; enlace: string }[]>();
-  for (const f of (facturasDatos ?? []) as { pago_id: string; tipo: string; anio: number; numero: number }[]) {
+  const facturasPorPago = new Map<string, { numero: string; enlace: string; rectificativa: boolean; emitida: string }[]>();
+  for (const f of (facturasDatos ?? []) as { pago_id: string; tipo: string; serie: string; anio: number; numero: number; emitida_en: string }[]) {
     const rect = f.tipo === "rectificativa";
-    const fila = { numero: `${rect ? "FSR" : "FS"}-${f.anio}-${String(f.numero).padStart(3, "0")}`, enlace: `/pagos/recibo/${f.pago_id}${rect ? "" : "?tipo=original"}` };
+    const fila = { numero: textoNumeroFactura(f), enlace: `/pagos/recibo/${f.pago_id}${rect ? "" : "?tipo=original"}`, rectificativa: rect, emitida: f.emitida_en };
     facturasPorPago.set(f.pago_id, [...(facturasPorPago.get(f.pago_id) ?? []), fila]);
   }
   const historial: FilaPago[] = ((historialDatos ?? []) as unknown as (Omit<PagoPendiente, "profiles"> & {
@@ -121,7 +122,10 @@ export default async function AdminBonos() {
     pagado_en: string | null;
     persona_nombre: string | null;
   })[])
-    .map((h) => ({
+    .flatMap((h) => {
+      const todas = facturasPorPago.get(h.id) ?? [];
+      const rect = todas.find((f) => f.rectificativa);
+      const fila: FilaPago = {
       id: h.id,
       persona: h.profiles ? nombreDe(h.profiles) : h.persona_nombre || "(persona borrada)",
       userId: h.profiles ? h.user_id : null,
@@ -134,8 +138,11 @@ export default async function AdminBonos() {
       metodoNombre: METODOS[h.metodo] ?? h.metodo,
       estado: h.estado,
       fecha: h.pagado_en ?? h.creado_en,
-      facturas: facturasPorPago.get(h.id) ?? [],
-    }))
+      facturas: todas.filter((f) => !f.rectificativa),
+      };
+      // La rectificativa de un pago anulado sale como su propia línea, con el importe en negativo.
+      return rect ? [fila, { ...fila, id: `${h.id}-rect`, estado: "rectificativa", importe: -h.importe_centimos, descuento: 0, fecha: rect.emitida, facturas: [rect] }] : [fila];
+    })
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   const ahoraIso = new Date().toISOString();

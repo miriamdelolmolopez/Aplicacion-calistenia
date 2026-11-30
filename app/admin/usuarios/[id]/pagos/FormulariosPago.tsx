@@ -5,7 +5,7 @@ import type { Estado } from "../../../acciones";
 import styles from "../../../admin.module.css";
 import AyudaI from "../../../comunes/AyudaI";
 import { euros } from "@/lib/formato";
-import { anularPagoPersona, editarCuota, cobrarTodasPendientes, editarPago, cobrarPendiente, guardarPrecioPersonalizado, pagoGuiado, pagoManual, quitarPrecioPersonalizado } from "./acciones";
+import { anularPagoPersona, cambiarNumeroFactura, editarCuota, cobrarTodasPendientes, editarPago, cobrarPendiente, guardarPrecioPersonalizado, pagoGuiado, pagoManual, quitarPrecioPersonalizado } from "./acciones";
 import estilos from "./pagosPersona.module.css";
 
 export type FormaOpcion = { clave: string; nombre: string };
@@ -28,6 +28,7 @@ export type FilaPagoPersona = {
   dia: string; // AAAA-MM-DD
   hora: string; // HH:MM
   tieneFactura: boolean;
+  facturas: { id: string; numero: string; rectificativa: boolean; fecha: string }[];
   vence: string | null; // AAAA-MM-DD (solo pagos con vencimiento)
   cuota: string | null; // «Cuota 2 de 3»
   cubreDesde: string | null; // AAAA-MM-DD
@@ -454,6 +455,31 @@ function FormCuota({ userId, pago }: { userId: string; pago: FilaPagoPersona }) 
   );
 }
 
+function FormNumeroFactura({ userId, factura }: { userId: string; factura: { id: string; numero: string; rectificativa: boolean; fecha: string } }) {
+  const [estado, accion, pendiente] = useActionState<Estado, FormData>(cambiarNumeroFactura, {});
+  const id = `nf-${factura.id}`;
+  return (
+    <form action={accion} className={styles.formularioInterno}>
+      <input type="hidden" name="userId" value={userId} />
+      <input type="hidden" name="facturaId" value={factura.id} />
+      <div className={estilos.dos}>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-n`}>Número <AyudaI texto="Por ejemplo FS-2026-045. FS: factura simplificada. F: de 400 € o más. FR: rectificativa. No puede repetirse." /></label>
+          <input id={`${id}-n`} name="numero" defaultValue={factura.numero} required />
+        </div>
+        <div className={styles.campo}>
+          <label htmlFor={`${id}-f`}>Fecha de la factura</label>
+          <input id={`${id}-f`} name="fecha" type="date" defaultValue={factura.fecha} />
+        </div>
+      </div>
+      <button type="submit" className={styles.boton} disabled={pendiente}>
+        {pendiente ? "Guardando…" : "Guardar la factura"}
+      </button>
+      <Mensajes estado={estado} />
+    </form>
+  );
+}
+
 function FormCobrarTodas({ userId, formas, hoy, ahora, cuantas, total }: { userId: string; formas: FormaOpcion[]; hoy: string; ahora: string; cuantas: number; total: number }) {
   const [estado, accion, pendiente] = useActionState<Estado, FormData>(cobrarTodasPendientes, {});
   return (
@@ -612,6 +638,14 @@ export function HistorialPersona({ userId, pagos, formas, hoy, ahora, abrirEdita
             <a href={`/pagos/recibo/${p.id}`} download className={styles.ayuda} style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 40 }}>
               Descargar factura
             </a>
+          )}
+          {p.facturas.length > 0 && (
+            <details>
+              <summary className={styles.ayuda}>Cambiar número de factura ({p.facturas.map((f) => f.numero).join(" · ")})</summary>
+              {p.facturas.map((f) => (
+                <FormNumeroFactura key={f.id} userId={userId} factura={f} />
+              ))}
+            </details>
           )}
           {p.estado === "pagado" && (
             <details open={abrirEditar === p.id || undefined}>
