@@ -113,7 +113,7 @@ export async function GET(peticion: Request, contexto: { params: Promise<{ id: s
   return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${numeroFactura}.pdf"`,
+      "Content-Disposition": `attachment; filename="${claveDia(factura.emitida_en)} ${numeroFactura}.pdf"`,
       "Cache-Control": "no-store",
     },
   });
