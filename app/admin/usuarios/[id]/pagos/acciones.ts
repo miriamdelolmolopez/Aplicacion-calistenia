@@ -147,6 +147,10 @@ export async function pagoGuiado(_previo: Estado, formData: FormData): Promise<E
   const anio = Number(formData.get("anio"));
   const fin = String(formData.get("fin") ?? "").trim();
   const inicio = String(formData.get("inicio") ?? "").trim();
+  // Cantidad: cuántas unidades de la tarifa paga de una vez (por ejemplo, 2 bonos por una oferta).
+  const cantidad = Number(String(formData.get("cantidad") ?? "1").trim() || "1");
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 10) return { error: "La cantidad tiene que ser un número entero de 1 a 10." };
+  if (plazos && cantidad > 1) return { error: "Un pago a plazos es de una sola unidad. Para varias, regístralas por separado." };
   if (!UUID.test(userId)) return { error: "No se ha podido identificar a la persona." };
   if (!UUID.test(tipo)) return { error: "Elige qué va a pagar." };
   if (!(await formaActiva(metodo))) return { error: "Elige la forma de pago." };
@@ -171,8 +175,13 @@ export async function pagoGuiado(_previo: Estado, formData: FormData): Promise<E
     if (fallo) return { error: fallo };
   }
 
-  const { data: tarifa } = await admin.from("tipos_bono").select("precio_centimos, servicio, servicio2").eq("id", tipo).maybeSingle();
+  const { data: tarifa } = await admin.from("tipos_bono").select("precio_centimos, servicio, servicio2, nombre, clases, clases2, validez_dias, validez_dias2").eq("id", tipo).maybeSingle();
   if (!tarifa) return { error: "No se ha encontrado esa tarifa." };
+  // Varias unidades necesitan las columnas del SQL 107; si faltan, se avisa antes de tocar nada.
+  if (cantidad > 1) {
+    const [{ error: faltaPago }, { error: faltaBono }] = await Promise.all([admin.from("pagos").select("unidades").limit(1), admin.from("bonos").select("pago_id").limit(1)]);
+    if (faltaPago || faltaBono) return { error: "Para cobrar varias unidades falta preparar la base de datos (archivo 107). De momento, registra una sola." };
+  }
 
   // Si todavía es invitado/a (vino a probar), al añadirle un pago pasa a alumno/a con los servicios de esa tarifa:
   // no hace falta cambiarlo a mano antes. Si el pago falla, se deja como estaba.
@@ -199,7 +208,8 @@ export async function pagoGuiado(_previo: Estado, formData: FormData): Promise<E
     p_nota: "",
     p_admin: user.id,
     p_descuento: descuento || null,
-    ...(plazos || importe !== (tarifa.precio_centimos as number) ? { p_precio: importe } : {}),
+    // El importe del formulario es el de cada unidad; el pago es por todas juntas (el descuento se aplica al total).
+    ...(plazos || importe * cantidad !== (tarifa.precio_centimos as number) ? { p_precio: importe * cantidad } : {}),
   });
   if (error) {
     if (ascendido) {
@@ -208,6 +218,37 @@ export async function pagoGuiado(_previo: Estado, formData: FormData): Promise<E
       for (const s of serviciosNuevos) await admin.from("perfil_servicios").delete().eq("user_id", userId).eq("servicio", s);
     }
     return { error: error.message };
+  }
+
+  // Varias unidades: el pago anota cuántas son y se crean los bonos de más (quedan en cola detrás del primero).
+  let avisoUnidades = "";
+  if (bonoId && cantidad > 1) {
+    const { data: pagoUnico } = await admin.from("pagos").select("id").eq("bono_id", bonoId as string).maybeSingle();
+    if (pagoUnico) {
+      await admin.from("pagos").update({ unidades: cantidad }).eq("id", pagoUnico.id);
+      let creados = 1;
+      for (let n = 2; n <= cantidad; n++) {
+        const piezas = [{ servicio: tarifa.servicio as string, clases: tarifa.clases as number, validez: tarifa.validez_dias as number, nota: tarifa.nombre as string }];
+        if (tarifa.servicio2) piezas.push({ servicio: tarifa.servicio2 as string, clases: tarifa.clases2 as number, validez: ((tarifa.validez_dias2 ?? tarifa.validez_dias) as number), nota: `${tarifa.nombre} (combo)` });
+        let fallo = false;
+        for (const pz of piezas) {
+          const { data: extra, error: e } = await admin
+            .from("bonos")
+            .insert({ user_id: userId, tipo_bono_id: tipo, servicio: pz.servicio, clases_total: pz.clases, clases_restantes: pz.clases, validez_dias: pz.validez, pago_id: pagoUnico.id })
+            .select("id")
+            .single();
+          if (e || !extra) {
+            fallo = true;
+            break;
+          }
+          await admin.from("movimientos_bono").insert({ bono_id: extra.id, tipo: "alta", clases: pz.clases, nota: `${pz.nota} (unidad ${n} de ${cantidad})`, creado_por: user.id });
+        }
+        if (fallo) break;
+        creados++;
+      }
+      await admin.rpc("refrescar_bonos", { p_user: userId });
+      if (creados < cantidad) avisoUnidades = ` Ojo: solo se han creado ${creados} de ${cantidad} bonos; añade el resto a mano.`;
+    }
   }
 
   // La base de datos pone la fecha de ahora; se corrige con la elegida y se anota el mes al que corresponde.
@@ -237,7 +278,8 @@ export async function pagoGuiado(_previo: Estado, formData: FormData): Promise<E
 
   refrescar(userId);
   const pasoAAlumno = ascendido ? " Ahora es alumno/a (antes era invitado/a)." : "";
-  return { mensaje: (plazos ? resumenPlazos : sinCobrar ? "Tarifa asignada. El pago queda pendiente de cobrar." : "Pago registrado y cobrado.") + pasoAAlumno };
+  const resumenUnidades = cantidad > 1 ? ` (${cantidad} unidades en un solo pago).` : "";
+  return { mensaje: (plazos ? resumenPlazos : sinCobrar ? "Tarifa asignada. El pago queda pendiente de cobrar." : "Pago registrado y cobrado.").replace(/\.$/, cantidad > 1 ? "" : ".") + resumenUnidades + avisoUnidades + pasoAAlumno };
 }
 
 // Cobrar un pago pendiente desde el historial, con la fecha, hora y forma que se elijan.
@@ -288,8 +330,21 @@ export async function anularPagoPersona(_previo: Estado, formData: FormData): Pr
       quitada = !falloBono;
     }
   }
+  // Pago de varias unidades: los bonos de más que todavía no han empezado se quitan; los que ya están en marcha se dejan (se quitan a mano).
+  let extrasQuitados = 0;
+  let extrasEnMarcha = 0;
+  const { data: extras, error: falloExtras } = await admin.from("bonos").select("id, estado").eq("pago_id", pagoId).in("estado", ["en_cola", "activo"]);
+  if (!falloExtras) {
+    for (const b of extras ?? []) {
+      if (b.estado === "en_cola") {
+        const { error: e } = await admin.rpc("anular_bono", { p_bono: b.id, p_nota: "Pago anulado: la unidad no había empezado", p_admin: user.id });
+        if (!e) extrasQuitados++;
+      } else extrasEnMarcha++;
+    }
+  }
   refrescar(userId);
-  return { mensaje: quitada ? "Pago anulado. Como su tarifa todavía no había empezado, también se ha quitado." : "Pago anulado." };
+  const avisoExtras = `${extrasQuitados ? ` También se han quitado ${extrasQuitados} ${extrasQuitados === 1 ? "bono de más" : "bonos de más"} que no habían empezado.` : ""}${extrasEnMarcha ? ` Hay ${extrasEnMarcha} ${extrasEnMarcha === 1 ? "bono de más" : "bonos de más"} ya en marcha: quítalo desde «Quitar tarifa» si hace falta.` : ""}`;
+  return { mensaje: (quitada ? "Pago anulado. Como su tarifa todavía no había empezado, también se ha quitado." : "Pago anulado.") + avisoExtras };
 }
 
 // «Nuevo manual»: un pago a mano (concepto e importe libres), con el mes al que corresponde y, si se quiere, sumar créditos o mover la fecha de fin de un bono.

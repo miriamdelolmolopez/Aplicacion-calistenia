@@ -143,12 +143,16 @@ export function FormGuiado({
   const [aPlazos, setAPlazos] = useState(false);
   const [numCuotas, setNumCuotas] = useState(3);
   const [plazos, setPlazos] = useState<Plazo[]>([]);
+  const [cantidadTexto, setCantidadTexto] = useState("1");
 
   const tipo = tipos.find((t) => t.id === tipoId);
   const d = descuentos.find((x) => x.id === descuentoId);
   const importeValor = importeTexto ?? ((tipo?.precio ?? 0) / 100).toFixed(2).replace(".", ",");
   const importe = Math.round(Number(importeValor.replace(",", ".")) * 100) || 0;
-  const rebaja = d ? (d.tipo === "porcentaje" ? Math.round((importe * d.valor) / 100) : Math.min(d.valor, importe)) : 0;
+  // Cantidad: cuántas unidades de la tarifa paga de una vez. El importe de arriba es el de cada una; el descuento va sobre el total.
+  const cantidad = aPlazos ? 1 : Math.min(10, Math.max(1, Math.floor(Number(cantidadTexto)) || 1));
+  const importeTotal = importe * cantidad;
+  const rebaja = d ? (d.tipo === "porcentaje" ? Math.round((importeTotal * d.valor) / 100) : Math.min(d.valor, importeTotal)) : 0;
   const mesValor = mes ?? Number(fecha.slice(5, 7));
   const anioValor = anio ?? Number(fecha.slice(0, 4));
   const inicioValor = inicio ?? fecha;
@@ -221,6 +225,18 @@ export function FormGuiado({
           ))}
         </select>
       </div>
+
+      {!aPlazos && (
+        <div className={styles.campo}>
+          <label htmlFor="pg-cantidad">Cantidad <AyudaI texto="Cuántas unidades de esta tarifa paga de una vez (por ejemplo, 2 bonos por una oferta). Se crea un bono por unidad, uno detrás de otro, y todo va en un solo pago y una sola factura con las unidades." /></label>
+          <input id="pg-cantidad" name="cantidad" type="number" min={1} max={10} step={1} value={cantidadTexto} onChange={(e) => setCantidadTexto(e.target.value)} style={{ maxWidth: 120 }} />
+          {cantidad > 1 && (
+            <span className={styles.ayuda}>
+              {cantidad} × {euros(importe)} = {euros(importeTotal)}. Se crean {cantidad} bonos, uno detrás de otro.
+            </span>
+          )}
+        </div>
+      )}
 
       <div className={estilos.dos}>
         <div className={styles.campo}>
@@ -327,7 +343,7 @@ export function FormGuiado({
 
       {!aPlazos && (
       <div className={styles.campo}>
-        <label htmlFor="pg-importe">Importe (€, IVA incluido) <AyudaI texto="Lo que paga la persona. Viene con el precio de la tarifa, pero puedes cambiarlo solo para este pago." /></label>
+        <label htmlFor="pg-importe">{cantidad > 1 ? "Importe de cada unidad (€, IVA incluido)" : "Importe (€, IVA incluido)"} <AyudaI texto="Lo que paga la persona. Viene con el precio de la tarifa, pero puedes cambiarlo solo para este pago. Si son varias unidades, es el precio de cada una." /></label>
         <input id="pg-importe" name="importe" inputMode="decimal" value={importeValor} onChange={(e) => setImporteTexto(e.target.value)} required />
         {tipo && importe !== tipo.precio && <span className={styles.ayuda}>El precio de la tarifa es {euros(tipo.precio)}.</span>}
       </div>
@@ -360,7 +376,7 @@ export function FormGuiado({
           </select>
           {rebaja > 0 && (
             <span className={styles.ayuda}>
-              Descuento −{euros(rebaja)}: total {euros(importe - rebaja)}.
+              Descuento −{euros(rebaja)}: total {euros(importeTotal - rebaja)}.
             </span>
           )}
         </div>

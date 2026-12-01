@@ -80,7 +80,10 @@ export async function GET(peticion: Request, contexto: { params: Promise<{ id: s
       : null;
   const conCliente = factura.serie === "F" || Math.abs(total) >= 40000;
   // Línea de la factura: la que se guardó al emitirla; si no, se saca del pago (precio antes del descuento, con IVA incluido).
-  const cantidad = factura.cantidad ?? 1;
+  // Unidades del pago (si la base todavía no tiene esa columna, se toma 1).
+  const { data: filaUnidades } = await admin.from("pagos").select("unidades").eq("id", id).maybeSingle();
+  const unidades = Number((filaUnidades as { unidades?: number } | null)?.unidades) || 1;
+  const cantidad = factura.cantidad ?? unidades;
   const descPago = (pago.descuento_centimos as number) > 0 && pago.importe_original_centimos !== null;
   const subtotal = factura.precio_centimos !== null ? factura.precio_centimos * cantidad : (descPago ? (pago.importe_original_centimos as number) * signo : total);
   const precio = factura.precio_centimos !== null ? factura.precio_centimos : Math.round(subtotal / cantidad);
