@@ -8,6 +8,7 @@ import { correoInvitacion, correoRecuperacion } from "@/lib/plantillas-email";
 import { fijarInicioBono, inicioAltaValido } from "@/lib/altaBono";
 import { claveDia, instanteMadrid, sumarDias } from "@/lib/fechas";
 import { formaActiva, formasActivas } from "@/lib/formasPago";
+import { crearUnidadesExtra, faltaPrepararUnidades } from "@/lib/unidadesPago";
 import { CLAVES_SECCIONES } from "@/lib/seccionesAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailValido } from "@/lib/validaciones";
@@ -99,8 +100,8 @@ export async function registrarClaseHecha(_previo: Estado, formData: FormData): 
 const NOMBRE_SERVICIO: Record<string, string> = { grupal: "Clases grupales", individual: "Entrenamiento individual", online: "Entrenamiento online", taller: "Talleres" };
 
 // Un servicio del alta tal como llega del formulario, y ya comprobado.
-type FilaAlta = { servicio: string; tarifa: string; inicio: string; fin: string; pagado: boolean; fecha: string; hora: string; metodo: string; descuento: string };
-type FilaPreparada = FilaAlta & { nombre: string; desde: Date | null; instantePago: Date; hastaFin: Date | null };
+type FilaAlta = { servicio: string; tarifa: string; inicio: string; fin: string; pagado: boolean; fecha: string; hora: string; metodo: string; descuento: string; cantidad: number };
+type FilaPreparada = FilaAlta & { nombre: string; desde: Date | null; instantePago: Date; hastaFin: Date | null; precioTotal: number | null };
 
 // Crea a una persona nueva desde «+» en Usuarios.
 // Invitada: se le manda un correo con el enlace para crear su cuenta.
@@ -199,10 +200,13 @@ export async function crearUsuario(_previo: Estado, formData: FormData): Promise
   for (let i = 0; i < nFilas; i++) {
     const g = (k: string) => String(formData.get(`s${i}_${k}`) ?? "").trim();
     if (!g("servicio")) continue;
-    filas.push({ servicio: g("servicio"), tarifa: g("tarifa"), inicio: g("inicio"), fin: g("fin"), pagado: formData.get(`s${i}_pagado`) === "on", fecha: g("fecha"), hora: g("hora"), metodo: g("metodo"), descuento: g("descuento") });
+    filas.push({ servicio: g("servicio"), tarifa: g("tarifa"), inicio: g("inicio"), fin: g("fin"), pagado: formData.get(`s${i}_pagado`) === "on", fecha: g("fecha"), hora: g("hora"), metodo: g("metodo"), descuento: g("descuento"), cantidad: Number(g("cantidad") || "1") });
   }
   if (filas.some((f) => !SERVICIOS_VALIDOS.includes(f.servicio))) return { error: "Uno de los servicios no es válido." };
   if (new Set(filas.map((f) => f.servicio)).size !== filas.length) return { error: "Cada servicio solo puede aparecer una vez." };
+  if (filas.some((f) => !Number.isInteger(f.cantidad) || f.cantidad < 1 || f.cantidad > 10)) return { error: "La cantidad tiene que ser un número entero de 1 a 10." };
+  // Varias unidades de una tarifa necesitan las columnas del SQL 107; se avisa antes de crear la cuenta.
+  if (filas.some((f) => f.tarifa && f.cantidad > 1) && (await faltaPrepararUnidades(admin))) return { error: "Para cobrar varias unidades falta preparar la base de datos (archivo 107). De momento, deja la cantidad en 1." };
   const metodoPorDefecto = (await formasActivas())[0]?.clave ?? "";
 
   // Se comprueba todo antes de crear la cuenta.
@@ -210,10 +214,10 @@ export async function crearUsuario(_previo: Estado, formData: FormData): Promise
   for (const f of filas) {
     const nombre = NOMBRE_SERVICIO[f.servicio];
     if (!f.tarifa) {
-      preparadas.push({ ...f, nombre, desde: null, instantePago: new Date(), hastaFin: null });
+      preparadas.push({ ...f, nombre, desde: null, instantePago: new Date(), hastaFin: null, precioTotal: null });
       continue;
     }
-    const { data: t } = await admin.from("tipos_bono").select("servicio").eq("id", f.tarifa).eq("activo", true).maybeSingle();
+    const { data: t } = await admin.from("tipos_bono").select("servicio, precio_centimos").eq("id", f.tarifa).eq("activo", true).maybeSingle();
     if (!t || t.servicio !== f.servicio) return { error: `La tarifa de ${nombre} no es válida.` };
     if (f.inicio && !inicioAltaValido(f.inicio)) return { error: `La fecha de inicio de ${nombre} no es válida.` };
     const desde = f.inicio ? instanteMadrid(f.inicio, "00:00") : new Date();
@@ -231,7 +235,7 @@ export async function crearUsuario(_previo: Estado, formData: FormData): Promise
     const hastaFin = f.fin ? instanteMadrid(f.fin, "23:59") : null;
     if (f.fin && !hastaFin) return { error: `La fecha de fin de ${nombre} no es válida.` };
     if (hastaFin && desde && hastaFin.getTime() <= desde.getTime()) return { error: `La fecha de fin de ${nombre} tiene que ser posterior a la de inicio.` };
-    preparadas.push({ ...f, nombre, desde, instantePago, hastaFin });
+    preparadas.push({ ...f, nombre, desde, instantePago, hastaFin, precioTotal: f.cantidad > 1 ? (t.precio_centimos as number) * f.cantidad : null });
   }
 
   const { data, error } = await invitar(correo);
@@ -260,11 +264,14 @@ export async function crearUsuario(_previo: Estado, formData: FormData): Promise
       p_nota: "",
       p_admin: user.id,
       p_descuento: f.descuento || null,
+      ...(f.precioTotal !== null ? { p_precio: f.precioTotal } : {}),
     });
     if (falloBono || !bonoNuevo) {
       avisos.push(`${f.nombre}: no se pudo registrar la tarifa, hazlo en Bonos y pagos.`);
       continue;
     }
+    // Varias unidades: el pago anota cuántas son y se crean los bonos de más (quedan en cola detrás del primero).
+    const avisoUnidades = f.cantidad > 1 ? await crearUnidadesExtra(admin, { userId: data.user.id, tipoId: f.tarifa, bonoId: bonoNuevo as string, cantidad: f.cantidad, adminId: user.id }) : "";
     if (f.inicio) await fijarInicioBono(admin, bonoNuevo as string, f.inicio, f.hastaFin);
     // La base de datos pone la fecha de ahora: se corrige con la elegida y se anota el mes al que corresponde.
     const periodo = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit" }).format(f.instantePago).slice(0, 7);
@@ -282,7 +289,8 @@ export async function crearUsuario(_previo: Estado, formData: FormData): Promise
         .eq("estado", "activo")
         .gte("creado_en", new Date(Date.now() - 60_000).toISOString());
     }
-    avisos.push(f.pagado ? `${f.nombre}: tarifa registrada y cobrada.` : `${f.nombre}: tarifa registrada, ya puede reservar y el pago queda pendiente de cobrar.`);
+    const unidades = f.cantidad > 1 ? ` (${f.cantidad} unidades en un solo pago)` : "";
+    avisos.push((f.pagado ? `${f.nombre}: tarifa registrada y cobrada${unidades}.` : `${f.nombre}: tarifa registrada${unidades}, ya puede reservar y el pago queda pendiente de cobrar.`) + avisoUnidades);
   }
   const avisoBono = avisos.length > 0 ? ` ${avisos.join(" ")}` : "";
 

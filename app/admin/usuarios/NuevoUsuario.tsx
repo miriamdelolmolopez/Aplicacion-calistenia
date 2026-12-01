@@ -25,7 +25,7 @@ const SERVICIOS = [
 ];
 
 // Un servicio del alta: su tarifa, sus fechas y su pago, independientes de los demás.
-type Fila = { id: number; servicio: string; tarifaId: string; inicio: string; fin: string | null; pagado: boolean; fechaPago: string; descuentoId: string };
+type Fila = { id: number; servicio: string; tarifaId: string; inicio: string; fin: string | null; pagado: boolean; fechaPago: string; descuentoId: string; cantidad: string };
 
 function TarjetaServicio({
   n,
@@ -54,7 +54,9 @@ function TarjetaServicio({
   const tarifasDelServicio = tarifas.filter((t) => t.servicio === fila.servicio);
   const tarifa = tarifasDelServicio.find((t) => t.id === fila.tarifaId);
   const descuento = descuentos.find((d) => d.id === fila.descuentoId);
-  const rebaja = tarifa && descuento ? (descuento.tipo === "porcentaje" ? Math.round((tarifa.precio_centimos * descuento.valor) / 100) : Math.min(descuento.valor, tarifa.precio_centimos)) : 0;
+  const cantidad = Math.min(10, Math.max(1, Math.floor(Number(fila.cantidad)) || 1));
+  const precioTotal = tarifa ? tarifa.precio_centimos * cantidad : 0;
+  const rebaja = tarifa && descuento ? (descuento.tipo === "porcentaje" ? Math.round((precioTotal * descuento.valor) / 100) : Math.min(descuento.valor, precioTotal)) : 0;
   const finValor = fila.fin ?? (tarifa && fila.inicio ? sumarDias(fila.inicio, tarifa.validez_dias) : "");
 
   return (
@@ -69,7 +71,7 @@ function TarjetaServicio({
           id={`${p}servicio`}
           name={`${p}servicio`}
           value={fila.servicio}
-          onChange={(e) => cambiar({ servicio: e.target.value, tarifaId: "", fin: null, descuentoId: "", pagado: false })}
+          onChange={(e) => cambiar({ servicio: e.target.value, tarifaId: "", fin: null, descuentoId: "", pagado: false, cantidad: "1" })}
         >
           <option value="">Elige un servicio</option>
           {SERVICIOS.filter((s) => s.valor === fila.servicio || !usados.includes(s.valor)).map((s) => (
@@ -98,6 +100,17 @@ function TarjetaServicio({
 
       {tarifa && (
         <>
+          <div className={styles.campo}>
+            <label htmlFor={`${p}cantidad`}>
+              Cantidad <AyudaI texto="Cuántas unidades de esta tarifa compra de una vez (por ejemplo, 2 bonos por una oferta). Se crea un bono por unidad, uno detrás de otro, y todo va en un solo pago y una sola factura con las unidades." />
+            </label>
+            <input id={`${p}cantidad`} name={`${p}cantidad`} type="number" min={1} max={10} step={1} value={fila.cantidad} onChange={(e) => cambiar({ cantidad: e.target.value })} style={{ maxWidth: 120 }} />
+            {cantidad > 1 && (
+              <span className={styles.ayuda}>
+                {cantidad} × {euros(tarifa.precio_centimos)} = {euros(precioTotal)}. Se crean {cantidad} bonos, uno detrás de otro.
+              </span>
+            )}
+          </div>
           <div className={estilos.dos}>
             <div className={styles.campo}>
               <label htmlFor={`${p}inicio`}>
@@ -131,7 +144,7 @@ function TarjetaServicio({
               </select>
               {rebaja > 0 && (
                 <span className={styles.ayuda}>
-                  Descuento −{euros(rebaja)}: total {euros(tarifa.precio_centimos - rebaja)}.
+                  Descuento −{euros(rebaja)}: total {euros(precioTotal - rebaja)}.
                 </span>
               )}
             </div>
@@ -196,7 +209,7 @@ export default function NuevoUsuario({
   formas: Forma[];
   abiertoInicial?: boolean;
 }) {
-  const nueva = (id: number): Fila => ({ id, servicio: "", tarifaId: "", inicio: hoy, fin: null, pagado: false, fechaPago: hoy, descuentoId: "" });
+  const nueva = (id: number): Fila => ({ id, servicio: "", tarifaId: "", inicio: hoy, fin: null, pagado: false, fechaPago: hoy, descuentoId: "", cantidad: "1" });
   const [abierto, setAbierto] = useState(abiertoInicial);
   const [tipo, setTipo] = useState<"invitado" | "alumno">("alumno");
   const [filas, setFilas] = useState<Fila[]>([nueva(0)]);
