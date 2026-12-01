@@ -56,9 +56,12 @@ export function FormularioRegistrar({
   }, [estado, alTerminar]);
   const [tipoElegido, setTipoElegido] = useState("");
   const [descuentoElegido, setDescuentoElegido] = useState("");
+  const [cantidadTexto, setCantidadTexto] = useState("1");
+  const cantidad = Math.min(10, Math.max(1, Math.floor(Number(cantidadTexto)) || 1));
 
   // Total que pagará (el mismo cálculo que hace la base de datos).
-  const precio = tipos.find((t) => t.id === tipoElegido)?.precio ?? null;
+  const precioUnidad = tipos.find((t) => t.id === tipoElegido)?.precio ?? null;
+  const precio = precioUnidad === null ? null : precioUnidad * cantidad;
   const d = descuentos.find((x) => x.id === descuentoElegido);
   const rebaja =
     precio !== null && d
@@ -101,6 +104,15 @@ export function FormularioRegistrar({
               ))}
             </select>
           </div>
+          <div className={styles.campo}>
+            <label htmlFor="cantidad">Cantidad <AyudaI texto="Cuántas unidades de esta tarifa paga de una vez (por ejemplo, 2 bonos por una oferta). Se crea un bono por unidad, uno detrás de otro, y todo va en un solo pago y una sola factura con las unidades." /></label>
+            <input id="cantidad" name="cantidad" type="number" min={1} max={10} step={1} value={cantidadTexto} onChange={(e) => setCantidadTexto(e.target.value)} style={{ maxWidth: 120 }} />
+            {cantidad > 1 && precioUnidad !== null && (
+              <span className={styles.ayuda}>
+                {cantidad} × {euros(precioUnidad)} = {euros(precioUnidad * cantidad)}. Se crean {cantidad} bonos, uno detrás de otro.
+              </span>
+            )}
+          </div>
           {descuentos.length === 0 && (
             <p className={styles.ayuda}>
               No hay descuentos disponibles. Puedes crearlos en <Link href="/admin/descuentos">Descuentos</Link> y luego elegirlos aquí.
@@ -124,7 +136,7 @@ export function FormularioRegistrar({
               </select>
             </div>
           )}
-          {precio !== null && rebaja > 0 && (
+          {precio !== null && (rebaja > 0 || cantidad > 1) && rebaja > 0 && (
             <p className={styles.aviso}>
               Precio {euros(precio)} − descuento {euros(rebaja)} = <strong>Total {euros(precio - rebaja)}</strong>
             </p>

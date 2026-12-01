@@ -7,6 +7,7 @@ import { claveDia, instanteMadrid } from "@/lib/fechas";
 import { aCentimos } from "@/lib/formato";
 import { leerNumeroFactura, seriesDe, type TipoFactura } from "@/lib/facturas";
 import { formaActiva } from "@/lib/formasPago";
+import { crearUnidadesExtra, faltaPrepararUnidades } from "@/lib/unidadesPago";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Estado } from "../../../acciones";
 
@@ -179,8 +180,7 @@ export async function pagoGuiado(_previo: Estado, formData: FormData): Promise<E
   if (!tarifa) return { error: "No se ha encontrado esa tarifa." };
   // Varias unidades necesitan las columnas del SQL 107; si faltan, se avisa antes de tocar nada.
   if (cantidad > 1) {
-    const [{ error: faltaPago }, { error: faltaBono }] = await Promise.all([admin.from("pagos").select("unidades").limit(1), admin.from("bonos").select("pago_id").limit(1)]);
-    if (faltaPago || faltaBono) return { error: "Para cobrar varias unidades falta preparar la base de datos (archivo 107). De momento, registra una sola." };
+    if (await faltaPrepararUnidades(admin)) return { error: "Para cobrar varias unidades falta preparar la base de datos (archivo 107). De momento, registra una sola." };
   }
 
   // Si todavía es invitado/a (vino a probar), al añadirle un pago pasa a alumno/a con los servicios de esa tarifa:
@@ -222,34 +222,7 @@ export async function pagoGuiado(_previo: Estado, formData: FormData): Promise<E
 
   // Varias unidades: el pago anota cuántas son y se crean los bonos de más (quedan en cola detrás del primero).
   let avisoUnidades = "";
-  if (bonoId && cantidad > 1) {
-    const { data: pagoUnico } = await admin.from("pagos").select("id").eq("bono_id", bonoId as string).maybeSingle();
-    if (pagoUnico) {
-      await admin.from("pagos").update({ unidades: cantidad }).eq("id", pagoUnico.id);
-      let creados = 1;
-      for (let n = 2; n <= cantidad; n++) {
-        const piezas = [{ servicio: tarifa.servicio as string, clases: tarifa.clases as number, validez: tarifa.validez_dias as number, nota: tarifa.nombre as string }];
-        if (tarifa.servicio2) piezas.push({ servicio: tarifa.servicio2 as string, clases: tarifa.clases2 as number, validez: ((tarifa.validez_dias2 ?? tarifa.validez_dias) as number), nota: `${tarifa.nombre} (combo)` });
-        let fallo = false;
-        for (const pz of piezas) {
-          const { data: extra, error: e } = await admin
-            .from("bonos")
-            .insert({ user_id: userId, tipo_bono_id: tipo, servicio: pz.servicio, clases_total: pz.clases, clases_restantes: pz.clases, validez_dias: pz.validez, pago_id: pagoUnico.id })
-            .select("id")
-            .single();
-          if (e || !extra) {
-            fallo = true;
-            break;
-          }
-          await admin.from("movimientos_bono").insert({ bono_id: extra.id, tipo: "alta", clases: pz.clases, nota: `${pz.nota} (unidad ${n} de ${cantidad})`, creado_por: user.id });
-        }
-        if (fallo) break;
-        creados++;
-      }
-      await admin.rpc("refrescar_bonos", { p_user: userId });
-      if (creados < cantidad) avisoUnidades = ` Ojo: solo se han creado ${creados} de ${cantidad} bonos; añade el resto a mano.`;
-    }
-  }
+  if (bonoId && cantidad > 1) avisoUnidades = await crearUnidadesExtra(admin, { userId, tipoId: tipo, bonoId: bonoId as string, cantidad, adminId: user.id });
 
   // La base de datos pone la fecha de ahora; se corrige con la elegida y se anota el mes al que corresponde.
   if (bonoId) {

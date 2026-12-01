@@ -6,6 +6,7 @@ import { instanteMadrid } from "@/lib/fechas";
 import { aCentimos } from "@/lib/formato";
 import { esSuelto } from "@/lib/regalos";
 import { formaActiva } from "@/lib/formasPago";
+import { crearUnidadesExtra, faltaPrepararUnidades } from "@/lib/unidadesPago";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Estado } from "../acciones";
 
@@ -30,6 +31,9 @@ export async function registrarBono(_previo: Estado, formData: FormData): Promis
   const pagado = true; // al registrar un pago, ya está cobrado
   const nota = String(formData.get("nota") ?? "").trim().slice(0, 200);
   if (!persona || !tipo) return { error: "Elige la persona y la tarifa." };
+  // Cantidad: cuántas unidades de la tarifa paga de una vez (por ejemplo, 2 bonos por una oferta).
+  const cantidad = Number(String(formData.get("cantidad") ?? "1").trim() || "1");
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 10) return { error: "La cantidad tiene que ser un número entero de 1 a 10." };
   if (!(await formaActiva(metodo))) return { error: "Elige cómo paga." };
   const descuento = String(formData.get("descuento") ?? "");
   // Fecha y hora del cobro (en hora de Madrid). Si no se pone nada, es ahora mismo.
@@ -40,6 +44,13 @@ export async function registrarBono(_previo: Estado, formData: FormData): Promis
   if (cobradoEn && cobradoEn.getTime() > Date.now() + 60_000) return { error: "La fecha del pago no puede ser futura." };
 
   const admin = createAdminClient();
+  let precioTotal: number | null = null;
+  if (cantidad > 1) {
+    if (await faltaPrepararUnidades(admin)) return { error: "Para cobrar varias unidades falta preparar la base de datos (archivo 107). De momento, registra una sola." };
+    const { data: tarifa } = await admin.from("tipos_bono").select("precio_centimos").eq("id", tipo).maybeSingle();
+    if (!tarifa) return { error: "No se ha encontrado esa tarifa." };
+    precioTotal = (tarifa.precio_centimos as number) * cantidad;
+  }
   const { data: bonoId, error: fallo } = await admin.rpc("crear_bono", {
     p_user: persona,
     p_tipo: tipo,
@@ -48,8 +59,10 @@ export async function registrarBono(_previo: Estado, formData: FormData): Promis
     p_nota: nota,
     p_admin: user.id,
     p_descuento: descuento || null,
+    ...(precioTotal !== null ? { p_precio: precioTotal } : {}),
   });
   if (fallo) return error(fallo.message);
+  const avisoUnidades = bonoId && cantidad > 1 ? await crearUnidadesExtra(admin, { userId: persona, tipoId: tipo, bonoId: bonoId as string, cantidad, adminId: user.id }) : "";
 
   // La base de datos pone la fecha de hoy; si has indicado otra, se corrige en el pago de ese bono.
   if (bonoId) {
@@ -62,7 +75,7 @@ export async function registrarBono(_previo: Estado, formData: FormData): Promis
 
   revalidatePath("/admin/bonos");
   return {
-    mensaje: "Pago registrado y cobrado.",
+    mensaje: (cantidad > 1 ? `Pago registrado y cobrado (${cantidad} unidades en un solo pago).` : "Pago registrado y cobrado.") + avisoUnidades,
   };
 }
 
