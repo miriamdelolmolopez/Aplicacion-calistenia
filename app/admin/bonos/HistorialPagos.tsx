@@ -8,6 +8,7 @@ import Buscador from "../comunes/Buscador";
 import { IconoContacto, IconoEditar, IconoFactura, IconoPerfil } from "../comunes/iconos";
 import comunes from "../comunes/comunes.module.css";
 import Link from "next/link";
+import { leerNumeroFactura } from "@/lib/facturas";
 
 export type FilaPago = {
   id: string;
@@ -22,7 +23,7 @@ export type FilaPago = {
   metodoNombre: string;
   estado: string; // pagado | pendiente | anulado | rectificativa
   fecha: string; // instante ISO (cuándo se cobró, o cuándo se creó si sigue pendiente)
-  facturas: { numero: string; enlace: string }[]; // la factura de esta línea (en la línea «rectificativa», la rectificativa)
+  facturas: { numero: string; enlace: string; emitida?: string }[]; // la factura de esta línea (en la línea «rectificativa», la rectificativa)
 };
 
 const ESTADOS: Record<string, string> = { pagado: "Cobrado", pendiente: "Pendiente", anulado: "Anulado", rectificativa: "Rectificativa" };
@@ -36,6 +37,18 @@ function paraWhatsapp(tel: string): string {
   const cifras = tel.replace(/\D/g, "");
   return cifras.length === 9 ? `34${cifras}` : cifras;
 }
+
+// Número escrito a mano en el filtro: «FS-2026-010» (con serie) o solo «10».
+function leerFiltroNumero(texto: string): { serie: string | null; n: number } | null {
+  const completo = leerNumeroFactura(texto);
+  if (completo) return { serie: completo.serie, n: completo.numero };
+  const suelto = /^\d{1,6}$/.exec(texto.trim());
+  return suelto ? { serie: null, n: Number(suelto[0]) } : null;
+}
+const partesNumero = (numero: string) => {
+  const m = /^(FS|FR|F)-\d{4}-(\d+)$/.exec(numero);
+  return m ? { serie: m[1], n: Number(m[2]) } : null;
+};
 
 // Un pago con sus iconos a la derecha: editar, perfil, factura o recibo y contactar.
 function FilaDePago({ p }: { p: FilaPago }) {
@@ -103,27 +116,82 @@ export default function HistorialPagos({ pagos }: { pagos: FilaPago[] }) {
   const [tarifa, setTarifa] = useState("todas");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
+  const [numDesde, setNumDesde] = useState("");
+  const [numHasta, setNumHasta] = useState("");
+  const [descargando, setDescargando] = useState<string | null>(null);
+  const [avisoDescarga, setAvisoDescarga] = useState("");
 
   const tarifas = [...new Set(pagos.map((p) => p.tarifa))].sort((a, b) => a.localeCompare(b, "es"));
   const metodos = [...new Map(pagos.map((p) => [p.metodo, p.metodoNombre])).entries()];
 
   const dia = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
   const q = busqueda.trim().toLowerCase();
+  const nDesde = leerFiltroNumero(numDesde);
+  const nHasta = leerFiltroNumero(numHasta);
+  const enRangoNumero = (p: FilaPago) => {
+    if (!nDesde && !nHasta) return true;
+    return p.facturas.some((fa) => {
+      const x = partesNumero(fa.numero);
+      if (!x) return false;
+      return (!nDesde || ((!nDesde.serie || nDesde.serie === x.serie) && x.n >= nDesde.n)) && (!nHasta || ((!nHasta.serie || nHasta.serie === x.serie) && x.n <= nHasta.n));
+    });
+  };
+  // El periodo se mira por la fecha de la factura; si el pago no tiene factura, por la del pago.
+  const fechaDe = (p: FilaPago) => dia(p.facturas[0]?.emitida ?? p.fecha);
   const visibles = pagos.filter(
     (p) =>
-      (q === "" || p.persona.toLowerCase().includes(q) || p.tarifa.toLowerCase().includes(q)) &&
+      (q === "" || p.persona.toLowerCase().includes(q) || p.tarifa.toLowerCase().includes(q) || p.facturas.some((fa) => fa.numero.toLowerCase().includes(q))) &&
+      enRangoNumero(p) &&
       (estado === "todos" || p.estado === estado) &&
       (metodo === "todos" || p.metodo === metodo) &&
       (tarifa === "todas" || p.tarifa === tarifa) &&
-      (desde === "" || dia(p.fecha) >= desde) &&
-      (hasta === "" || dia(p.fecha) <= hasta),
+      (desde === "" || fechaDe(p) >= desde) &&
+      (hasta === "" || fechaDe(p) <= hasta),
   );
-  const filtros = [estado !== "todos", metodo !== "todos", tarifa !== "todas", desde !== "", hasta !== ""].filter(Boolean).length;
+  const filtros = [estado !== "todos", metodo !== "todos", tarifa !== "todas", desde !== "", hasta !== "", numDesde.trim() !== "", numHasta.trim() !== ""].filter(Boolean).length;
+  const facturasVisibles = [...new Map(visibles.flatMap((p) => p.facturas).map((fa) => [fa.enlace, fa])).values()];
+
+  // Baja las facturas que se ven ahora (con el buscador y los filtros) y las junta en un solo archivo ZIP.
+  async function descargarTodas() {
+    if (facturasVisibles.length === 0 || descargando) return;
+    setAvisoDescarga("");
+    const { zipSync } = await import("fflate");
+    const archivos: Record<string, Uint8Array> = {};
+    let hechas = 0;
+    let falladas = 0;
+    const cola = [...facturasVisibles];
+    setDescargando(`0 de ${cola.length}`);
+    const trabajador = async () => {
+      for (let fa = cola.shift(); fa; fa = cola.shift()) {
+        try {
+          const r = await fetch(fa.enlace);
+          if (!r.ok) throw new Error(String(r.status));
+          const nombre = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? `${fa.numero}.pdf`;
+          archivos[nombre] = new Uint8Array(await r.arrayBuffer());
+        } catch {
+          falladas++;
+        }
+        hechas++;
+        setDescargando(`${hechas} de ${facturasVisibles.length}`);
+      }
+    };
+    await Promise.all([trabajador(), trabajador(), trabajador(), trabajador()]);
+    if (Object.keys(archivos).length > 0) {
+      const url = URL.createObjectURL(new Blob([zipSync(archivos, { level: 0 }) as BlobPart], { type: "application/zip" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "facturas.zip";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    setDescargando(null);
+    setAvisoDescarga(falladas ? `Se han descargado ${Object.keys(archivos).length} facturas; ${falladas} no se han podido bajar. Prueba otra vez.` : "");
+  }
   const total = visibles.filter((p) => p.estado === "pagado").reduce((s, p) => s + p.importe, 0);
 
   return (
     <div>
-      <PanelFiltros activos={filtros} buscador={<Buscador valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar persona o tarifa…" />}>
+      <PanelFiltros activos={filtros} buscador={<Buscador valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar persona, tarifa o nº de factura…" />}>
         <div className={styles.campo}>
           <label htmlFor="hp-estado">Estado</label>
           <select id="hp-estado" value={estado} onChange={(e) => setEstado(e.target.value)}>
@@ -157,6 +225,14 @@ export default function HistorialPagos({ pagos }: { pagos: FilaPago[] }) {
           </select>
         </div>
         <div className={styles.campo}>
+          <label htmlFor="hp-ndesde">Desde la factura nº</label>
+          <input id="hp-ndesde" type="text" inputMode="text" placeholder="FS-2026-010 o 10" value={numDesde} onChange={(e) => setNumDesde(e.target.value)} />
+        </div>
+        <div className={styles.campo}>
+          <label htmlFor="hp-nhasta">Hasta la factura nº</label>
+          <input id="hp-nhasta" type="text" inputMode="text" placeholder="FS-2026-030 o 30" value={numHasta} onChange={(e) => setNumHasta(e.target.value)} />
+        </div>
+        <div className={styles.campo}>
           <label htmlFor="hp-desde">Desde</label>
           <input id="hp-desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
         </div>
@@ -169,6 +245,12 @@ export default function HistorialPagos({ pagos }: { pagos: FilaPago[] }) {
       <p className={styles.ayuda}>
         {visibles.length} {visibles.length === 1 ? "pago" : "pagos"} · cobrado en estos: <strong>{euros(total)}</strong>
       </p>
+      <p>
+        <button type="button" className={styles.botonSecundario} onClick={descargarTodas} disabled={facturasVisibles.length === 0 || !!descargando}>
+          {descargando ? `Preparando facturas… ${descargando}` : `Descargar facturas (${facturasVisibles.length}) en un ZIP`}
+        </button>
+      </p>
+      {avisoDescarga && <p className={styles.ayuda}>{avisoDescarga}</p>}
       {visibles.length === 0 && <p className={comunes.sinResultados}>No hay pagos con ese filtro.</p>}
       {visibles.map((p) => (
         <FilaDePago key={p.id} p={p} />
