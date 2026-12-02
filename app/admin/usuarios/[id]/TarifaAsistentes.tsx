@@ -80,7 +80,8 @@ function FormularioCambiar({ userId, bono, tarifas, cerrar }: { userId: string; 
   const [fin, setFin] = useState(bono.hasta ?? "");
   const [aviso, setAviso] = useState("");
 
-  const conFechas = bono.estado === "activo" || bono.estado === "caducado" || bono.estado === "agotado";
+  const conFechas = bono.estado === "activo" || bono.estado === "en_cola" || bono.estado === "caducado" || bono.estado === "agotado";
+  const enEspera = bono.estado === "en_cola";
   const nueva = tarifas.find((t) => t.id === tipo);
   const cambiaTarifa = tipo !== bono.tipoId && !!nueva;
   const usadas = bono.clasesTotal - bono.clasesRestantes;
@@ -146,6 +147,7 @@ function FormularioCambiar({ userId, bono, tarifas, cerrar }: { userId: string; 
           </div>
           {conFechas ? (
             <>
+              {enEspera && <p className={styles.ayuda}>Esta tarifa todavía no ha empezado. Puedes cambiar sus fechas: empezará el día que pongas.</p>}
               <strong>¿Qué fecha quieres ajustar?</strong>
               <div className={estilos.opciones}>
                 <Opcion nombre="modo" valor="ninguna" marcado={modo === "ninguna"} alCambiar={() => setModo("ninguna")} titulo="Ninguna" ayuda="Solo cambio la tarifa y dejo las fechas como están." />

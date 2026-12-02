@@ -134,7 +134,8 @@ async function obtenerDatos(): Promise<Datos> {
 
   // Solo cuenta el bono de clases grupales (el plan online no tiene clases).
   // (un bono sin clases pero todavía vigente cuenta: la persona tiene tarifa, aunque con 0 clases)
-  const activos = bonos.filter((b) => (b.estado === "activo" || b.estado === "agotado") && b.servicio !== "online");
+  // También la tarifa que empieza más adelante: ya se pueden reservar sus clases.
+  const activos = bonos.filter((b) => (b.estado === "activo" || b.estado === "agotado" || (b.estado === "en_cola" && !!b.activoDesde && !!b.caducaEn && new Date(b.caducaEn).getTime() > ahora)) && b.servicio !== "online");
 
   return {
     sinEspera,
