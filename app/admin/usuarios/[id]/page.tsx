@@ -29,6 +29,7 @@ import HistorialReservas from "./HistorialReservas";
 import { esSuelto, nombreVisible } from "@/lib/regalos";
 import AnadirSinCobrar from "./AnadirSinCobrar";
 import NuevaRutinaCliente from "../../rutinas/NuevaRutinaCliente";
+import RutinasCliente from "../../rutinas/RutinasCliente";
 import etq from "../../../etiquetas.module.css";
 import PanelActual from "./PanelActual";
 import VerComoEsta from "./VerComoEsta";
@@ -403,27 +404,17 @@ export default async function FichaUsuario({
         {rutinasPersona.length === 0 ? (
           <p className={styles.ayuda}>Todavía no tiene ninguna rutina.</p>
         ) : (
-          <ul className={styles.lista}>
-            {rutinasPersona.map((r) => {
-              const ejercicios = r.rutina_sesiones.reduce((n, s) => n + s.rutina_items.length, 0);
-              const chip = r.estado === "publicada" ? "estadoPublicada" : r.estado === "historial" ? "estadoHistorial" : "estadoBorrador";
-              const texto = r.estado === "publicada" ? "Publicada" : r.estado === "historial" ? "Historial" : "Borrador";
-              return (
-                <li key={r.id} style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", alignItems: "center", justifyContent: "space-between" }}>
-                  <div>
-                    <strong>{r.nombre}</strong>{" "}
-                    <span className={`${styles.estadoChip} ${styles[chip]}`}>{texto}</span>
-                    <div className={styles.ayuda}>
-                      {r.rutina_sesiones.length} {r.rutina_sesiones.length === 1 ? "sesión" : "sesiones"} · {ejercicios} ejercicios · editada {fechaCorta(r.actualizado_en)}
-                    </div>
-                  </div>
-                  <Link href={`/admin/rutinas/${r.id}`} className={styles.enlaceBarra}>
-                    Editar rutina
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <RutinasCliente
+            alumno={nombre}
+            rutinas={rutinasPersona.map((r) => ({
+              id: r.id,
+              nombre: r.nombre,
+              estado: r.estado,
+              sesiones: r.rutina_sesiones.length,
+              ejercicios: r.rutina_sesiones.reduce((n, x) => n + x.rutina_items.length, 0),
+              editada: fechaCorta(r.actualizado_en),
+            }))}
+          />
         )}
         <NuevaRutinaCliente alumnoId={id} rutinasBase={rutinasBase} />
       </section>
