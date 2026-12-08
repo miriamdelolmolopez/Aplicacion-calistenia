@@ -1062,3 +1062,17 @@
 .filaAntigua:last-child {
   border-bottom: 0;
 }
+
+/* Chat dentro de una ventana (por ejemplo la del Inicio): ocupa todo el alto disponible */
+.rsChatAlto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rsChatAlto > * {
+  flex: 1;
+  min-height: 0;
+}

@@ -341,6 +341,7 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
   const [detalle, setDetalle] = useState<Clave | null>(null);
   const [vistaDet, setVistaDet] = useState<"grafica" | "datos">("grafica"); // en el pop-up: gráfica o lista de datos
   const [lineas, setLineas] = useState<LineaDetalle[] | null>(null);
+  const [webSel, setWebSel] = useState("todas"); // web elegida en «Visitas y formularios»
   const [vistaCum, setVistaCum] = useState<"calendario" | "lista">("calendario");
   const [vistaBon, setVistaBon] = useState<"calendario" | "lista">("lista");
   const [hechas, setHechas] = useState<Set<string>>(() => (typeof window === "undefined" ? new Set() : leerHechasLocales())); // avisos propios del Inicio
@@ -437,7 +438,14 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
     series ? [{ n: "Este año", d: series[k].d, c: "var(--acento)" }, { n: "Año anterior", d: series[k].p, c: "var(--sec)", dash: true }] : [];
   const seriesSel = useMemo(() => serieDe(sel), [series, sel]); // eslint-disable-line react-hooks/exhaustive-deps
   const seriesDet = useMemo(() => (detalle ? serieDe(detalle) : []), [series, detalle]); // eslint-disable-line react-hooks/exhaustive-deps
-  const seriesWeb = useMemo(() => serieDe("formularios"), [series]); // eslint-disable-line react-hooks/exhaustive-deps
+  const seriesWeb = useMemo<SerieGrafica[]>(() => {
+    const w = series?.porWeb?.[webSel] ?? series?.porWeb?.todas;
+    if (!w) return [];
+    return [
+      { n: "Visitas a la web", d: w.visitas, c: "var(--sec)" },
+      { n: "Formularios enviados", d: w.formularios, c: "var(--acento)" },
+    ];
+  }, [series, webSel]);
 
   // Marca una tarea como hecha (o pendiente). Las de la lista de Tareas se guardan allí, así que también salen hechas en esa pestaña.
   function marcar(t: Tarea, hecha: boolean) {
@@ -545,8 +553,6 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
   };
 
   // ---------- indicadores ----------
-  const ultimo = (k: ClaveSerie) => series[k].d[series[k].d.length - 1] ?? 0;
-  const anterior = (k: ClaveSerie) => series[k].d[series[k].d.length - 2] ?? 0;
   // Cifras del mes elegido en el filtro y del mes anterior a ese.
   const idxMes = (k: ClaveSerie) => series[k].d.length - 1 - atras;
   const valorMes = (k: ClaveSerie) => (periodo ? (periodo.datos?.actual[k as keyof CifrasPeriodo] ?? 0) : (series[k].d[idxMes(k)] ?? 0));
@@ -569,9 +575,12 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
   const maxDinero = Math.max(...dinero.map((d) => d.v), 1);
 
   // ---------- visitas y formularios ----------
-  const formsMes = ultimo("formularios");
-  const formsAnt = anterior("formularios");
-  const hayFormularios = series.formularios.d.some((v) => v > 0) || series.formularios.p.some((v) => v > 0);
+  const webs = series.webs ?? [];
+  const datosWeb = series.porWeb?.[webSel] ?? series.porWeb?.todas ?? { formularios: [], visitas: [] };
+  const formsMes = datosWeb.formularios[datosWeb.formularios.length - 1] ?? 0;
+  const visitasMes = datosWeb.visitas[datosWeb.visitas.length - 1] ?? 0;
+  const hayVisitas = datosWeb.visitas.some((v) => v > 0);
+  const hayFormularios = webs.length > 0 || datosWeb.formularios.some((v) => v > 0);
 
   // ---------- calendario de cumpleaños ----------
   const primero = new Date(cal.y, cal.m, 1);
@@ -833,19 +842,33 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
           </span>
           {hayFormularios ? (
             <>
+              {webs.length > 1 && (
+                <label className={s.selWeb}>
+                  <span>Web</span>
+                  <select value={webSel} onChange={(e) => setWebSel(e.target.value)} aria-label="Elegir la web">
+                    <option value="todas">Todas las webs</option>
+                    {webs.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <p className={s.peq}>
-                Este mes han llegado <b style={{ fontWeight: 600, color: "var(--carbon)" }}>{num(formsMes)}</b> {formsMes === 1 ? "formulario" : "formularios"}
-                {formsAnt > 0 || formsMes > 0 ? ` (el mes anterior, ${num(formsAnt)})` : ""}. Las visitas a tu web aparecerán aquí cuando conectemos tu landing.
+                Este mes: <b style={{ fontWeight: 600, color: "var(--carbon)" }}>{num(formsMes)}</b> {formsMes === 1 ? "formulario enviado" : "formularios enviados"}
+                {hayVisitas ? ` de ${num(visitasMes)} ${visitasMes === 1 ? "visita" : "visitas"}${visitasMes > 0 ? ` (${num((formsMes / visitasMes) * 100, 1)} %)` : ""}` : ""}.
+                {!hayVisitas && " Las visitas se empiezan a contar cuando pegas el código de visitas en tu web (Leads → Conectar formularios → «Cómo usarla»)."}
               </p>
               <Alternar modo={modoWeb} onCambio={setModoWeb} />
               <div className={`${s.leyenda} ${s.lw}`}>
                 <span>
-                  <i style={{ ["--c" as string]: "var(--acento)" }} />
-                  Formularios este año
+                  <i style={{ ["--c" as string]: "var(--sec)" }} />
+                  Visitas a la web
                 </span>
                 <span>
-                  <i style={{ ["--c" as string]: "var(--sec)" }} />
-                  Año anterior
+                  <i style={{ ["--c" as string]: "var(--acento)" }} />
+                  Formularios enviados
                 </span>
               </div>
               <div style={{ marginTop: "auto" }}>
@@ -853,7 +876,7 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
               </div>
             </>
           ) : (
-            <p className={s.peq}>Todavía no ha llegado ningún formulario. Aquí verás cuánta gente entra en tu web y cuánta rellena el formulario cuando conectemos tu landing.</p>
+            <p className={s.peq}>Todavía no hay ninguna web conectada. Conecta tu formulario en Leads y aquí verás cuánta gente entra en tu web y cuánta rellena el formulario.</p>
           )}
         </section>
 

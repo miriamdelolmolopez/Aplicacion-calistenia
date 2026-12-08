@@ -1678,3 +1678,17 @@
   border: 0;
   border-radius: 50%;
 }
+
+/* Chat estrecho (ventana del Inicio): el texto ocupa toda la fila y los botones van debajo */
+.compacto .escribir {
+  flex-wrap: wrap;
+}
+
+.compacto .escribir textarea {
+  flex: 1 1 100%;
+  order: -1;
+}
+
+.compacto .escribir > button:last-child {
+  margin-left: auto;
+}

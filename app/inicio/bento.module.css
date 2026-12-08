@@ -457,3 +457,23 @@ button.t:hover { transform: var(--hov-t, translateY(-4px) rotate(-0.4deg)); box-
   max-height: 340px;
   overflow-y: auto;
 }
+
+/* Elegir la web en «Visitas y formularios» */
+.selWeb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-size: 0.85rem;
+  color: var(--sec);
+}
+
+.selWeb select {
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--carbon);
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 99px;
+}

@@ -18,6 +18,8 @@ export type SeriesBento = {
   perdidas: ParSerie; // alumnos/as perdidas (igual que en Informes)
   retencion: ParSerie; // % de las que seguían al acabar el mes (igual que en Informes)
   formularios: ParSerie; // formularios recibidos (leads que llegan por una landing)
+  webs: { id: string; nombre: string }[]; // webs (formularios) conectadas
+  porWeb: Record<string, { formularios: number[]; visitas: number[] }>; // 12 últimos meses; «todas» suma todas las webs
   cumples: { id: string; nombre: string; dia: number; mes: number; anio: number }[]; // todos los cumpleaños (mes 1-12, anio = año de nacimiento)
 };
 
@@ -81,12 +83,45 @@ export async function obtenerSeriesBento(): Promise<SeriesBento> {
     informeAtletasVarios(rangos),
     admin.from("profiles").select("id, nombre, apellidos, rol, fecha_nacimiento, avisar_cumple"),
     cargarMovimientos(admin),
-    admin.from("leads").select("llegada_en").eq("entrenador_id", user.id).eq("manual", false),
+    admin.from("leads").select("llegada_en, conexion_id").eq("entrenador_id", user.id).eq("manual", false),
   ]);
 
   const pagos = movimientos.cobros;
   const devueltos = movimientos.devoluciones;
   const formulariosT = ((leadsDatos ?? []) as { llegada_en: string }[]).map((l) => new Date(l.llegada_en).getTime());
+
+  // Visitas y formularios de cada web conectada, mes a mes (los 12 últimos meses).
+  const { data: conexDatos } = await admin.from("leads_conexiones").select("id, nombre").eq("entrenador_id", user.id).order("creado_en");
+  const webs = ((conexDatos ?? []) as { id: string; nombre: string }[]).map((c) => ({ id: c.id, nombre: c.nombre }));
+  const inicios = Array.from({ length: 13 }, (_, k) => inicioMes(año, mes - 11 + k).getTime());
+  const rangosMeses = Array.from({ length: 12 }, (_, k) => rangoDeMes(año, mes - (11 - k)));
+  const porWeb: SeriesBento["porWeb"] = { todas: { formularios: Array(12).fill(0), visitas: Array(12).fill(0) } };
+  for (const w of webs) porWeb[w.id] = { formularios: Array(12).fill(0), visitas: Array(12).fill(0) };
+  for (const l of (leadsDatos ?? []) as { llegada_en: string; conexion_id: string | null }[]) {
+    const t = new Date(l.llegada_en).getTime();
+    const k = inicios.findIndex((x, i) => i < 12 && t >= x && t < inicios[i + 1]);
+    if (k < 0) continue;
+    porWeb.todas.formularios[k] += 1;
+    if (l.conexion_id && porWeb[l.conexion_id]) porWeb[l.conexion_id].formularios[k] += 1;
+  }
+  if (webs.length > 0) {
+    for (let desdeFila = 0; ; desdeFila += 1000) {
+      const { data: vis } = await admin
+        .from("leads_visitas")
+        .select("conexion_id, dia, visitas")
+        .in("conexion_id", webs.map((w) => w.id))
+        .gte("dia", rangosMeses[0].desde)
+        .range(desdeFila, desdeFila + 999);
+      const filas = (vis ?? []) as { conexion_id: string; dia: string; visitas: number }[];
+      for (const v of filas) {
+        const k = rangosMeses.findIndex((r) => v.dia >= r.desde && v.dia <= r.hasta);
+        if (k < 0) continue;
+        porWeb.todas.visitas[k] += v.visitas;
+        if (porWeb[v.conexion_id]) porWeb[v.conexion_id].visitas[k] += v.visitas;
+      }
+      if (filas.length < 1000) break;
+    }
+  }
 
   const dinero = (m: number) => {
     const s = inicioMes(año, m).getTime();
@@ -128,7 +163,7 @@ export async function obtenerSeriesBento(): Promise<SeriesBento> {
     .filter((c) => c.dia > 0 && c.mes > 0)
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
-  return { meses, ...series, cumples };
+  return { meses, ...series, webs, porWeb, cumples };
 }
 
 // ---------- Cifras de un periodo elegido en el calendario ----------

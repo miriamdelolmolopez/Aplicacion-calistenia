@@ -131,6 +131,10 @@ export default function ConectarFormularios({ conexiones, tipos = [], etiquetas 
                 <strong>Formulario propio en tu landing:</strong> haz que el formulario envíe (method POST) a esa dirección con campos llamados <code>nombre</code>, <code>apellidos</code>, <code>email</code> y <code>telefono</code>. Cualquier otro campo se guarda como información. Si añades un campo oculto <code>_redirect</code> con la dirección de tu página de «gracias», la persona vuelve allí al enviar.
               </li>
               <li>
+                <strong>Contar las visitas de tu web:</strong> pega este código en tu página (por ejemplo, antes de <code>&lt;/body&gt;</code>). Así el Inicio puede comparar visitas y formularios enviados:
+                <code className={estilos.enlace}>{`<script>fetch("${direccion.url.replace("/entrada/", "/visita/")}",{method:"POST",mode:"no-cors",keepalive:true})</script>`}</code>
+              </li>
+              <li>
                 <strong>Zapier, Make u otras:</strong> envía una petición POST con los datos en JSON a esa dirección.
               </li>
             </ul>
