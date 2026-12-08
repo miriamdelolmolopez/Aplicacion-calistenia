@@ -208,14 +208,11 @@ export default function Perfil() {
       etiqueta: `${t.sesiones} ${t.sesionesAyuda}`,
     });
   }
-  numeros.push({ valor: "0", etiqueta: t.cursos });
 
   const opcionesLista: { href: string; texto: string; icono: string }[] = [
     { href: "/perfil/datos", texto: t.misDatos, icono: "perfil" },
   ];
-  if (!esAdmin && presencial) opcionesLista.push({ href: "/clases/mis-reservas?desde=perfil", texto: t.historialClases, icono: "reservar" });
   if (!esAdmin && online) opcionesLista.push({ href: "/rutina?desde=perfil", texto: t.entrenamientos, icono: "rutina" });
-  opcionesLista.push({ href: "/perfil/calculadoras", texto: t.calculadoras, icono: "calculadora" });
   opcionesLista.push({ href: "/perfil/contrasena", texto: t.cambiarContrasena, icono: "candado" });
 
   return (

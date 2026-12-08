@@ -7,7 +7,6 @@ import { textos } from "../textos";
 import { useIdioma } from "../useIdioma";
 import Logros from "./Logros";
 import LogrosOnline from "./LogrosOnline";
-import PlantaAvatar from "./PlantaAvatar";
 import estilos from "./progreso.module.css";
 import clay from "../ui/clay.module.css";
 import { CATEGORIAS, TIPOS } from "@/lib/ejercicios";
@@ -192,7 +191,6 @@ export default function Progreso({
     setDatos(await cargar(userId, admin));
   }
 
-  const nombreNivel = (n: number) => t[`planta${n}` as keyof typeof t] as string;
 
   if (datos === null) return <Cargando />;
   if (datos.prog === null) return <p className={estilos.aviso}>{t.planNoActivoProgreso}</p>;
@@ -269,16 +267,6 @@ export default function Progreso({
     return partes.join(" · ") || "—";
   };
 
-  const { racha_semanas: racha } = prog;
-  const marchitaTexto =
-    prog.marchita >= 2
-      ? t.plantaMarchita2
-      : prog.marchita === 1
-        ? t.plantaMarchita1.replace("{n}", String(prog.dias_sin_entrenar ?? ""))
-        : racha >= 2
-          ? t.plantaBrillante
-          : null;
-
   async function nuevoObjetivo(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formulario = e.currentTarget;
@@ -308,58 +296,6 @@ export default function Progreso({
     <div className={estilos.contenedor}>
       {verEstadisticas && (
         <>
-      <section className={estilos.tarjeta}>
-        <div className={estilos.planta}>
-          <PlantaAvatar
-            nivel={prog.nivel}
-            marchita={prog.marchita}
-            brillante={racha >= 2}
-            tamano={190}
-            titulo={nombreNivel(prog.nivel)}
-          />
-          <div>
-            <div className={estilos.ayuda}>
-              {t.nivelLabel} {prog.nivel}
-            </div>
-            <h2 style={{ margin: "0 0 4px" }}>{nombreNivel(prog.nivel)}</h2>
-            <p className={estilos.ayuda} style={{ margin: 0 }}>
-              {prog.siguiente_nivel_en === null
-                ? t.nivelMaximo
-                : t.faltanEntrenos.replace("{n}", String(prog.siguiente_nivel_en))}
-            </p>
-            {marchitaTexto && <p className={prog.marchita ? estilos.alerta : estilos.ayuda}>{marchitaTexto}</p>}
-          </div>
-        </div>
-      </section>
-
-      <section className={estilos.numeros}>
-        <div className={estilos.numero}>
-          <span className={estilos.ayuda}>{t.rachaTitulo}</span>
-          <strong>{racha}</strong>
-          <span className={estilos.ayuda}>{racha === 1 ? t.rachaSemana : t.rachaSemanas}</span>
-          <span className={estilos.ayuda}>
-            {t.estaSemanaLabel}: {prog.entrenos_esta_semana} {t.deLabel} {prog.objetivo_semana}
-          </span>
-          {!prog.objetivo_de_rutina && <span className={estilos.ayuda}>{t.objetivoSinRutina}</span>}
-        </div>
-        <div className={estilos.numero}>
-          <span className={estilos.ayuda}>{t.esteMes}</span>
-          <strong>{(verClases ? prog.mes_clases : 0) + (verOnline ? prog.mes_entrenos : 0)}</strong>
-          {verClases && (
-            <span className={estilos.ayuda}>
-              {prog.mes_clases} {t.clasesMesLabel}
-            </span>
-          )}
-          {verOnline && (
-            <span className={estilos.ayuda}>
-              {prog.mes_entrenos} {t.entrenosLabel}
-              {prog.mes_segundos > 0 ? ` · ${duracion(Number(prog.mes_segundos))}` : ""}
-            </span>
-          )}
-        </div>
-      </section>
-      <p className={estilos.ayuda}>{t.rachaExplica}</p>
-
       {verClases && (
         <section className={clay.semanal} style={{ gap: 4 }}>
           <h2 style={{ margin: 0 }}>{t.clasesPorMes}</h2>

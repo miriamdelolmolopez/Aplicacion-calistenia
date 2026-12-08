@@ -193,7 +193,7 @@ export default function Inicio() {
             <span className={estilos.bandaAvatar}>
               <Avatar nombre={perfil.nombre} url={miFoto} tamano={32} />
             </span>
-            <span className={estilos.bandaMarca}>AppBase</span>
+            <span className={estilos.bandaMarca}>CalisCoach</span>
             <span className={estilos.cristal}>
               <CampanaAvisos />
             </span>
@@ -344,7 +344,6 @@ export default function Inicio() {
           <Seccion icono="biblioteca" titulo={idioma === "en" ? "Resources" : "Recursos"}>
             <Accesos
               items={[
-                { href: "/tablon", icono: "tablon", texto: idioma === "en" ? "Notice board" : "Tablón" },
                 { href: "/pagos", icono: "pagos", texto: idioma === "en" ? "My payments" : "Mis pagos" },
                 { href: "/ajustes", icono: "ajustes", texto: idioma === "en" ? "Settings" : "Ajustes" },
               ]}

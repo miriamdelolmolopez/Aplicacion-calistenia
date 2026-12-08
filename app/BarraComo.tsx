@@ -36,14 +36,6 @@ export default function BarraComo() {
       .then(({ data }) => setNombre([data?.nombre, data?.apellidos].filter(Boolean).join(" ") || data?.email || ""));
   }, [como]);
 
-  // Hace sitio arriba para que la barra no tape nada.
-  useEffect(() => {
-    document.body.style.paddingTop = como ? "52px" : "";
-    return () => {
-      document.body.style.paddingTop = "";
-    };
-  }, [como]);
-
   if (!como) return null;
 
   function volver() {
@@ -64,7 +56,7 @@ export default function BarraComo() {
   return (
     <>
       <div
-        style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 400, minHeight: 52, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "8px 12px", background: "#1f2023", color: "#fff" }}
+        style={{ position: "relative", zIndex: 400, minHeight: 52, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "8px 12px", background: "#1f2023", color: "#fff" }}
       >
         <span style={{ fontSize: "0.82rem", fontWeight: 700, flex: "1 1 160px" }}><Icono nombre="ojo" tamano={16} /> Estás viendo como {nombre || "…"} · solo lectura</span>
         <button type="button" onClick={() => setEligiendo(true)} style={boton}>

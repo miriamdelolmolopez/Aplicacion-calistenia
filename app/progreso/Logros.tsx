@@ -103,23 +103,9 @@ export default function Logros({ userId, admin = false }: { userId?: string; adm
       ) : (
         <>
           <div className={estilos.tarjetas}>
-            <TarjetaCifra titulo={t.mes} valor={String(l.mesActual)} color="var(--acento)" notas={<span>{dif === 0 ? t.igual : dif > 0 ? t.mas(dif) : t.menos(-dif)}</span>} />
-            <TarjetaCifra
-              titulo={t.racha}
-              valor={String(l.rachaActual)}
-              color="#6d5efc"
-              notas={
-                <>
-                  <span>{t.semanas(l.rachaActual)}</span>
-                  <span>{t.mejor(l.mejorRacha)}</span>
-                </>
-              }
-            />
             <TarjetaCifra titulo={t.total} valor={String(l.total)} color="#2fb57a" notas={<span>&nbsp;</span>} />
             {admin && l.asistenciaPct !== null && <TarjetaCifra titulo={t.asistencia} valor={`${l.asistenciaPct} %`} color="#f5a524" notas={<span>{t.faltas(l.faltas)}</span>} />}
           </div>
-
-          <p className={estilos.resumen}>{t.resumen(l, dias)}</p>
 
           <h3 className={estilos.subtitulo}>{t.medallas}</h3>
           <ul className={estilos.medallas}>
@@ -137,14 +123,6 @@ export default function Logros({ userId, admin = false }: { userId?: string; adm
             })}
           </ul>
 
-          <div className={estilos.bloque}>
-            <h3 className={estilos.subtitulo}>{t.porTipo}</h3>
-            <BarrasColores formato={String} filas={l.porTipo.map((x, i) => ({ texto: tr(x.tipo), valor: x.clases, color: x.color ?? PALETA[i % PALETA.length] }))} />
-          </div>
-          <div className={estilos.bloque}>
-            <h3 className={estilos.subtitulo}>{t.porDia}</h3>
-            <BarrasColores porcentaje={false} formato={String} filas={dias.map((d, i) => ({ texto: d.charAt(0).toUpperCase() + d.slice(1), valor: l.porDia[i], color: PALETA[i % PALETA.length] }))} />
-          </div>
         </>
       )}
     </section>
