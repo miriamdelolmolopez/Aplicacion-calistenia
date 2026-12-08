@@ -23,6 +23,7 @@ export type MensajeFila = {
   texto: string;
   creadoEn: string;
   mio: boolean;
+  editado?: boolean; // se cambió el texto después de enviarlo
   estado?: "enviado" | "entregado" | "leido"; // solo en los mensajes propios: ✓ enviado, ✓✓ entregado, ✓✓ azul leído
   adjunto?: Adjunto;
   respuesta?: { id: string; autor: string; texto: string; mio: boolean; borrado: boolean }; // el mensaje al que responde
@@ -40,6 +41,7 @@ export type DetalleConversacion = {
   vistoEn?: string | null;
   mensajes: MensajeFila[];
   miembros: MiembroFila[];
+  otro?: { id: string; nombre: string; correo: string }; // en privadas: la otra persona
 };
 
 export type AlumnoOpcion = { id: string; nombre: string; correo?: string };

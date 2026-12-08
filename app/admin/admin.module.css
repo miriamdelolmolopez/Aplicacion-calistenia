@@ -1035,3 +1035,23 @@ a.opcion:hover {
     display: none;
   }
 }
+
+/* Tablas anchas (equipo, ubicaciones, roles) en el móvil: la tarjeta ocupa todo el ancho y la tabla se desliza hacia los lados */
+.tarjeta {
+  min-width: 0;
+}
+
+.tarjeta > div:has(> table) {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tarjeta > div:has(> table) > table {
+  min-width: 560px;
+}
+
+@media (max-width: 600px) {
+  .pagina {
+    padding-inline: 12px;
+  }
+}

@@ -1292,3 +1292,84 @@
 .burbuja.sinFondo .ticksLeido {
   color: #2563eb;
 }
+
+/* ---- Editar, buscar por fechas y ficha de la persona ---- */
+.cabezaInfo {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.botonIconoActivo {
+  color: #fff;
+  background: var(--carbon);
+}
+
+.fechasBusqueda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.fechasBusqueda label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--letra-xs);
+  color: var(--secundario);
+}
+
+.fechasBusqueda input {
+  min-height: 34px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--letra-s);
+  color: var(--carbon);
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 999px;
+}
+
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
+.editor textarea {
+  flex: 1 1 220px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: var(--letra-s);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-m);
+  resize: vertical;
+}
+
+.editado {
+  font-style: normal;
+  opacity: 0.8;
+}
+
+.ficha {
+  align-items: center;
+  text-align: center;
+}
+
+.ficha p {
+  margin: 0;
+  color: var(--secundario);
+}

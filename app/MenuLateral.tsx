@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Icono from "./Icono";
 import estilos from "./menu.module.css";
 import { textos, type ClaveTexto } from "./textos";
 import { useIdioma } from "./useIdioma";
 import { soyCoach } from "./clases/acciones";
-import { MENU_ADMIN, destinoDe, type ItemMenu } from "./gruposAdmin";
+import { MENU_ADMIN, destinoDe, itemDeRuta } from "./gruposAdmin";
 import { RUTAS, seccionesDe, type MiPerfil, type Seccion, olvidarVistaAlumna } from "./useMiPerfil";
 import { createClient } from "@/lib/supabase/client";
 
@@ -43,7 +43,8 @@ export default function MenuLateral({
   const [idioma] = useIdioma();
   const t = textos[idioma];
   const router = useRouter();
-  const [abierto2, setAbierto2] = useState<ItemMenu | null>(null);
+  const ruta = usePathname();
+  const itemActual = itemDeRuta(ruta)?.clave;
   const esAdmin = perfil.rol === "admin";
   const [esCoach, setEsCoach] = useState(false);
   useEffect(() => {
@@ -66,10 +67,7 @@ export default function MenuLateral({
     router.push("/");
   }
 
-  const cerrarTodo = () => {
-    setAbierto2(null);
-    onCerrar();
-  };
+  const cerrarTodo = () => onCerrar();
 
   return (
     <div className={estilos.capa} onClick={cerrarTodo}>
@@ -85,42 +83,13 @@ export default function MenuLateral({
           </button>
         </div>
 
-        {esAdmin && abierto2 && (
-          <>
-            <button type="button" className={estilos.volver} onClick={() => setAbierto2(null)}>
-              ‹ Volver
-            </button>
-            <h2 className={estilos.tituloSeccion}>{abierto2.texto}</h2>
-            <ul className={estilos.lista}>
-              {(abierto2.pestanas ?? []).map((p) => (
-                <li key={p.texto}>
-                  {p.href ? (
-                    <Link href={p.href} className={estilos.enlace} onClick={cerrarTodo}>
-                      {p.icono && <Icono nombre={p.icono} />}
-                      {p.texto}
-                    </Link>
-                  ) : (
-                    <span className={`${estilos.enlace} ${estilos.pronto}`} aria-disabled="true">
-                      {p.icono && <Icono nombre={p.icono} />}
-                      {p.texto}
-                      <small className={estilos.etiquetaPronto}>Pronto</small>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
         {esAdmin &&
-          !abierto2 &&
           MENU_ADMIN.map((g, n) => (
             <div key={g.titulo ?? n}>
               {g.titulo && <h2 className={estilos.tituloSeccion}>{g.titulo}</h2>}
               <ul className={estilos.lista}>
                 {g.items.map((i) => {
                   const destino = destinoDe(i);
-                  const conPestanas = (i.pestanas?.length ?? 0) > 1;
                   return (
                     <li key={i.clave}>
                       {!destino ? (
@@ -129,16 +98,8 @@ export default function MenuLateral({
                           {i.texto}
                           <small className={estilos.etiquetaPronto}>Pronto</small>
                         </span>
-                      ) : conPestanas ? (
-                        <button type="button" className={estilos.enlace} onClick={() => setAbierto2(i)} aria-label={`${i.texto}: ver opciones`}>
-                          <Icono nombre={i.icono} />
-                          {i.texto}
-                          <span className={estilos.flecha} aria-hidden="true">
-                            ›
-                          </span>
-                        </button>
                       ) : (
-                        <Link href={destino} className={estilos.enlace} onClick={cerrarTodo}>
+                        <Link href={destino} className={`${estilos.enlace} ${i.clave === itemActual ? estilos.activo : ""}`} onClick={cerrarTodo}>
                           <Icono nombre={i.icono} />
                           {i.texto}
                         </Link>

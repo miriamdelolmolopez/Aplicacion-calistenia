@@ -114,7 +114,22 @@
 }
 
 .enlace svg {
-  color: var(--oliva);
+  color: #5c5e63; /* iconos en gris, como en la web */
+}
+
+/* Opción elegida: píldora negra con letra blanca */
+.enlace {
+  border-radius: 999px;
+}
+
+.activo,
+.activo:hover {
+  color: #fff;
+  background: var(--carbon);
+}
+
+.activo svg {
+  color: #fff;
 }
 
 .pie {

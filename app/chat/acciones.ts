@@ -103,7 +103,8 @@ export async function obtenerConversaciones(): Promise<ConversacionFila[]> {
 }
 
 // Los mensajes de una conversación (los últimos 150). Al abrirla se marca como leída.
-export async function obtenerConversacion(convId: string): Promise<DetalleConversacion | null> {
+export async function obtenerConversacion(convId: string, limite = 150): Promise<DetalleConversacion | null> {
+  const tope = Number.isInteger(limite) ? Math.min(Math.max(limite, 20), 2000) : 150;
   const yo = await quienSoy();
   if (!yo || !UUID.test(convId)) return null;
   const mia = await miParticipacion(convId, yo);
@@ -112,7 +113,7 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
   const admin = createAdminClient();
   const [{ data: conv }, todos, { data: parts }] = await Promise.all([
     admin.from("chat_conversaciones").select("id, tipo, nombre, entrenador_id, alumno_id").eq("id", convId).maybeSingle(),
-    leerMensajes(convId),
+    leerMensajes(convId, tope),
     admin.from("chat_participantes").select("user_id, silenciado, leido_hasta").eq("conversacion_id", convId),
   ]);
   if (!conv) return null;
@@ -130,6 +131,7 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
   const idsPerfil = [...new Set([...(parts ?? []).map((p) => p.user_id as string), ...msgs.map((m) => m.autor_id as string).filter(Boolean), ...(refs ?? []).map((r) => r.autor_id as string).filter(Boolean)])];
   const { data: perfiles } = await admin.from("profiles").select("id, nombre, apellidos, email").in("id", idsPerfil);
   const nombres = new Map((perfiles ?? []).map((p) => [p.id as string, nombreDe(p)]));
+  const correos = new Map((perfiles ?? []).map((p) => [p.id as string, (p.email as string | null) ?? ""]));
 
   await admin.from("chat_participantes").update({ leido_hasta: new Date().toISOString() }).eq("conversacion_id", convId).eq("user_id", yo);
 
@@ -170,23 +172,27 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
         creadoEn: m.creado_en as string,
         mio: m.autor_id === yo,
         estado: m.autor_id === yo ? estadoDe(m.creado_en as string) : undefined,
+        editado: !!m.editado_en,
         respuesta: citaDe(m.respuesta_a, referidos, nombres, yo),
         adjunto: m.gif_url ? { tipo: m.adjunto_tipo as TipoAdjunto, nombre: m.adjunto_tipo === "sticker" ? "Sticker" : "GIF", bytes: 0, url: m.gif_url as string } : m.adjunto_ruta && enlaces.get(m.adjunto_ruta as string) ? { tipo: m.adjunto_tipo as TipoAdjunto, nombre: (m.adjunto_nombre as string) ?? "archivo", bytes: (m.adjunto_bytes as number) ?? 0, url: enlaces.get(m.adjunto_ruta as string)! } : undefined,
       })),
+    otro: conv.tipo === "privada" ? { id: otra, nombre: nombres.get(otra) ?? "Chat", correo: correos.get(otra) ?? "" } : undefined,
     miembros: (parts ?? []).map((p) => ({ id: p.user_id as string, nombre: nombres.get(p.user_id as string) ?? "Sin nombre", silenciado: !!p.silenciado })),
   };
 }
 
-type FilaMensaje = { id: string; autor_id: string | null; texto: string; creado_en: string; adjunto_ruta: string | null; adjunto_tipo: string | null; adjunto_nombre: string | null; adjunto_bytes: number | null; gif_url: string | null; respuesta_a?: string | null };
+type FilaMensaje = { id: string; autor_id: string | null; texto: string; creado_en: string; adjunto_ruta: string | null; adjunto_tipo: string | null; adjunto_nombre: string | null; adjunto_bytes: number | null; gif_url: string | null; respuesta_a?: string | null; editado_en?: string | null };
 const COLUMNAS_MENSAJE = "id, autor_id, texto, creado_en, adjunto_ruta, adjunto_tipo, adjunto_nombre, adjunto_bytes, gif_url";
 
 // Los últimos 150 mensajes. Si todavía falta la columna de respuestas (archivo 114), se leen sin ella.
-async function leerMensajes(convId: string): Promise<FilaMensaje[]> {
+async function leerMensajes(convId: string, limite: number): Promise<FilaMensaje[]> {
   const admin = createAdminClient();
-  const consulta = (columnas: string) => admin.from("chat_mensajes").select(columnas).eq("conversacion_id", convId).is("borrado_en", null).order("creado_en", { ascending: false }).limit(150);
-  let r = await consulta(COLUMNAS_MENSAJE + ", respuesta_a");
-  if (r.error) r = await consulta(COLUMNAS_MENSAJE);
-  return (r.data ?? []) as unknown as FilaMensaje[];
+  const consulta = (columnas: string) => admin.from("chat_mensajes").select(columnas).eq("conversacion_id", convId).is("borrado_en", null).order("creado_en", { ascending: false }).limit(limite);
+  for (const extra of [", respuesta_a, editado_en", ", respuesta_a", ""]) {
+    const r = await consulta(COLUMNAS_MENSAJE + extra);
+    if (!r.error) return (r.data ?? []) as unknown as FilaMensaje[];
+  }
+  return [];
 }
 
 type Referido = { id: unknown; autor_id: unknown; texto: unknown; adjunto_tipo: unknown; borrado_en: unknown };
@@ -393,6 +399,26 @@ export async function silenciar(convId: string, userId: string, silenciado: bool
   if (!UUID.test(userId) || userId === user.id || !(await esMiConversacion(convId, user.id, true))) return { ok: false, error: "No se ha podido cambiar." };
   const { error } = await createAdminClient().from("chat_participantes").update({ silenciado: !!silenciado }).eq("conversacion_id", convId).eq("user_id", userId);
   return { ok: !error, error: error ? "No se ha podido cambiar." : undefined };
+}
+
+// Cambia el texto de un mensaje propio (se marca como «editado»).
+export async function editarMensaje(convId: string, mensajeId: string, texto: string): Promise<Resultado> {
+  const yo = await quienSoy();
+  if (!yo || !UUID.test(convId) || !UUID.test(mensajeId)) return { ok: false, error: "No se ha podido editar." };
+  const limpio = String(texto ?? "").trim();
+  if (limpio.length > MAX_TEXTO) return { ok: false, error: `El mensaje es demasiado largo (máximo ${MAX_TEXTO} letras).` };
+  const mia = await miParticipacion(convId, yo);
+  if (!mia || mia.silenciado) return { ok: false, error: "No se ha podido editar." };
+
+  const admin = createAdminClient();
+  const { data: m } = await admin.from("chat_mensajes").select("id, autor_id, adjunto_ruta, gif_url").eq("id", mensajeId).eq("conversacion_id", convId).is("borrado_en", null).maybeSingle();
+  if (!m || m.autor_id !== yo) return { ok: false, error: "Solo puedes editar tus propios mensajes." };
+  if (m.gif_url) return { ok: false, error: "Un GIF no se puede editar." };
+  if (!limpio && !m.adjunto_ruta) return { ok: false, error: "El mensaje no puede quedar vacío." };
+
+  let { error } = await admin.from("chat_mensajes").update({ texto: limpio, editado_en: new Date().toISOString() }).eq("id", mensajeId);
+  if (error) ({ error } = await admin.from("chat_mensajes").update({ texto: limpio }).eq("id", mensajeId)); // todavía falta la columna (archivo 115)
+  return { ok: !error, error: error ? "No se ha podido editar." : undefined };
 }
 
 // Borra un mensaje. «Para mí»: solo desaparece para quien lo borra. «Para todos»: desaparece para todas;

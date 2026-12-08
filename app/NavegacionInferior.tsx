@@ -11,19 +11,25 @@ import MenuLateral from "./MenuLateral";
 import estilos from "./navegacion.module.css";
 import { textos } from "./textos";
 import { useIdioma } from "./useIdioma";
-import { useMenuAdmin } from "./useMenuAdmin";
+import { MENU_ADMIN, destinoDe, itemDeRuta } from "./gruposAdmin";
 import { RUTAS, seccionesDe, useMiPerfil, type MiPerfil } from "./useMiPerfil";
 
-type Pestana = { href: string; icono: NombreIcono; texto: string };
+type Pestana = { href: string; icono: NombreIcono; texto: string; clave?: string };
 
 // Pantallas donde se ve la barra. En el entreno no (hace falta toda la pantalla)
 // ni en la vista de imprimir.
 const CON_BARRA = ["/inicio", "/clases", "/rutina", "/progreso", "/perfil", "/ajustes", "/pagos", "/chat", "/saber-mas", "/ayuda", "/biblioteca", "/admin", "/tablon", "/notificaciones"];
 
-function pestanasDe(perfil: MiPerfil, t: (typeof textos)["es"], elegidasAdmin: Pestana[]): Pestana[] {
+function pestanasDe(perfil: MiPerfil, t: (typeof textos)["es"]): Pestana[] {
   if (perfil.rol === "admin") {
-    // La administradora elige qué opciones salen y en qué orden (Ajustes); Inicio va siempre en el centro.
-    return [{ href: RUTAS.inicio, icono: "inicio", texto: t.navInicio }, ...elegidasAdmin];
+    // La administradora ve solo Inicio, Clientes y Reservas; el resto está en «Más».
+    const lista: Pestana[] = [{ href: RUTAS.inicio, icono: "inicio", texto: t.navInicio, clave: "inicio" }];
+    for (const clave of ["usuarios", "reservas"]) {
+      const item = MENU_ADMIN.flatMap((g) => g.items).find((i) => i.clave === clave);
+      const destino = item ? destinoDe(item) : null;
+      if (item && destino) lista.push({ href: destino, icono: item.icono, texto: item.texto, clave });
+    }
+    return lista;
   }
   const ver = seccionesDe(perfil);
   const lista: Pestana[] = [{ href: RUTAS.inicio, icono: "inicio", texto: t.navInicio }];
@@ -41,7 +47,6 @@ export default function NavegacionInferior() {
   const ruta = usePathname();
   const visible = CON_BARRA.some((p) => ruta === p || ruta.startsWith(p + "/")) && !ruta.endsWith("/imprimir");
   const perfil = useMiPerfil(ruta);
-  const { barra: barraAdmin } = useMenuAdmin();
   const [menu, setMenu] = useState(false);
   const cerrar = useCallback(() => setMenu(false), []);
 
@@ -56,11 +61,7 @@ export default function NavegacionInferior() {
   if (!mostrar || !conSesion) return null;
   const perfilActual = conSesion;
 
-  const pestanas = pestanasDe(
-    perfilActual,
-    t,
-    barraAdmin.map((o) => ({ href: o.href, icono: o.icono, texto: o.texto })),
-  );
+  const pestanas = pestanasDe(perfilActual, t);
 
   // Inicio va la primera de la barra, luego el resto y «Más» al final.
   const inicio = pestanas.find((p) => p.href === RUTAS.inicio);
@@ -74,8 +75,13 @@ export default function NavegacionInferior() {
         // El entreno en marcha cuelga de «Entrenamiento» para quien tiene online.
         (href === "/rutina" && ruta.startsWith("/entreno"));
   // Solo se marca la pestaña más específica (por ejemplo «Mis reservas» y no también «Reservar clases»).
+  const itemActual = perfilActual.rol === "admin" ? itemDeRuta(ruta)?.clave : undefined;
   const mejor = pestanas.map((p) => p.href).filter(coincide).sort((a, b) => b.length - a.length)[0];
-  const esActiva = (href: string) => href === mejor;
+  const esActiva = (href: string) => {
+    if (perfilActual.rol !== "admin") return href === mejor;
+    const p = pestanas.find((x) => x.href === href);
+    return !!p?.clave && (p.clave === itemActual || (p.clave === "inicio" && ruta === "/inicio"));
+  };
 
   const pestana = (p: Pestana) => (
     <Link key={p.href} href={p.href} className={`${estilos.pestana} ${esActiva(p.href) ? estilos.activa : ""}`}>
@@ -94,7 +100,12 @@ export default function NavegacionInferior() {
         {perfilActual.rol === "admin" && (
           <button type="button" className={`${estilos.pestana} ${menu ? estilos.activa : ""}`} onClick={() => setMenu(true)} aria-label={t.tabMas}>
             <span className={estilos.icono}>
-              <Icono nombre="mas" tamano={22} />
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" />
+                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
+                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" />
+                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
+              </svg>
             </span>
             <span className={estilos.texto}>{t.tabMas}</span>
           </button>

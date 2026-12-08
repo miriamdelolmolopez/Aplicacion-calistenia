@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import Avatar from "../Avatar";
+import { obtenerFotos } from "../perfil/acciones";
 import Icono from "../Icono";
 import { createClient } from "@/lib/supabase/client";
-import { abrirPrivado, alumnosParaChat, borrarMensaje, crearGrupo, enviarMensaje, obtenerConversacion, obtenerConversaciones, buscarGifs, prepararAdjunto, silenciar } from "./acciones";
+import { abrirPrivado, alumnosParaChat, borrarMensaje, editarMensaje, crearGrupo, enviarMensaje, obtenerConversacion, obtenerConversaciones, buscarGifs, prepararAdjunto, silenciar } from "./acciones";
 import styles from "./chat.module.css";
 import { enLinea, textoEstado } from "./estado";
 import { CATEGORIAS_EMOJI } from "./emojis";
@@ -296,6 +298,13 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
   const [busqueda, setBusqueda] = useState("");
   const [buscarMsg, setBuscarMsg] = useState(""); // palabra que se busca dentro de la conversación abierta
   const [verBuscarMsg, setVerBuscarMsg] = useState(false);
+  const [verFechas, setVerFechas] = useState(false); // calendario para buscar por fechas
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [verInfo, setVerInfo] = useState(false); // ficha de la otra persona (como en WhatsApp)
+  const [fotoOtro, setFotoOtro] = useState<string | null>(null);
+  const [editando, setEditando] = useState<{ id: string; texto: string } | null>(null);
+  const limite = useRef(150); // mensajes que se piden: al buscar se piden más
   const [texto, setTexto] = useState(textoInicial); // borrador ya escrito (sin enviar), por ejemplo desde el Inicio
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -327,7 +336,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
 
   const cargarLista = useCallback(async () => setLista(await obtenerConversaciones().catch(() => [])), []);
   const cargarDetalle = useCallback(async (id: string) => {
-    const d = await obtenerConversacion(id).catch(() => null);
+    const d = await obtenerConversacion(id, limite.current).catch(() => null);
     setDetalle((actual) => {
       if (actual && actual.id !== id) return actual;
       if (!d || !actual) return d;
@@ -419,6 +428,14 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     setVerMiembros(false);
     setRespondiendo(null);
     setBorrando(null);
+    setEditando(null);
+    setVerInfo(false);
+    setFotoOtro(null);
+    setVerBuscarMsg(false);
+    setBuscarMsg("");
+    setDesde("");
+    setHasta("");
+    limite.current = 150;
     ultimoId.current = null;
     pegado.current = true;
   }
@@ -548,7 +565,31 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
   }
 
   const palabra = buscarMsg.trim().toLowerCase();
-  const vistos = detalle ? (palabra ? detalle.mensajes.filter((m) => (m.texto ?? "").toLowerCase().includes(palabra)) : detalle.mensajes) : [];
+  const claveDia = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }); // 2026-12-08
+  const buscando = !!palabra || !!desde || !!hasta;
+  const vistos = detalle
+    ? buscando
+      ? detalle.mensajes.filter((m) => (!palabra || (m.texto ?? "").toLowerCase().includes(palabra)) && (!desde || claveDia(m.creadoEn) >= desde) && (!hasta || claveDia(m.creadoEn) <= hasta))
+      : detalle.mensajes
+    : [];
+
+  function alternarBusqueda() {
+    const abrir = !verBuscarMsg;
+    setVerBuscarMsg(abrir);
+    setBuscarMsg("");
+    setVerFechas(false);
+    setDesde("");
+    setHasta("");
+    limite.current = abrir ? 1500 : 150; // al buscar se miran más mensajes antiguos
+    if (abrir && abierta) void cargarDetalle(abierta);
+  }
+
+  async function abrirInfo() {
+    if (!detalle) return;
+    if (detalle.tipo === "grupo") return setVerMiembros((v) => !v);
+    setVerInfo(true);
+    if (detalle.otro && !fotoOtro) obtenerFotos([detalle.otro.id]).then((m) => setFotoOtro(m[detalle.otro!.id] ?? null)).catch(() => {});
+  }
   const visibles = (lista ?? []).filter((c) => (pestana === "grupos" ? c.tipo === "grupo" : pestana === "sin-leer" ? c.sinLeer > 0 : true)).filter((c) => c.nombre.toLowerCase().includes(busqueda.trim().toLowerCase()));
   const totalSinLeer = (lista ?? []).reduce((s, c) => s + c.sinLeer, 0);
   // Avisa a la barra lateral para que su etiqueta de Chats baje al leer una conversación.
@@ -624,19 +665,21 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
               <button type="button" className={styles.volver} onClick={() => setAbierta(null)} aria-label="Volver a la lista">
                 <span aria-hidden="true">‹</span>
               </button>
-              {detalle.tipo === "grupo" ? (
-                <span className={styles.iconoGrupo} aria-hidden="true">
-                  <Icono nombre="usuarios" tamano={16} />
-                </span>
-              ) : (
-                <Avatar nombre={detalle.nombre} tamano={36} />
-              )}
-              <div className={styles.cabezaTexto}>
-                <strong>{detalle.nombre}</strong>
-                {detalle.tipo === "grupo" && <small>{detalle.miembros.length} personas</small>}
-                {detalle.tipo === "privada" && textoEstado(detalle.vistoEn) && <small className={enLinea(detalle.vistoEn) ? styles.enLinea : undefined}>{textoEstado(detalle.vistoEn)}</small>}
-              </div>
-              <button type="button" className={styles.botonIcono} onClick={() => (setVerBuscarMsg((v) => !v), setBuscarMsg(""))} aria-label="Buscar en la conversación" aria-expanded={verBuscarMsg} title="Buscar en la conversación">
+              <button type="button" className={styles.cabezaInfo} onClick={abrirInfo} aria-label={detalle.tipo === "grupo" ? "Ver las personas del grupo" : `Ver los datos de ${detalle.nombre}`}>
+                {detalle.tipo === "grupo" ? (
+                  <span className={styles.iconoGrupo} aria-hidden="true">
+                    <Icono nombre="usuarios" tamano={16} />
+                  </span>
+                ) : (
+                  <Avatar nombre={detalle.nombre} tamano={36} />
+                )}
+                <div className={styles.cabezaTexto}>
+                  <strong>{detalle.nombre}</strong>
+                  {detalle.tipo === "grupo" && <small>{detalle.miembros.length} personas</small>}
+                  {detalle.tipo === "privada" && textoEstado(detalle.vistoEn) && <small className={enLinea(detalle.vistoEn) ? styles.enLinea : undefined}>{textoEstado(detalle.vistoEn)}</small>}
+                </div>
+              </button>
+              <button type="button" className={styles.botonIcono} onClick={alternarBusqueda} aria-label="Buscar en la conversación" aria-expanded={verBuscarMsg} title="Buscar en la conversación">
                 <Icono nombre="lupa" tamano={18} />
               </button>
               {detalle.tipo === "grupo" && (
@@ -651,8 +694,31 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                 <div className={styles.buscador}>
                   <Icono nombre="lupa" tamano={15} />
                   <input autoFocus value={buscarMsg} onChange={(e) => setBuscarMsg(e.target.value)} placeholder="Buscar una palabra en esta conversación" aria-label="Buscar una palabra en esta conversación" autoComplete="off" />
-                  {palabra && <small>{vistos.length} {vistos.length === 1 ? "resultado" : "resultados"}</small>}
+                  {buscando && <small>{vistos.length} {vistos.length === 1 ? "resultado" : "resultados"}</small>}
+                  <button type="button" className={`${styles.botonIcono} ${verFechas || desde || hasta ? styles.botonIconoActivo : ""}`} onClick={() => setVerFechas((v) => !v)} aria-label="Buscar por fechas" aria-expanded={verFechas} title="Buscar por fechas">
+                    <Ic>
+                      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                      <path d="M3.5 10h17M8 3v4M16 3v4" />
+                    </Ic>
+                  </button>
                 </div>
+                {verFechas && (
+                  <div className={styles.fechasBusqueda}>
+                    <label>
+                      Desde
+                      <input type="date" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} />
+                    </label>
+                    <label>
+                      Hasta
+                      <input type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
+                    </label>
+                    {(desde || hasta) && (
+                      <button type="button" className={styles.botonSuave} onClick={() => (setDesde(""), setHasta(""))}>
+                        Quitar fechas
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -687,7 +753,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
               }}
             >
               {detalle.mensajes.length === 0 && <p className={styles.vacio}>Todavía no hay mensajes. Escribe el primero.</p>}
-              {palabra && vistos.length === 0 && <p className={styles.vacio}>Ningún mensaje contiene «{buscarMsg.trim()}».</p>}
+              {buscando && vistos.length === 0 && <p className={styles.vacio}>{palabra ? `Ningún mensaje contiene «${buscarMsg.trim()}»${desde || hasta ? " en esas fechas" : ""}.` : "No hay mensajes en esas fechas."}</p>}
               {vistos.map((m, i) => {
                 const previo = vistos[i - 1];
                 const nuevoDia = !previo || dia(previo.creadoEn) !== dia(m.creadoEn);
@@ -711,6 +777,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                           </p>
                         )}
                         <small>
+                          {m.editado && <em className={styles.editado}>editado </em>}
                           {hora(m.creadoEn)}
                           {m.mio && m.estado && <Ticks estado={m.estado} />}
                         </small>
@@ -732,10 +799,39 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                           </Ic>
                         </button>
                       )}
+                      {m.mio && m.texto && !m.adjunto?.url?.includes("giphy.com") && (
+                        <button type="button" className={styles.borrar} aria-label="Editar mensaje" title="Editar" onClick={() => (setEditando({ id: m.id, texto: m.texto }), setBorrando(null))}>
+                          <Ic>
+                            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                          </Ic>
+                        </button>
+                      )}
                       <button type="button" className={styles.borrar} aria-label="Eliminar mensaje" title="Eliminar" onClick={() => setBorrando(borrando === m.id ? null : m.id)}>
                         <Icono nombre="papelera" tamano={14} />
                       </button>
                     </div>
+                    {editando?.id === m.id && (
+                      <form
+                        className={`${styles.editor} ${m.mio ? styles.confirmarMio : ""}`}
+                        onSubmit={async (ev) => {
+                          ev.preventDefault();
+                          if (!editando) return;
+                          const r = await editarMensaje(detalle.id, m.id, editando.texto);
+                          if (!r.ok) return setError(r.error ?? "No se ha podido editar.");
+                          setEditando(null);
+                          await cargarDetalle(detalle.id);
+                          void cargarLista();
+                        }}
+                      >
+                        <textarea autoFocus rows={2} value={editando.texto} maxLength={MAX_TEXTO} onChange={(ev) => setEditando({ id: m.id, texto: ev.target.value })} aria-label="Editar el mensaje" />
+                        <button type="submit" className={styles.botonPrincipal}>
+                          Guardar
+                        </button>
+                        <button type="button" className={styles.botonSuave} onClick={() => setEditando(null)}>
+                          Cancelar
+                        </button>
+                      </form>
+                    )}
                     {borrando === m.id && (
                       <div className={`${styles.confirmarBorrado} ${m.mio ? styles.confirmarMio : ""}`} role="group" aria-label="Eliminar mensaje">
                         <span>¿Eliminar este mensaje?</span>
@@ -919,6 +1015,37 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
           </>
         )}
       </section>
+
+      {verInfo && detalle?.tipo === "privada" && detalle.otro && (
+        <div className={styles.fondo} onClick={() => setVerInfo(false)}>
+          <div className={`${styles.ventana} ${styles.ficha}`} role="dialog" aria-modal="true" aria-label={`Datos de ${detalle.otro.nombre}`} onClick={(ev) => ev.stopPropagation()}>
+            <Avatar nombre={detalle.otro.nombre} url={fotoOtro} tamano={96} />
+            <h2>{detalle.otro.nombre}</h2>
+            {detalle.otro.correo && detalle.otro.correo !== detalle.otro.nombre && <p>{detalle.otro.correo}</p>}
+            {textoEstado(detalle.vistoEn) && <small className={enLinea(detalle.vistoEn) ? styles.enLinea : undefined}>{textoEstado(detalle.vistoEn)}</small>}
+            <div className={styles.acciones}>
+              <button
+                type="button"
+                className={styles.botonSuave}
+                onClick={() => {
+                  setVerInfo(false);
+                  if (!verBuscarMsg) alternarBusqueda();
+                }}
+              >
+                Buscar en el chat
+              </button>
+              {detalle.esEntrenador && (
+                <Link href={`/admin/usuarios/${detalle.otro.id}`} className={styles.botonPrincipal} style={{ textDecoration: "none", display: "inline-grid", placeItems: "center" }}>
+                  Ver ficha
+                </Link>
+              )}
+              <button type="button" className={styles.botonSuave} onClick={() => setVerInfo(false)}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {nuevo && esEntrenador && (
         <NuevaConversacion

@@ -302,3 +302,10 @@
 .pila {
   white-space: nowrap;
 }
+
+@media (max-width: 600px) {
+  .matriz {
+    grid-template-columns: 1fr repeat(3, 64px);
+    font-size: 0.8rem;
+  }
+}

@@ -3,7 +3,8 @@
   position: sticky;
   top: 0;
   z-index: 15;
-  padding: 0 64px 0 var(--esp-3, 12px); /* a la derecha queda sitio para tu foto */
+  margin-right: 60px; /* a la derecha queda sitio para tu foto: las pestañas no pasan por debajo */
+  padding: 0 var(--esp-3, 12px);
   overflow-x: auto;
   background: var(--blanco);
   border-bottom: 1px solid var(--linea);
@@ -17,6 +18,7 @@
 @media (min-width: 1024px) {
   .barra {
     top: 49px; /* justo debajo de la barra de arriba */
+    margin-right: 0;
     padding: 0 68px 0 20px;
   }
 }
