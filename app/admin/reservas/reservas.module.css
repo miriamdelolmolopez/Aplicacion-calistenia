@@ -313,10 +313,10 @@
 }
 
 .cuadroLibre {
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   background: #eeece8;
-  border-radius: var(--radio-s);
+  border-radius: 50%;
   opacity: 0.6;
 }
 

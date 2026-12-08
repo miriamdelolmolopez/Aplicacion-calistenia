@@ -184,7 +184,7 @@
   width: 52px;
   height: 52px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 50%;
 }
 
 .cuadrado img {
@@ -457,7 +457,7 @@
   width: 24px;
   height: 24px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 50%;
   opacity: 0.85;
   font-size: 0.7rem;
 }
