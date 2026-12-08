@@ -235,6 +235,22 @@ export async function prepararAdjunto(convId: string, nombre: string, tamano: nu
 
 export type AdjuntoEnvio = { ruta: string; nombre: string };
 
+type DatosAdjunto = { adjunto_ruta: string; adjunto_tipo: TipoAdjunto; adjunto_nombre: string; adjunto_bytes: number };
+
+// Comprueba que el archivo es de ESTA conversación y existe de verdad en el almacén.
+async function validarAdjunto(admin: ReturnType<typeof createAdminClient>, convId: string, adjunto: AdjuntoEnvio): Promise<{ ok: true; datos: DatosAdjunto } | { ok: false; error: string }> {
+  const ruta = String(adjunto.ruta ?? "");
+  const formato = FORMATOS[ruta.split(".").pop()?.toLowerCase() ?? ""];
+  if (!RUTA_ADJUNTO.test(ruta) || !ruta.startsWith(convId + "/") || !formato) return { ok: false, error: "No se ha podido enviar el archivo." };
+  const nombreArchivo = ruta.slice(convId.length + 1);
+  const { data: encontrado } = await admin.storage.from(CUBO).list(convId, { search: nombreArchivo, limit: 1 });
+  const archivo = encontrado?.find((f) => f.name === nombreArchivo);
+  if (!archivo) return { ok: false, error: "El archivo no se ha subido bien. Inténtalo otra vez." };
+  const bytes = Number((archivo.metadata as { size?: number } | null)?.size ?? 0);
+  if (bytes > MAX_ADJUNTO) return { ok: false, error: "El archivo pesa más de 25 MB." };
+  return { ok: true, datos: { adjunto_ruta: ruta, adjunto_tipo: formato.tipo, adjunto_nombre: String(adjunto.nombre ?? "archivo").replace(/[\u0000-\u001f]/g, "").slice(0, 120) || "archivo", adjunto_bytes: bytes } };
+}
+
 export type GifEnvio = { url: string; sticker: boolean };
 
 export async function enviarMensaje(convId: string, texto: string, adjunto?: AdjuntoEnvio, gif?: GifEnvio, respuestaA?: string): Promise<Resultado> {
@@ -254,18 +270,11 @@ export async function enviarMensaje(convId: string, texto: string, adjunto?: Adj
   if ((count ?? 0) >= LIMITE_MENSAJES) return { ok: false, error: "Vas muy rápido. Espera unos segundos." };
 
   // Si lleva archivo: tiene que ser uno subido a ESTA conversación (la ruta empieza por su id) y existir de verdad.
-  let datosAdjunto: { adjunto_ruta: string; adjunto_tipo: TipoAdjunto; adjunto_nombre: string; adjunto_bytes: number } | null = null;
+  let datosAdjunto: DatosAdjunto | null = null;
   if (adjunto) {
-    const ruta = String(adjunto.ruta ?? "");
-    const formato = FORMATOS[ruta.split(".").pop()?.toLowerCase() ?? ""];
-    if (!RUTA_ADJUNTO.test(ruta) || !ruta.startsWith(convId + "/") || !formato) return { ok: false, error: "No se ha podido enviar el archivo." };
-    const nombreArchivo = ruta.slice(convId.length + 1);
-    const { data: encontrado } = await admin.storage.from(CUBO).list(convId, { search: nombreArchivo, limit: 1 });
-    const archivo = encontrado?.find((f) => f.name === nombreArchivo);
-    if (!archivo) return { ok: false, error: "El archivo no se ha subido bien. Inténtalo otra vez." };
-    const bytes = Number((archivo.metadata as { size?: number } | null)?.size ?? 0);
-    if (bytes > MAX_ADJUNTO) return { ok: false, error: "El archivo pesa más de 25 MB." };
-    datosAdjunto = { adjunto_ruta: ruta, adjunto_tipo: formato.tipo, adjunto_nombre: String(adjunto.nombre ?? "archivo").replace(/[\u0000-\u001f]/g, "").slice(0, 120) || "archivo", adjunto_bytes: bytes };
+    const v = await validarAdjunto(admin, convId, adjunto);
+    if (!v.ok) return { ok: false, error: v.error };
+    datosAdjunto = v.datos;
   }
 
   let datosGif: { adjunto_tipo: TipoAdjunto; gif_url: string } | null = null;
@@ -407,11 +416,11 @@ export async function silenciar(convId: string, userId: string, silenciado: bool
 const MIN_PROGRAMAR_MS = 30_000;
 const MAX_PROGRAMAR_MS = 366 * 86_400_000;
 
-export async function programarMensaje(convId: string, texto: string, enviarEn: string): Promise<Resultado> {
+export async function programarMensaje(convId: string, texto: string, enviarEn: string, adjunto?: AdjuntoEnvio): Promise<Resultado> {
   const yo = await quienSoy();
   if (!yo || !UUID.test(convId)) return { ok: false, error: "No se ha podido programar." };
   const limpio = String(texto ?? "").trim();
-  if (!limpio) return { ok: false, error: "Escribe el mensaje antes de programarlo." };
+  if (!limpio && !adjunto) return { ok: false, error: "Escribe el mensaje antes de programarlo." };
   if (limpio.length > MAX_TEXTO) return { ok: false, error: `El mensaje es demasiado largo (máximo ${MAX_TEXTO} letras).` };
   const cuando = Date.parse(String(enviarEn ?? ""));
   if (!Number.isFinite(cuando)) return { ok: false, error: "Elige el día y la hora." };
@@ -425,15 +434,24 @@ export async function programarMensaje(convId: string, texto: string, enviarEn: 
   const admin = createAdminClient();
   const { count } = await admin.from("chat_programados").select("id", { count: "exact", head: true }).eq("autor_id", yo).eq("estado", "pendiente");
   if ((count ?? 0) >= 50) return { ok: false, error: "Ya tienes 50 mensajes programados. Cancela alguno." };
-  const { error } = await admin.from("chat_programados").insert({ conversacion_id: convId, autor_id: yo, texto: limpio, enviar_en: new Date(cuando).toISOString() });
+  let datos: DatosAdjunto | null = null;
+  if (adjunto) {
+    const v = await validarAdjunto(admin, convId, adjunto);
+    if (!v.ok) return { ok: false, error: v.error };
+    datos = v.datos;
+  }
+  const { error } = await admin.from("chat_programados").insert({ conversacion_id: convId, autor_id: yo, texto: limpio, enviar_en: new Date(cuando).toISOString(), ...(datos ?? {}) });
   return { ok: !error, error: error ? "No se ha podido programar. Falta ejecutar el archivo 116 en la base de datos." : undefined };
 }
 
 export async function obtenerProgramados(convId: string): Promise<Programado[]> {
   const yo = await quienSoy();
   if (!yo || !UUID.test(convId)) return [];
-  const { data } = await createAdminClient().from("chat_programados").select("id, texto, enviar_en").eq("conversacion_id", convId).eq("autor_id", yo).eq("estado", "pendiente").order("enviar_en", { ascending: true });
-  return (data ?? []).map((p) => ({ id: p.id as string, texto: p.texto as string, enviarEn: p.enviar_en as string }));
+  const admin = createAdminClient();
+  const pedir = (columnas: string) => admin.from("chat_programados").select(columnas).eq("conversacion_id", convId).eq("autor_id", yo).eq("estado", "pendiente").order("enviar_en", { ascending: true });
+  let { data } = await pedir("id, texto, enviar_en, adjunto_nombre");
+  if (!data) ({ data } = await pedir("id, texto, enviar_en")); // por si falta la columna del archivo
+  return ((data ?? []) as unknown as { id: string; texto: string; enviar_en: string; adjunto_nombre?: string | null }[]).map((p) => ({ id: p.id, texto: p.texto, enviarEn: p.enviar_en, adjunto: p.adjunto_nombre ?? undefined }));
 }
 
 export async function cancelarProgramado(id: string): Promise<Resultado> {

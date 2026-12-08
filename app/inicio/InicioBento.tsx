@@ -6,7 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, typ
 import Avatar from "../Avatar";
 import Cargando from "../Cargando";
 import { type AvisosInicio, type ResumenAdmin } from "./accionesAdmin";
-import { cambiarTareaInicio, obtenerCifrasPeriodo, obtenerTodoInicioBento, type DatosInicioBento, type SeriesBento, type CifrasPeriodo, type TareaInicio } from "./accionesBento";
+import { cambiarTareaInicio, obtenerCifrasPeriodo, obtenerDetalleMetrica, obtenerTodoInicioBento, type DatosInicioBento, type LineaDetalle, type SeriesBento, type CifrasPeriodo, type TareaInicio } from "./accionesBento";
 
 const ChatPersona = dynamic(() => import("../admin/usuarios/[id]/ChatPersona"), { ssr: false });
 
@@ -29,7 +29,7 @@ const entero = (n: number) => num(n);
 const porc = (n: number) => `${num(n)} %`;
 
 const METRICAS: Metrica[] = [
-  { k: "cobrado", t: "Cobrado", ico: "euro", unidad: "el dinero que ha entrado cada mes (€)", f: eur, subeBueno: true, exp: "Dinero cobrado en el mes: la suma de todos los pagos marcados como pagados." },
+  { k: "cobrado", t: "Cobrado", ico: "euro", unidad: "el dinero que ha entrado cada mes (€)", f: eur, subeBueno: true, exp: "Dinero cobrado en el mes: la suma de los pagos cobrados, menos las devoluciones que se hayan hecho." },
   { k: "medio", t: "Pago medio", ico: "receipt", unidad: "lo que paga de media cada persona (€)", f: eur, subeBueno: true, exp: "Importe medio de cada pago cobrado en el mes: el dinero cobrado dividido entre el número de pagos." },
   { k: "altas", t: "Altas nuevas", ico: "altas", unidad: "personas que empiezan cada mes", f: entero, subeBueno: true, exp: "Personas que han empezado este mes, es decir, las que han contratado su primer bono." },
   { k: "retencion", t: "Retención", ico: "corazon", unidad: "% que sigue al acabar el mes", f: porc, subeBueno: true, exp: "De las personas que tenían un bono en marcha al empezar el mes, las que siguen teniéndolo al acabar." },
@@ -233,6 +233,93 @@ const tareaReal = (t: TareaInicio, atrasada: boolean): Tarea => ({
   chat: { id: t.userId, nombre: t.nombre, texto: `Hola ${primerNombre(t.nombre)}, ` },
 });
 
+const eurLinea = (n: number) => `${num(n, Number.isInteger(n) ? 0 : 2)} €`;
+const fechaLinea = (iso: string) => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" });
+
+// Dos iconos para cambiar entre calendario y lista (esquina de una tarjeta).
+function ConmutaVista({ valor, cambiar }: { valor: "calendario" | "lista"; cambiar: (v: "calendario" | "lista") => void }) {
+  return (
+    <div className={`${s.conmuta} ${s.esquina}`} role="group" aria-label="Cómo verlo">
+      <button type="button" aria-pressed={valor === "calendario"} aria-label="Ver en calendario" title="Calendario" onClick={() => cambiar("calendario")}>
+        <IconoBento n="cal" s={16} />
+      </button>
+      <button type="button" aria-pressed={valor === "lista"} aria-label="Ver en lista" title="Lista" onClick={() => cambiar("lista")}>
+        <IconoBento n="lista" s={16} />
+      </button>
+    </div>
+  );
+}
+
+// Calendario de los bonos que caducan: los días con punto son los que se acaba algún bono.
+function CalendarioBonos({ caducan, hoy, fotos }: { caducan: AvisosInicio["caducan"]; hoy: Date; fotos: Record<string, string> }) {
+  const [cal, setCal] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() });
+  const [dia, setDia] = useState<number | null>(null);
+  const inicioHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  const porDia = new Map<number, AvisosInicio["caducan"]>();
+  for (const b of caducan) {
+    const d = new Date(inicioHoy.getFullYear(), inicioHoy.getMonth(), inicioHoy.getDate() + b.faltan);
+    if (d.getFullYear() === cal.y && d.getMonth() === cal.m) porDia.set(d.getDate(), [...(porDia.get(d.getDate()) ?? []), b]);
+  }
+  const primero = new Date(cal.y, cal.m, 1);
+  const vacios = (primero.getDay() + 6) % 7;
+  const ndias = new Date(cal.y, cal.m + 1, 0).getDate();
+  const mesTxt = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(primero);
+  const esHoy = (d: number) => cal.y === hoy.getFullYear() && cal.m === hoy.getMonth() && d === hoy.getDate();
+  const delDia = dia !== null ? (porDia.get(dia) ?? []) : [];
+  const mover = (n: number) => {
+    setDia(null);
+    setCal((c) => {
+      const d = new Date(c.y, c.m + n, 1);
+      return { y: d.getFullYear(), m: d.getMonth() };
+    });
+  };
+  return (
+    <div>
+      <div className={s.cabCal}>
+        <span className={s.mes}>{mesTxt}</span>
+        <span className={s.nav}>
+          <button type="button" aria-label="Mes anterior" onClick={() => mover(-1)}>
+            <IconoBento n="izq" s={16} />
+          </button>
+          <button type="button" aria-label="Mes siguiente" onClick={() => mover(1)}>
+            <IconoBento n="der" s={16} />
+          </button>
+        </span>
+      </div>
+      <div className={s.sem}>
+        {["L", "M", "X", "J", "V", "S", "D"].map((x) => (
+          <span key={x}>{x}</span>
+        ))}
+      </div>
+      <div className={s.dias7}>
+        {Array.from({ length: 42 }, (_, i) => {
+          const d = i - vacios + 1;
+          if (d < 1 || d > ndias) return <span key={i} className={`${s.dia} ${s.f}`} />;
+          return porDia.has(d) ? (
+            <button key={i} type="button" className={`${s.dia} ${s.cum} ${esHoy(d) ? s.hoy : ""}`} aria-label={`Se acaba algún bono el ${d}`} aria-pressed={dia === d} onClick={() => setDia(dia === d ? null : d)}>
+              {d}
+            </button>
+          ) : (
+            <span key={i} className={`${s.dia} ${esHoy(d) ? s.hoy : ""}`}>
+              {d}
+            </span>
+          );
+        })}
+      </div>
+      {dia === null && <p className={s.peq}>{caducan.length === 0 ? "No se acaba ningún bono pronto." : "Los puntos marcan los días en que se acaba algún bono. Pulsa un día para verlos."}</p>}
+      {delDia.map((b, i) => (
+        <Link key={`${b.userId}-${i}`} href={`/admin/usuarios/${b.userId}`} className={s.cad}>
+          <Circulo nombre={b.nombre} url={fotos[b.userId]} t={38} />
+          <div className={s.tx}>
+            <b style={{ fontWeight: 600 }}>{b.nombre}</b>
+            <small>{b.tarifa}</small>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export default function InicioBento({ nombre, foto, frase, saludo, accion }: { nombre: string; foto: string | null; frase: string; saludo: string; accion?: ReactNode }) {
   const [resumen, setResumen] = useState<ResumenAdmin | null>(() => cacheInicioBento?.resumen ?? null);
   const [series, setSeries] = useState<SeriesBento | null>(() => cacheInicioBento?.series ?? null);
@@ -252,6 +339,10 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
   const [modo, setModo] = useState<"lineas" | "columnas">("lineas");
   const [modoWeb, setModoWeb] = useState<"lineas" | "columnas">("lineas");
   const [detalle, setDetalle] = useState<Clave | null>(null);
+  const [vistaDet, setVistaDet] = useState<"grafica" | "datos">("grafica"); // en el pop-up: gráfica o lista de datos
+  const [lineas, setLineas] = useState<LineaDetalle[] | null>(null);
+  const [vistaCum, setVistaCum] = useState<"calendario" | "lista">("calendario");
+  const [vistaBon, setVistaBon] = useState<"calendario" | "lista">("lista");
   const [hechas, setHechas] = useState<Set<string>>(() => (typeof window === "undefined" ? new Set() : leerHechasLocales())); // avisos propios del Inicio
   const [hechasReales, setHechasReales] = useState<Set<string>>(new Set()); // tareas de la lista de Tareas completadas desde aquí
   const [tareasReales, setTareasReales] = useState<{ hoy: TareaInicio[]; atrasadas: TareaInicio[] } | null>(() => cacheInicioBento?.tareas ?? null);
@@ -293,6 +384,26 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
     const a = requestAnimationFrame(() => requestAnimationFrame(() => setListo(true)));
     return () => cancelAnimationFrame(a);
   }, [cargado]);
+
+  // Lista de lo que hay detrás de la cifra (pagos, altas o pérdidas) del mes o periodo elegido.
+  useEffect(() => {
+    if (!detalle || vistaDet !== "datos" || (detalle !== "cobrado" && detalle !== "altas" && detalle !== "perdidas")) return;
+    let vivo = true;
+    const dos = (n: number) => String(n).padStart(2, "0");
+    const dia = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+    const ini = new Date(hoy.getFullYear(), hoy.getMonth() - atras, 1);
+    const fin = new Date(hoy.getFullYear(), hoy.getMonth() - atras + 1, 0);
+    const desde = periodo ? periodo.desde : dia(ini);
+    const hasta = periodo ? periodo.hasta : dia(fin);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLineas(null);
+    obtenerDetalleMetrica(detalle, desde, hasta)
+      .then((l) => vivo && setLineas(l))
+      .catch(() => vivo && setLineas([]));
+    return () => {
+      vivo = false;
+    };
+  }, [detalle, vistaDet, periodo, atras, hoy]);
 
   // Ventana con el detalle de un indicador.
   useEffect(() => {
@@ -479,6 +590,16 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
   const cuandoDia = dia !== null ? Math.round((new Date(cal.y, cal.m, dia).getTime() - hoyMedianoche) / 86_400_000) : 0;
   const fechaDia = dia !== null ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" }).format(new Date(cal.y, cal.m, dia)) : "";
 
+  // Lista de cumpleaños por orden: el que toca antes, primero.
+  const proximosCumples = series.cumples
+    .map((c) => {
+      const diaC = (y: number) => new Date(y, c.mes - 1, c.mes === 2 && c.dia === 29 && !bisiesto(y) ? 28 : c.dia);
+      let d = diaC(hoy.getFullYear());
+      if (d.getTime() < hoyMedianoche) d = diaC(hoy.getFullYear() + 1);
+      return { c, d, faltan: Math.round((d.getTime() - hoyMedianoche) / 86_400_000), edad: d.getFullYear() - c.anio };
+    })
+    .sort((a, b) => a.faltan - b.faltan);
+
   const fecha = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Madrid" }).format(hoy);
   const caducan = avisos?.caducan ?? [];
   const bonosVistos = todosBonos ? caducan : caducan.slice(0, 5);
@@ -558,7 +679,7 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
           const mx = Math.max(...d, 1);
           const meses = series.meses.slice(desde, hasta);
           return (
-            <button key={k} type="button" className={`${s.t} ${s.kpi}`} onClick={() => setDetalle(k)} aria-label={`${mt.t}: ver el detalle`}>
+            <button key={k} type="button" className={`${s.t} ${s.kpi}`} onClick={() => { setVistaDet("grafica"); setDetalle(k); }} aria-label={`${mt.t}: ver el detalle`}>
               <span className={s.ayuda}>
                 <IconoBento n="duda" s={16} />
               </span>
@@ -617,6 +738,27 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
             </span>
             Cumpleaños
           </span>
+          <ConmutaVista valor={vistaCum} cambiar={(v) => { setVistaCum(v); setDia(null); setChat(null); }} />
+          {vistaCum === "lista" ? (
+            <div className={s.listaScroll}>
+              {proximosCumples.length === 0 && <p className={s.peq}>Aún no hay cumpleaños: salen los de quien lo tiene activado en Ajustes.</p>}
+              {proximosCumples.map(({ c, d, faltan, edad }) => (
+                <div key={c.id} className={s.det}>
+                  <Circulo nombre={c.nombre} url={fotos[c.id]} t={44} />
+                  <div className={s.tx}>
+                    <b style={{ fontSize: "1rem" }}>{c.nombre}</b>
+                    <span>
+                      {cuandoTxt(faltan)} · {new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" }).format(d)}
+                      {edad > 0 ? ` · ${edad} años` : ""}
+                    </span>
+                  </div>
+                  <button type="button" className={s.pill} onClick={(e) => abrirChat({ id: c.id, nombre: c.nombre, texto: `FELIZ CUMPLEAÑOS!! ${primerNombre(c.nombre)}` }, e.currentTarget)}>
+                    <IconoBento n="chat" s={16} /> Felicitar
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className={s.cumBody}>
             <div className={`${s.vista} ${s.vdet} ${dia === null ? s.oculta : ""}`}>
               {dia !== null && (
@@ -679,6 +821,7 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
               <p className={s.peq}>{series.cumples.length === 0 ? "Aún no hay cumpleaños: salen los de quien lo tiene activado en Ajustes." : "Los puntos marcan los cumpleaños. Pulsa un día para felicitar."}</p>
             </div>
           </div>
+          )}
         </section>
 
         <section className={`${s.t} ${s.s2} ${s.oPag}`}>
@@ -721,8 +864,10 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
             </span>
             Bonos que se acaban
           </span>
-          {caducan.length === 0 && <p className={s.peq}>Ningún bono caduca en los próximos {avisos?.diasBonos ?? "días"} días.</p>}
-          {bonosVistos.map((b, i) => (
+          <ConmutaVista valor={vistaBon} cambiar={setVistaBon} />
+          {vistaBon === "calendario" && <CalendarioBonos caducan={caducan} hoy={hoy} fotos={fotos} />}
+          {vistaBon === "lista" && caducan.length === 0 && <p className={s.peq}>Ningún bono caduca en los próximos {avisos?.diasBonos ?? "días"} días.</p>}
+          {vistaBon === "lista" && bonosVistos.map((b, i) => (
             <Link key={`${b.userId}-${i}`} href={`/admin/usuarios/${b.userId}`} className={`${s.cad} ${i === 0 ? s.p : ""}`}>
               <Circulo nombre={b.nombre} url={fotos[b.userId]} t={38} />
               <div className={s.tx}>
@@ -732,7 +877,7 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
               <span className={`${s.dias} ${b.faltan <= 1 ? s.u : ""}`}>{cuandoCorto(b.faltan)}</span>
             </Link>
           ))}
-          {caducan.length > 5 && (
+          {vistaBon === "lista" && caducan.length > 5 && (
             <button type="button" className={s.verMas} onClick={() => setTodosBonos(!todosBonos)}>
               {todosBonos ? "Ver menos" : `Ver los ${caducan.length}`}
             </button>
@@ -793,12 +938,24 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
             <button type="button" className={s.x} onClick={() => setDetalle(null)} aria-label="Cerrar">
               <IconoBento n="x" s={18} />
             </button>
-            <span className={s.eti}>
-              <span className={s.ic}>
-                <IconoBento n={metrica(detalle).ico} />
+            <div className={s.cabDetalle}>
+              <span className={s.eti}>
+                <span className={s.ic}>
+                  <IconoBento n={metrica(detalle).ico} />
+                </span>
+                {metrica(detalle).t}
               </span>
-              {metrica(detalle).t}
-            </span>
+              {(detalle === "cobrado" || detalle === "altas" || detalle === "perdidas") && (
+                <div className={s.conmuta} role="group" aria-label="Qué quieres ver">
+                  <button type="button" aria-pressed={vistaDet === "grafica"} aria-label="Ver la gráfica" title="Gráfica" onClick={() => setVistaDet("grafica")}>
+                    <IconoBento n="lineas" s={16} />
+                  </button>
+                  <button type="button" aria-pressed={vistaDet === "datos"} aria-label={detalle === "cobrado" ? "Ver los pagos" : "Ver las personas"} title={detalle === "cobrado" ? "Pagos" : "Personas"} onClick={() => setVistaDet("datos")}>
+                    <IconoBento n={detalle === "cobrado" ? "euro" : "grupo"} s={16} />
+                  </button>
+                </div>
+              )}
+            </div>
             <h2 style={{ fontSize: "2.4rem", letterSpacing: "-0.04em" }}>{metrica(detalle).f(valorMes(detalle))}</h2>
             <div className={s.peq}>
               <Delta actual={valorMes(detalle)} anterior={previoMes(detalle)} subeBueno={metrica(detalle).subeBueno} /> {periodo ? "respecto al periodo anterior" : "respecto al mes anterior"} ({metrica(detalle).f(previoMes(detalle))})
@@ -808,7 +965,43 @@ export default function InicioBento({ nombre, foto, frase, saludo, accion }: { n
               <br />
               {metrica(detalle).exp}
             </div>
-            <Grafica meses={series.meses} series={seriesDet} f={metrica(detalle).f} modo="lineas" alto={180} />
+            <div className={s.cuerpoDetalle}>
+              {vistaDet === "grafica" || (detalle !== "cobrado" && detalle !== "altas" && detalle !== "perdidas") ? (
+                <Grafica meses={series.meses} series={seriesDet} f={metrica(detalle).f} modo="lineas" alto={180} />
+              ) : lineas === null ? (
+                <Cargando />
+              ) : lineas.length === 0 ? (
+                <p className={s.peq}>{detalle === "cobrado" ? "No hay pagos en este periodo." : detalle === "altas" ? "No hay altas en este periodo." : "No hay pérdidas en este periodo."}</p>
+              ) : (
+                <div className={s.lineasDetalle}>
+                  {lineas.map((l) => {
+                    const dentro = (
+                      <>
+                        {detalle !== "cobrado" && <Circulo nombre={l.nombre} url={fotos[l.id]} t={34} />}
+                        <div className={s.tx}>
+                          <b style={{ fontWeight: 600 }}>{l.nombre}</b>
+                          <small>
+                            {l.texto}
+                            {l.fecha ? ` · ${fechaLinea(l.fecha)}` : ""}
+                          </small>
+                        </div>
+                        {l.devolucion && <span className={s.etiquetaRoja}>Devolución</span>}
+                        {l.importe !== undefined && <span className={`${s.imp} ${l.devolucion ? s.importeNegativo : ""}`}>{eurLinea(l.importe)}</span>}
+                      </>
+                    );
+                    return l.userId ? (
+                      <Link key={l.id} href={`/admin/usuarios/${l.userId}`} className={s.lineaDetalle}>
+                        {dentro}
+                      </Link>
+                    ) : (
+                      <div key={l.id} className={s.lineaDetalle}>
+                        {dentro}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </dialog>

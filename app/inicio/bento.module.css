@@ -328,3 +328,132 @@ button.t:hover { transform: var(--hov-t, translateY(-4px) rotate(-0.4deg)); box-
   display: inline-flex;
 }
 
+
+
+/* Este mes / mes anterior: el elegido, en píldora negra */
+.filtroMes {
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--linea);
+  border-radius: 99px;
+}
+
+.filtroMes button {
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--sec);
+  border-radius: 99px;
+  transition: 0.2s;
+}
+
+.filtroMes button[aria-pressed="true"] {
+  background: var(--carbon);
+  color: var(--blanco);
+}
+
+/* Cambiar entre gráfica y datos (solo iconos) */
+.conmuta {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border: 1px solid var(--linea);
+  border-radius: 99px;
+}
+
+.conmuta button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  color: var(--sec);
+  border-radius: 99px;
+  transition: 0.2s;
+}
+
+.conmuta button[aria-pressed="true"] {
+  background: var(--carbon);
+  color: var(--blanco);
+}
+
+.cabDetalle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-right: 44px; /* deja sitio a la X */
+}
+
+/* El pop-up no cambia de tamaño: gráfica y lista ocupan el mismo alto */
+.cuerpoDetalle {
+  height: 230px;
+  overflow-y: auto;
+}
+
+.cuerpoDetalle > div {
+  max-width: 100%;
+}
+
+.lineasDetalle {
+  display: flex;
+  flex-direction: column;
+}
+
+.lineaDetalle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 0.9rem;
+  color: inherit;
+  text-decoration: none;
+  border-top: 1px solid var(--linea);
+}
+
+.lineaDetalle:first-child {
+  border-top: 0;
+}
+
+.lineaDetalle .tx {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lineaDetalle small {
+  color: var(--sec);
+}
+
+.lineaDetalle .imp {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.etiquetaRoja {
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #b3261e;
+  background: #fde8e6;
+  border-radius: 99px;
+}
+
+.importeNegativo {
+  color: #b3261e;
+}
+
+/* Calendario o lista en la esquina de la tarjeta */
+.esquina {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.listaScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+}

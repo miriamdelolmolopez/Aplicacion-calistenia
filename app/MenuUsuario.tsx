@@ -80,22 +80,7 @@ export default function MenuUsuario() {
         <div className={estilos.menu} role="menu">
           <div className={estilos.nombre}>{conSesion.nombre}</div>
 
-          {esAdmin ? (
-            <>
-              <span className={`${estilos.opcion} ${estilos.pronto}`} role="menuitem" aria-disabled="true">
-                <span><Icono nombre="documento" tamano={16} /> {en ? "Billing and plans" : "Facturación y planes"}</span>
-                <small className={estilos.etiqueta}>Pronto</small>
-              </span>
-              <span className={`${estilos.opcion} ${estilos.pronto}`} role="menuitem" aria-disabled="true">
-                <span><Icono nombre="regalo" tamano={16} /> {en ? "Refer and earn" : "Recomienda y gana"}</span>
-                <small className={estilos.etiqueta}>Pronto</small>
-              </span>
-              <span className={`${estilos.opcion} ${estilos.pronto}`} role="menuitem" aria-disabled="true">
-                <span><Icono nombre="externo" tamano={16} /> {en ? "Download the app" : "Descargar la app"}</span>
-                <small className={estilos.etiqueta}>Pronto</small>
-              </span>
-            </>
-          ) : (
+          {!esAdmin && (
             <Link href="/perfil" className={estilos.opcion} role="menuitem" onClick={() => setAbierto(false)}>
               <span><Icono nombre="perfil" tamano={16} /> {en ? "View profile" : "Ver perfil"}</span>
             </Link>

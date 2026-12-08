@@ -23,6 +23,25 @@ export type SeriesBento = {
 
 const ZONA = "Europe/Madrid";
 
+// Dinero que entra y dinero que se devuelve. Una devolución es un pago ya cobrado que luego se anuló (sale su factura rectificativa):
+// el cobro cuenta en el mes en que se cobró y la devolución resta en el mes en que se devolvió.
+type Movimiento = { pagoId: string; t: number; c: number };
+async function cargarMovimientos(admin: ReturnType<typeof createAdminClient>): Promise<{ cobros: Movimiento[]; devoluciones: Movimiento[] }> {
+  const [{ data: pagosDatos }, { data: rectDatos }] = await Promise.all([
+    admin.from("pagos").select("id, importe_centimos, estado, pagado_en, creado_en").in("estado", ["pagado", "anulado"]),
+    admin.from("facturas").select("pago_id, emitida_en").eq("tipo", "rectificativa"),
+  ]);
+  const rect = new Map(((rectDatos ?? []) as { pago_id: string; emitida_en: string }[]).map((r) => [r.pago_id, r.emitida_en]));
+  const cobros: Movimiento[] = [];
+  const devoluciones: Movimiento[] = [];
+  for (const p of (pagosDatos ?? []) as { id: string; importe_centimos: number; estado: string; pagado_en: string | null; creado_en: string }[]) {
+    const devuelto = rect.get(p.id);
+    if (p.estado === "pagado" || devuelto) cobros.push({ pagoId: p.id, t: new Date(p.pagado_en ?? p.creado_en).getTime(), c: p.importe_centimos });
+    if (devuelto) devoluciones.push({ pagoId: p.id, t: new Date(devuelto).getTime(), c: p.importe_centimos });
+  }
+  return { cobros, devoluciones };
+}
+
 // Primer instante (UTC) de un mes, a las 00:00 en hora de Madrid. «mes» puede salirse de 0-11 (se ajusta solo).
 function inicioMes(año: number, mes: number): Date {
   const base = new Date(Date.UTC(año, mes, 1));
@@ -58,24 +77,23 @@ export async function obtenerSeriesBento(): Promise<SeriesBento> {
   for (let i = 11; i >= 0; i--) rangos.push(rangoDeMes(año, mes - i));
   for (let i = 11; i >= 0; i--) rangos.push(rangoDeMes(año, mes - i - 12));
 
-  const [informes, { data: personasDatos }, { data: pagosDatos }, { data: leadsDatos }] = await Promise.all([
+  const [informes, { data: personasDatos }, movimientos, { data: leadsDatos }] = await Promise.all([
     informeAtletasVarios(rangos),
     admin.from("profiles").select("id, nombre, apellidos, rol, fecha_nacimiento, avisar_cumple"),
-    admin.from("pagos").select("importe_centimos, estado, pagado_en, creado_en").eq("estado", "pagado"),
+    cargarMovimientos(admin),
     admin.from("leads").select("llegada_en").eq("entrenador_id", user.id).eq("manual", false),
   ]);
 
-  const pagos = ((pagosDatos ?? []) as { importe_centimos: number; pagado_en: string | null; creado_en: string }[]).map((p) => ({
-    t: new Date(p.pagado_en ?? p.creado_en).getTime(),
-    c: p.importe_centimos,
-  }));
+  const pagos = movimientos.cobros;
+  const devueltos = movimientos.devoluciones;
   const formulariosT = ((leadsDatos ?? []) as { llegada_en: string }[]).map((l) => new Date(l.llegada_en).getTime());
 
   const dinero = (m: number) => {
     const s = inicioMes(año, m).getTime();
     const e = inicioMes(año, m + 1).getTime();
     const delMes = pagos.filter((p) => p.t >= s && p.t < e);
-    const cobrado = delMes.reduce((a, p) => a + p.c, 0) / 100;
+    const devueltoMes = devueltos.filter((p) => p.t >= s && p.t < e).reduce((a, p) => a + p.c, 0);
+    const cobrado = (delMes.reduce((a, p) => a + p.c, 0) - devueltoMes) / 100; // lo cobrado menos lo devuelto
     return { cobrado, medio: delMes.length > 0 ? cobrado / delMes.length : 0, formularios: formulariosT.filter((t) => t >= s && t < e).length };
   };
 
@@ -126,8 +144,9 @@ export async function obtenerCifrasPeriodo(desde: string, hasta: string): Promis
   if (largo > 1100) return null;
   const antes: Rango = { desde: mover(desde, -largo), hasta: mover(desde, -1) };
   const rangos: Rango[] = [{ desde, hasta }, antes];
-  const [informes, { data: pagosDatos }] = await Promise.all([informeAtletasVarios(rangos), createAdminClient().from("pagos").select("importe_centimos, estado, pagado_en, creado_en").eq("estado", "pagado")]);
-  const pagos = ((pagosDatos ?? []) as { importe_centimos: number; pagado_en: string | null; creado_en: string }[]).map((p) => ({ dia: new Date(p.pagado_en ?? p.creado_en).toLocaleDateString("en-CA", { timeZone: ZONA }), c: p.importe_centimos }));
+  const [informes, movimientos] = await Promise.all([informeAtletasVarios(rangos), cargarMovimientos(createAdminClient())]);
+  const aDia = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: ZONA });
+  const pagos = [...movimientos.cobros.map((p) => ({ dia: aDia(p.t), c: p.c })), ...movimientos.devoluciones.map((p) => ({ dia: aDia(p.t), c: -p.c }))]; // las devoluciones restan
   const cifras = (r: Rango, i: number): CifrasPeriodo => {
     const inf = informes[i];
     return {
@@ -138,6 +157,43 @@ export async function obtenerCifrasPeriodo(desde: string, hasta: string): Promis
     };
   };
   return { actual: cifras(rangos[0], 0), anterior: cifras(rangos[1], 1) };
+}
+
+// ---------- Lista de detrás de una cifra (al pulsar una tarjeta y elegir «datos») ----------
+export type LineaDetalle = { id: string; nombre: string; userId: string | null; texto: string; importe?: number; fecha?: string; devolucion?: boolean };
+
+export async function obtenerDetalleMetrica(clave: "cobrado" | "altas" | "perdidas", desde: string, hasta: string): Promise<LineaDetalle[]> {
+  await requireAdmin();
+  const DIA = /^\d{4}-\d{2}-\d{2}$/;
+  if (!DIA.test(desde) || !DIA.test(hasta) || desde > hasta) return [];
+  const admin = createAdminClient();
+
+  if (clave !== "cobrado") {
+    const inf = (await informeAtletasVarios([{ desde, hasta }]))[0];
+    const lista = clave === "altas" ? inf.nuevos : inf.perdidas;
+    return lista.map((p) => ({ id: p.id, nombre: p.nombre, userId: p.id, texto: p.detalle }));
+  }
+
+  const aDia = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: ZONA });
+  const { cobros, devoluciones } = await cargarMovimientos(admin);
+  const dentro = (m: Movimiento) => aDia(m.t) >= desde && aDia(m.t) <= hasta;
+  const cobrosPeriodo = cobros.filter(dentro);
+  const devolucionesPeriodo = devoluciones.filter(dentro);
+  const ids = [...new Set([...cobrosPeriodo, ...devolucionesPeriodo].map((m) => m.pagoId))];
+  if (ids.length === 0) return [];
+  const { data } = await admin
+    .from("pagos")
+    .select("id, user_id, persona_nombre, profiles(nombre, apellidos, email), bonos(tipos_bono(nombre))")
+    .in("id", ids);
+  type Fila = { id: string; user_id: string | null; persona_nombre: string | null; profiles: { nombre: string | null; apellidos: string | null; email: string | null } | null; bonos: { tipos_bono: { nombre: string } | null } | null };
+  const porId = new Map(((data ?? []) as unknown as Fila[]).map((f) => [f.id, f]));
+  const linea = (m: Movimiento, devolucion: boolean): LineaDetalle => {
+    const f = porId.get(m.pagoId);
+    const p = f?.profiles;
+    const nombre = (p && ([p.nombre, p.apellidos].filter(Boolean).join(" ") || p.email)) || f?.persona_nombre || "(persona borrada)";
+    return { id: `${m.pagoId}${devolucion ? "-dev" : ""}`, nombre, userId: p ? (f?.user_id ?? null) : null, texto: f?.bonos?.tipos_bono?.nombre ?? "Pago suelto", importe: (devolucion ? -m.c : m.c) / 100, fecha: new Date(m.t).toISOString(), devolucion };
+  };
+  return [...cobrosPeriodo.map((m) => linea(m, false)), ...devolucionesPeriodo.map((m) => linea(m, true))].sort((a, b) => (b.fecha ?? "").localeCompare(a.fecha ?? ""));
 }
 
 // ---------- Tareas ----------

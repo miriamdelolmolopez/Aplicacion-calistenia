@@ -259,7 +259,72 @@ function AudioMensaje({ url, avatar }: { url: string; avatar?: string | null }) 
 }
 
 // El archivo de un mensaje: foto, vídeo, audio o documento.
-function AdjuntoVista({ a, avatar }: { a: Adjunto; avatar?: string | null }) {
+// Visor a pantalla completa de fotos y vídeos del chat: flechas o deslizar para pasar, X para cerrar.
+function Visor({ medios, id, cambiar, cerrar }: { medios: MensajeFila[]; id: string; cambiar: (id: string) => void; cerrar: () => void }) {
+  const i = medios.findIndex((m) => m.id === id);
+  const inicioToque = useRef<number | null>(null);
+  const ir = useCallback(
+    (d: number) => {
+      const n = medios[i + d];
+      if (n) cambiar(n.id);
+    },
+    [medios, i, cambiar],
+  );
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cerrar();
+      else if (e.key === "ArrowLeft") ir(-1);
+      else if (e.key === "ArrowRight") ir(1);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [ir, cerrar]);
+  if (i < 0) return null;
+  const m = medios[i];
+  const a = m.adjunto!;
+  return (
+    <div
+      className={styles.visor}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ver archivo"
+      onClick={cerrar}
+      onTouchStart={(e) => (inicioToque.current = e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        const x0 = inicioToque.current;
+        inicioToque.current = null;
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        if (Math.abs(dx) > 60) ir(dx > 0 ? -1 : 1);
+      }}
+    >
+      <button type="button" className={styles.visorCerrar} onClick={(e) => (e.stopPropagation(), cerrar())} aria-label="Cerrar">
+        ✕
+      </button>
+      <div className={styles.visorContador}>
+        {i + 1} / {medios.length} · {dia(m.creadoEn)}
+      </div>
+      {i > 0 && (
+        <button type="button" className={`${styles.visorFlecha} ${styles.visorIzq}`} onClick={(e) => (e.stopPropagation(), ir(-1))} aria-label="Anterior">
+          ‹
+        </button>
+      )}
+      {a.tipo === "video" ? (
+        <video key={m.id} className={styles.visorMedio} src={a.url} controls autoPlay playsInline onClick={(e) => e.stopPropagation()} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- enlace temporal del almacén privado
+        <img key={m.id} className={styles.visorMedio} src={a.url} alt={a.nombre} onClick={(e) => e.stopPropagation()} />
+      )}
+      {i < medios.length - 1 && (
+        <button type="button" className={`${styles.visorFlecha} ${styles.visorDer}`} onClick={(e) => (e.stopPropagation(), ir(1))} aria-label="Siguiente">
+          ›
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AdjuntoVista({ a, avatar, alAbrir }: { a: Adjunto; avatar?: string | null; alAbrir?: () => void }) {
   if (a.tipo === "gif" || a.tipo === "sticker")
     return (
       <>
@@ -269,7 +334,18 @@ function AdjuntoVista({ a, avatar }: { a: Adjunto; avatar?: string | null }) {
     );
   if (a.tipo === "imagen")
     return (
-      <a href={a.url} target="_blank" rel="noopener noreferrer" className={styles.adjuntoImagen}>
+      <a
+        href={a.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={styles.adjuntoImagen}
+        onClick={(e) => {
+          if (alAbrir) {
+            e.preventDefault();
+            alAbrir();
+          }
+        }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- enlace temporal del almacén privado */}
         <img src={a.url} alt={a.nombre} loading="lazy" />
       </a>
@@ -305,6 +381,8 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
   const [programando, setProgramando] = useState(false);
   const [cuando, setCuando] = useState("");
   const [verProgs, setVerProgs] = useState(false);
+  const [pendiente, setPendiente] = useState<{ archivo: File; vista: string | null } | null>(null); // foto/archivo elegido, aún sin enviar
+  const [visor, setVisor] = useState<string | null>(null); // id del mensaje cuya foto o vídeo se ve en grande
   const [verArchivos, setVerArchivos] = useState(false); // todas las fotos, vídeos y documentos del chat
   const [verInfo, setVerInfo] = useState(false); // ficha de la otra persona (como en WhatsApp)
   const [fotoOtro, setFotoOtro] = useState<string | null>(null);
@@ -438,6 +516,8 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     setVerProgs(false);
     setProgs([]);
     setEditando(null);
+    quitarPendiente();
+    setVisor(null);
     setVerInfo(false);
     setFotoOtro(null);
     setVerBuscarMsg(false);
@@ -455,7 +535,9 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    if (!abierta || enviando || !texto.trim()) return;
+    if (!abierta || enviando || subiendo) return;
+    if (pendiente) return void subirYEnviar(pendiente.archivo, false); // el archivo elegido va con lo que se haya escrito como pie
+    if (!texto.trim()) return;
     setEnviando(true);
     setError("");
     const completo = cita ? `↪ ${cita.titulo}${cita.detalle ? ` (${cita.detalle})` : ""}\n${texto}`.slice(0, MAX_TEXTO) : texto;
@@ -482,22 +564,46 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     });
   }
 
-  // Sube un archivo al almacén privado y lo manda como mensaje (con lo que hubiera escrito como pie).
+  function quitarPendiente() {
+    setPendiente((p) => {
+      if (p?.vista) URL.revokeObjectURL(p.vista);
+      return null;
+    });
+  }
+
+  // Sube un archivo al almacén privado y devuelve su ruta (o null si algo falla, avisando del motivo).
+  async function subirArchivo(conv: string, archivo: File, esVoz: boolean): Promise<{ ruta: string; nombre: string } | null> {
+    if (archivo.size > MAX_ADJUNTO) {
+      setError("El archivo pesa más de 25 MB.");
+      return null;
+    }
+    const permiso = await prepararAdjunto(conv, archivo.name, archivo.size, esVoz);
+    if (!permiso.ok || !permiso.ruta || !permiso.token) {
+      setError(permiso.error ?? "No se ha podido subir el archivo.");
+      return null;
+    }
+    const { error: errSubida } = await createClient().storage.from("chat").uploadToSignedUrl(permiso.ruta, permiso.token, archivo, { contentType: permiso.mime });
+    if (errSubida) {
+      setError("No se ha podido subir el archivo. Comprueba tu conexión e inténtalo otra vez.");
+      return null;
+    }
+    return { ruta: permiso.ruta, nombre: esVoz ? "Nota de voz" : archivo.name };
+  }
+
+  // Sube un archivo y lo manda como mensaje (con lo que hubiera escrito como pie).
   async function subirYEnviar(archivo: File, esVoz: boolean) {
     const conv = convActual.current;
     if (!conv) return;
     setError("");
-    if (archivo.size > MAX_ADJUNTO) return setError("El archivo pesa más de 25 MB.");
     setSubiendo(true);
     try {
-      const permiso = await prepararAdjunto(conv, archivo.name, archivo.size, esVoz);
-      if (!permiso.ok || !permiso.ruta || !permiso.token) return setError(permiso.error ?? "No se ha podido subir el archivo.");
-      const { error: errSubida } = await createClient().storage.from("chat").uploadToSignedUrl(permiso.ruta, permiso.token, archivo, { contentType: permiso.mime });
-      if (errSubida) return setError("No se ha podido subir el archivo. Comprueba tu conexión e inténtalo otra vez.");
-      const r = await enviarMensaje(conv, textoActual.current, { ruta: permiso.ruta, nombre: esVoz ? "Nota de voz" : archivo.name }, undefined, respuestaActual.current ?? undefined);
+      const subido = await subirArchivo(conv, archivo, esVoz);
+      if (!subido) return;
+      const r = await enviarMensaje(conv, textoActual.current, subido, undefined, respuestaActual.current ?? undefined);
       if (!r.ok) return setError(r.error ?? "No se ha podido enviar.");
       setTexto("");
       setRespondiendo(null);
+      quitarPendiente();
       alEnviar?.();
       await Promise.all([cargarDetalle(conv), cargarLista()]);
     } catch {
@@ -530,7 +636,12 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
   function alElegirArchivo(e: React.ChangeEvent<HTMLInputElement>) {
     const archivo = e.target.files?.[0];
     e.target.value = "";
-    if (archivo) void subirYEnviar(archivo, false);
+    if (!archivo) return;
+    if (archivo.size > MAX_ADJUNTO) return setError("El archivo pesa más de 25 MB.");
+    setError("");
+    quitarPendiente();
+    setPendiente({ archivo, vista: archivo.type.startsWith("image/") ? URL.createObjectURL(archivo) : null }); // se queda listo; se envía al pulsar Enviar
+    requestAnimationFrame(() => cajaTexto.current?.focus());
   }
 
   async function empezarGrabacion() {
@@ -583,12 +694,26 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     : [];
 
   async function programar() {
-    if (!abierta || !texto.trim()) return;
+    if (!abierta || (!texto.trim() && !pendiente)) return;
     setError("");
-    const r = await programarMensaje(abierta, texto, cuando ? new Date(cuando).toISOString() : "");
+    let adjunto: { ruta: string; nombre: string } | undefined;
+    if (pendiente) {
+      setSubiendo(true);
+      try {
+        const subido = await subirArchivo(abierta, pendiente.archivo, false);
+        if (!subido) return;
+        adjunto = subido;
+      } catch {
+        return setError("No se ha podido subir el archivo.");
+      } finally {
+        setSubiendo(false);
+      }
+    }
+    const r = await programarMensaje(abierta, texto, cuando ? new Date(cuando).toISOString() : "", adjunto);
     if (!r.ok) return setError(r.error ?? "No se ha podido programar.");
     setTexto("");
     setCuando("");
+    quitarPendiente();
     setProgramando(false);
     setVerProgs(true);
     setProgs(await obtenerProgramados(abierta));
@@ -610,6 +735,9 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     if (!detalle) return;
     if (detalle.tipo === "grupo") return setVerMiembros((v) => !v);
     setVerInfo(true);
+    setVerArchivos(true); // «Ver archivos» sale ya pulsado
+    limite.current = 1500; // para encontrar también los archivos antiguos
+    if (abierta) void cargarDetalle(abierta);
     if (detalle.otro && !fotoOtro) obtenerFotos([detalle.otro.id]).then((m) => setFotoOtro(m[detalle.otro!.id] ?? null)).catch(() => {});
   }
   const visibles = (lista ?? []).filter((c) => (pestana === "grupos" ? c.tipo === "grupo" : pestana === "sin-leer" ? c.sinLeer > 0 : true)).filter((c) => c.nombre.toLowerCase().includes(busqueda.trim().toLowerCase()));
@@ -792,7 +920,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                             <span className={m.respuesta.borrado ? styles.citaBorrada : undefined}>{m.respuesta.texto}</span>
                           </div>
                         )}
-                        {m.adjunto && <AdjuntoVista a={m.adjunto} avatar={detalle.tipo === "grupo" && !m.mio ? m.autor : undefined} />}
+                        {m.adjunto && <AdjuntoVista a={m.adjunto} avatar={detalle.tipo === "grupo" && !m.mio ? m.autor : undefined} alAbrir={m.adjunto.tipo === "imagen" ? () => setVisor(m.id) : undefined} />}
                         {m.texto && (
                           <p>
                             <ConEmojis texto={m.texto} />
@@ -908,7 +1036,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                           <li key={p.id}>
                             <span>
                               <strong>{horaCompleta(p.enviarEn)}</strong>
-                              <small>{p.texto}</small>
+                              <small>{p.texto || (p.adjunto ? `Archivo · ${p.adjunto}` : "")}</small>
                             </span>
                             <button
                               type="button"
@@ -932,7 +1060,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                       Enviar el mensaje el
                       <input type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} />
                     </label>
-                    <button type="button" className={styles.botonPrincipal} onClick={programar} disabled={!cuando || !texto.trim()}>
+                    <button type="button" className={styles.botonPrincipal} onClick={programar} disabled={!cuando || (!texto.trim() && !pendiente) || subiendo}>
                       Programar
                     </button>
                     <button type="button" className={styles.botonSuave} onClick={() => setProgramando(false)}>
@@ -960,6 +1088,23 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                       {cita.detalle && <small>{cita.detalle}</small>}
                     </span>
                     <button type="button" onClick={() => setCita(null)} aria-label="Quitar la cita">
+                      ✕
+                    </button>
+                  </div>
+                )}
+                {pendiente && (
+                  <div className={styles.pendiente}>
+                    {pendiente.vista ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- vista previa local de la foto elegida
+                      <img src={pendiente.vista} alt="" />
+                    ) : (
+                      <Icono nombre="documento" tamano={26} />
+                    )}
+                    <span>
+                      <strong>{pendiente.archivo.name}</strong>
+                      <small>{tamanoLegible(pendiente.archivo.size)} · escribe un mensaje si quieres y pulsa Enviar</small>
+                    </span>
+                    <button type="button" onClick={quitarPendiente} aria-label="Quitar el archivo" disabled={subiendo}>
                       ✕
                     </button>
                   </div>
@@ -1048,13 +1193,13 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                           e.currentTarget.form?.requestSubmit();
                         }
                       }}
-                      placeholder={subiendo ? "Enviando archivo…" : "Escribe un mensaje"}
+                      placeholder={subiendo ? "Enviando archivo…" : pendiente ? "Añade un mensaje (opcional)" : "Escribe un mensaje"}
                       aria-label="Escribe un mensaje"
                       rows={1}
                       maxLength={MAX_TEXTO}
                       disabled={subiendo}
                     />
-                    {texto.trim() && (
+                    {(texto.trim() || pendiente) && (
                       <button type="button" className={`${styles.botonIcono} ${programando ? styles.botonIconoActivo : ""}`} onClick={() => setProgramando((v) => !v)} aria-label="Programar el mensaje" aria-expanded={programando} title="Programar el mensaje">
                         <Ic>
                           <circle cx="12" cy="12" r="9" />
@@ -1062,7 +1207,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                         </Ic>
                       </button>
                     )}
-                    {texto.trim() ? (
+                    {texto.trim() || pendiente ? (
                       <button type="submit" className={styles.botonPrincipal} disabled={enviando || subiendo}>
                         Enviar
                       </button>
@@ -1135,18 +1280,27 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                     else grupos.push({ mes: nombreMes, items: [m] });
                   }
                   return grupos.map((g) => {
-                    const fotos = g.items.filter((m) => m.adjunto!.tipo === "imagen");
-                    const otros = g.items.filter((m) => m.adjunto!.tipo !== "imagen");
+                    const fotos = g.items.filter((m) => m.adjunto!.tipo === "imagen" || m.adjunto!.tipo === "video");
+                    const otros = g.items.filter((m) => m.adjunto!.tipo === "archivo");
                     return (
                       <section key={g.mes} className={styles.mesArchivos}>
                         <h3>{g.mes}</h3>
                         {fotos.length > 0 && (
                           <div className={styles.rejillaFotos}>
                             {fotos.map((m) => (
-                              <a key={m.id} href={m.adjunto!.url} target="_blank" rel="noopener noreferrer" aria-label={`Foto del ${dia(m.creadoEn)}`}>
-                                {/* eslint-disable-next-line @next/next/no-img-element -- enlace temporal firmado */}
-                                <img src={m.adjunto!.url} alt="" loading="lazy" />
-                              </a>
+                              <button key={m.id} type="button" onClick={() => setVisor(m.id)} aria-label={`${m.adjunto!.tipo === "video" ? "Vídeo" : "Foto"} del ${dia(m.creadoEn)}`}>
+                                {m.adjunto!.tipo === "video" ? (
+                                  <>
+                                    <video src={m.adjunto!.url} preload="metadata" muted playsInline />
+                                    <i className={styles.insigniaVideo} aria-hidden="true">
+                                      ▶
+                                    </i>
+                                  </>
+                                ) : (
+                                  // eslint-disable-next-line @next/next/no-img-element -- enlace temporal firmado
+                                  <img src={m.adjunto!.url} alt="" loading="lazy" />
+                                )}
+                              </button>
                             ))}
                           </div>
                         )}
@@ -1155,8 +1309,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                             {otros.map((m) => (
                               <li key={m.id}>
                                 <a href={m.adjunto!.url} target="_blank" rel="noopener noreferrer">
-                                  {m.adjunto!.tipo === "video" ? "Vídeo · " : "Archivo · "}
-                                  {m.adjunto!.nombre}
+                                  Archivo · {m.adjunto!.nombre}
                                 </a>
                                 <small>{dia(m.creadoEn)}</small>
                               </li>
@@ -1171,6 +1324,15 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
             )}
           </div>
         </div>
+      )}
+
+      {visor && detalle && (
+        <Visor
+          medios={detalle.mensajes.filter((m) => m.adjunto && (m.adjunto.tipo === "imagen" || m.adjunto.tipo === "video"))}
+          id={visor}
+          cambiar={setVisor}
+          cerrar={() => setVisor(null)}
+        />
       )}
 
       {nuevo && esEntrenador && (

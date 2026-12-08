@@ -44,7 +44,7 @@ export type DetalleConversacion = {
   otro?: { id: string; nombre: string; correo: string }; // en privadas: la otra persona
 };
 
-export type Programado = { id: string; texto: string; enviarEn: string };
+export type Programado = { id: string; texto: string; enviarEn: string; adjunto?: string };
 
 export type AlumnoOpcion = { id: string; nombre: string; correo?: string };
 
