@@ -186,7 +186,7 @@ export function seccionesDe(p: MiPerfil): Seccion[] {
   if (p.rol !== "admin") lista.push("progreso");
   if (p.rol !== "admin") lista.push("pagos");
   if (p.rol !== "admin") lista.push("chat");
-  lista.push("ayuda", "perfil", "ajustes");
+  lista.push("perfil", "ajustes");
   if (p.rol === "admin") lista.push("admin");
   return lista;
 }

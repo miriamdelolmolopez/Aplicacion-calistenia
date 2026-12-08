@@ -1021,3 +1021,17 @@ a.opcion:hover {
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radio-s);
 }
+
+/* Botones en píldora */
+.boton,
+.botonSecundario {
+  border-radius: 999px;
+}
+
+/* En ordenador, el título y el «volver» de las pantallas principales ya salen en la barra de arriba y en las pestañas */
+@media (min-width: 1024px) {
+  .barra[data-raiz] > h1,
+  .barra[data-raiz] .enlaceBarra {
+    display: none;
+  }
+}

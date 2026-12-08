@@ -119,7 +119,7 @@
   text-decoration: none;
   background: transparent;
   border: 0;
-  border-radius: 9px;
+  border-radius: 999px;
   cursor: pointer;
 }
 
@@ -136,12 +136,12 @@
 /* Opción elegida: fondo gris claro (#eeeff1, como HubFit) y letra e icono en tu azul */
 .activo,
 .activo:hover {
-  color: var(--oliva-oscuro);
-  background: var(--relleno);
+  color: #fff;
+  background: var(--carbon);
 }
 
 .activo svg {
-  color: var(--oliva);
+  color: #fff;
 }
 
 .pie {

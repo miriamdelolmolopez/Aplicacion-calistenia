@@ -416,3 +416,9 @@
     width: fit-content;
   }
 }
+
+/* Botones en píldora */
+.boton,
+.botonSecundario {
+  border-radius: 999px;
+}

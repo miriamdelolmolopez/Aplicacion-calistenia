@@ -294,3 +294,8 @@
   color: var(--acento-texto, var(--acento));
   text-decoration: none;
 }
+
+/* Botones en píldora */
+.nuevo {
+  border-radius: 999px;
+}

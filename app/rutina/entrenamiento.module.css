@@ -50,7 +50,7 @@
   text-decoration: none;
   background: var(--blanco);
   border: 1px solid var(--linea);
-  border-radius: var(--radio-s);
+  border-radius: 999px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -58,8 +58,8 @@
 
 .subpestanas .activa {
   color: var(--blanco);
-  background: var(--acento);
-  border-color: var(--acento);
+  background: var(--carbon);
+  border-color: var(--carbon);
 }
 
 .resumen {

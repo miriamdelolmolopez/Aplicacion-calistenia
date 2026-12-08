@@ -8,10 +8,10 @@
   --relleno: #eeeff1;
   --linea: #edf2f7;
   --linea-fuerte: #d9d9d9;
-  /* Acento: azul cian */
-  --acento: #0aa8c0;
-  --acento-oscuro: #0e7490;
-  --acento-hover: #0b8aa3;
+  /* Acento: azul de Kalia Coach */
+  --acento: #2563eb;
+  --acento-oscuro: #1d4ed8;
+  --acento-hover: #1e56d9;
   /* Tonos derivados del acento: así, al cambiar --acento, cambian también fondos y anillos suaves */
   --acento-fondo: color-mix(in srgb, var(--acento) 10%, #fff);
   --acento-anillo: color-mix(in srgb, var(--acento) 25%, #fff);
@@ -55,8 +55,8 @@
   --etq-lila-f: #efebfc;
   --etq-lila-r: #ddd5f7;
   --etq-azul: var(--acento-oscuro);
-  --etq-azul-f: #e5f6f9;
-  --etq-azul-r: #c9ebf1;
+  --etq-azul-f: #e8efff;
+  --etq-azul-r: #cfdcfd;
   --font-titulos: var(--font-outfit);
   --font-cuerpo: var(--font-outfit);
   --font-jakarta: var(--font-outfit);

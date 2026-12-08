@@ -110,10 +110,6 @@ export default function MenuEscritorio({ perfil }: { perfil: MiPerfil }) {
 
       {!esAdmin && (
         <div className={estilos.pie}>
-          <Link href={RUTAS.ayuda} className={`${estilos.enlace} ${coincide(RUTAS.ayuda) ? estilos.activo : ""}`}>
-            <Icono nombre="ayuda" />
-            {t.navAyuda}
-          </Link>
           <Link href={RUTAS.ajustes} className={`${estilos.enlace} ${coincide(RUTAS.ajustes) ? estilos.activo : ""}`}>
             <Icono nombre="ajustes" />
             {t.navAjustes}

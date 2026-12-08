@@ -29,7 +29,6 @@ export const OPCIONES_MENU_ADMIN: OpcionMenuAdmin[] = [
   { href: "/admin/automatizaciones", icono: "admin", texto: "Automatizaciones", defecto: false },
   { href: "/admin/legal", icono: "admin", texto: "Textos legales", defecto: false },
   { href: "/admin/exportar", icono: "metricas", texto: "Descargar datos", defecto: false },
-  { href: "/ayuda", icono: "ayuda", texto: "Ayuda", defecto: false, soloBarra: true },
   { href: "/ajustes", icono: "ajustes", texto: "Ajustes", defecto: false, soloBarra: true },
   { href: "/perfil", icono: "perfil", texto: "Perfil", fijo: true, defecto: true },
 ];

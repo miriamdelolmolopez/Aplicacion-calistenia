@@ -229,8 +229,8 @@ const tareaReal = (t: TareaInicio, atrasada: boolean): Tarea => ({
   ico: "lista",
   t: t.texto,
   sub: `${atrasada ? "Atrasada · " : ""}${t.nombre}`,
-  boton: "Abrir chat",
-  chat: { id: t.userId, nombre: t.nombre, texto: "" },
+  boton: "Enviar mensaje",
+  chat: { id: t.userId, nombre: t.nombre, texto: `Hola ${primerNombre(t.nombre)}, ` },
 });
 
 export default function InicioBento({ nombre, foto, frase, saludo, accion }: { nombre: string; foto: string | null; frase: string; saludo: string; accion?: ReactNode }) {

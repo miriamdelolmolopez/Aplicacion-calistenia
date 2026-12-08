@@ -100,7 +100,7 @@ export default function CambiarContrasena() {
         <button
           type="button"
           onClick={() => setAbierto(true)}
-          style={{ background: "none", border: 0, padding: "10px 0", minHeight: 44, color: "var(--oliva, #0aa8c0)", textDecoration: "underline", cursor: "pointer", font: "inherit", textAlign: "left" }}
+          style={{ background: "none", border: 0, padding: "10px 0", minHeight: 44, color: "var(--oliva, #2563eb)", textDecoration: "underline", cursor: "pointer", font: "inherit", textAlign: "left" }}
         >
           {t.claveSinLink}
         </button>

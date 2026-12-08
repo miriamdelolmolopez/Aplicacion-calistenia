@@ -10,8 +10,8 @@ export default function Nuevo({ etiqueta = "Nuevo", titulo, render }: { etiqueta
   const cerrar = () => setAbierto(false);
   return (
     <>
-      <button type="button" className={estilos.nuevo} onClick={() => setAbierto(true)}>
-        <b aria-hidden="true">+</b> {etiqueta}
+      <button type="button" className={estilos.nuevo} onClick={() => setAbierto(true)} aria-label={titulo || etiqueta}>
+        <b aria-hidden="true">+</b> Crear
       </button>
       {abierto && (
         <PanelCompleto titulo={titulo} cerrar={cerrar}>

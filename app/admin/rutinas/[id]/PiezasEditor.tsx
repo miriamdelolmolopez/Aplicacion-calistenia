@@ -185,7 +185,7 @@ export function FotoEditable({
           justifyContent: "center",
           fontSize: tamano > 60 ? "1.8rem" : "1.2rem",
           color: "var(--blanco)",
-          ...(url ? fotoEncajada(url) : { background: "linear-gradient(160deg, #c9c5bd, #0aa8c0)" }),
+          ...(url ? fotoEncajada(url) : { background: "linear-gradient(160deg, #c9c5bd, #2563eb)" }),
           border: "1px solid var(--linea)",
           borderRadius: tamano > 60 ? 20 : 12,
           cursor: "pointer",
@@ -363,7 +363,7 @@ export function PreviaAlumno({
               return (
                 <li key={i.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, background: "var(--blanco)", border: "1px solid var(--linea)", borderRadius: 14 }}>
                   <span style={{ width: 22, textAlign: "center", fontWeight: 700 }}>{n + 1}</span>
-                  <span style={{ flex: "none", width: 56, height: 56, borderRadius: 10, ...(e?.portada ?? e?.foto_url ? fotoEncajada((e?.portada ?? e?.foto_url) as string) : { background: "linear-gradient(160deg, #c9c5bd, #0aa8c0)" }) }} />
+                  <span style={{ flex: "none", width: 56, height: 56, borderRadius: 10, ...(e?.portada ?? e?.foto_url ? fotoEncajada((e?.portada ?? e?.foto_url) as string) : { background: "linear-gradient(160deg, #c9c5bd, #2563eb)" }) }} />
                   <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                     <strong>{e?.nombre ?? "Ejercicio"}</strong>
                     <small style={{ color: "var(--secundario)" }}>
