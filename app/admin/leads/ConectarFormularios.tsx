@@ -24,6 +24,9 @@ export default function ConectarFormularios({ conexiones, tipos = [], etiquetas 
   const [error, setError] = useState("");
   const [direccion, setDireccion] = useState<{ nombre: string; url: string } | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [verCodigo, setVerCodigo] = useState<string | null>(null); // conexión de la que se enseña el código de visitas
+  const [codigoCopiado, setCodigoCopiado] = useState(false);
+  const codigoVisitas = (id: string) => `<script>fetch("${typeof window === "undefined" ? "" : window.location.origin}/api/leads/visita/${id}",{method:"POST",mode:"no-cors",keepalive:true})</script>`;
   const [pendiente, empezar] = useTransition();
 
   function crear() {
@@ -131,10 +134,6 @@ export default function ConectarFormularios({ conexiones, tipos = [], etiquetas 
                 <strong>Formulario propio en tu landing:</strong> haz que el formulario envíe (method POST) a esa dirección con campos llamados <code>nombre</code>, <code>apellidos</code>, <code>email</code> y <code>telefono</code>. Cualquier otro campo se guarda como información. Si añades un campo oculto <code>_redirect</code> con la dirección de tu página de «gracias», la persona vuelve allí al enviar.
               </li>
               <li>
-                <strong>Contar las visitas de tu web:</strong> pega este código en tu página (por ejemplo, antes de <code>&lt;/body&gt;</code>). Así el Inicio puede comparar visitas y formularios enviados:
-                <code className={estilos.enlace}>{`<script>fetch("${direccion.url.replace("/entrada/", "/visita/")}",{method:"POST",mode:"no-cors",keepalive:true})</script>`}</code>
-              </li>
-              <li>
                 <strong>Zapier, Make u otras:</strong> envía una petición POST con los datos en JSON a esa dirección.
               </li>
             </ul>
@@ -179,6 +178,9 @@ export default function ConectarFormularios({ conexiones, tipos = [], etiquetas 
               <button type="button" className={`${styles.boton} ${styles.botonSecundario}`} onClick={() => alternar(c)} disabled={pendiente}>
                 {c.activo ? "Desactivar" : "Activar"}
               </button>
+              <button type="button" className={`${styles.boton} ${styles.botonSecundario}`} onClick={() => (setVerCodigo(verCodigo === c.id ? null : c.id), setCodigoCopiado(false))}>
+                Código de visitas
+              </button>
               <button type="button" className={`${styles.boton} ${styles.botonSecundario}`} onClick={() => regenerar(c)} disabled={pendiente}>
                 Regenerar
               </button>
@@ -186,6 +188,29 @@ export default function ConectarFormularios({ conexiones, tipos = [], etiquetas 
                 Eliminar
               </button>
             </div>
+            {verCodigo === c.id && (
+              <div className={estilos.direccionNueva} style={{ flexBasis: "100%" }}>
+                <strong>Código para contar las visitas de «{c.nombre}»</strong>
+                <p className={styles.ayuda}>Pégalo en tu web, antes de la etiqueta de cierre <code>&lt;/body&gt;</code> (en todas las páginas que quieras contar). No cambia la dirección del formulario. Así el Inicio compara visitas y formularios enviados.</p>
+                <code className={estilos.enlace}>{codigoVisitas(c.id)}</code>
+                <div className={estilos.acciones}>
+                  <button
+                    type="button"
+                    className={styles.boton}
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(codigoVisitas(c.id));
+                        setCodigoCopiado(true);
+                      } catch {
+                        setCodigoCopiado(false);
+                      }
+                    }}
+                  >
+                    {codigoCopiado ? "Copiado ✓" : "Copiar código"}
+                  </button>
+                </div>
+              </div>
+            )}
           </li>
           );
         })}
