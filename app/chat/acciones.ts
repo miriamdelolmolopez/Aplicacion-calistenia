@@ -69,10 +69,12 @@ export async function obtenerConversaciones(): Promise<ConversacionFila[]> {
   if (lecturas.size === 0) return [];
 
   const ids = [...lecturas.keys()];
-  const [{ data: convs }, { data: msgs }] = await Promise.all([
+  const [{ data: convs }, { data: msgs }, { data: ocultosYo }] = await Promise.all([
     admin.from("chat_conversaciones").select("id, tipo, nombre, entrenador_id, alumno_id, ultimo_mensaje_en").in("id", ids),
-    admin.from("chat_mensajes").select("conversacion_id, autor_id, texto, creado_en, adjunto_tipo").in("conversacion_id", ids).is("borrado_en", null).order("creado_en", { ascending: false }).limit(600),
+    admin.from("chat_mensajes").select("id, conversacion_id, autor_id, texto, creado_en, adjunto_tipo").in("conversacion_id", ids).is("borrado_en", null).order("creado_en", { ascending: false }).limit(600),
+    admin.from("chat_mensajes_ocultos").select("mensaje_id").eq("user_id", yo), // si falta la tabla (archivo 114), sale vacío
   ]);
+  const ocultosMios = new Set((ocultosYo ?? []).map((o) => o.mensaje_id as string));
 
   // Nombre de la otra persona en las privadas.
   const otros = new Set<string>();
@@ -85,7 +87,7 @@ export async function obtenerConversaciones(): Promise<ConversacionFila[]> {
   const visto = new Map((vistos ?? []).map((p) => [p.id as string, (p.visto_en as string | null) ?? null]));
 
   const filas: ConversacionFila[] = (convs ?? []).map((c) => {
-    const suyos = (msgs ?? []).filter((m) => m.conversacion_id === c.id);
+    const suyos = (msgs ?? []).filter((m) => m.conversacion_id === c.id && !ocultosMios.has(m.id as string));
     const desde = lecturas.get(c.id as string) ?? "";
     return {
       id: c.id as string,
@@ -108,21 +110,31 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
   if (!mia) return null;
 
   const admin = createAdminClient();
-  const [{ data: conv }, { data: msgs }, { data: parts }] = await Promise.all([
+  const [{ data: conv }, todos, { data: parts }] = await Promise.all([
     admin.from("chat_conversaciones").select("id, tipo, nombre, entrenador_id, alumno_id").eq("id", convId).maybeSingle(),
-    admin.from("chat_mensajes").select("id, autor_id, texto, creado_en, adjunto_ruta, adjunto_tipo, adjunto_nombre, adjunto_bytes, gif_url").eq("conversacion_id", convId).is("borrado_en", null).order("creado_en", { ascending: false }).limit(150),
+    leerMensajes(convId),
     admin.from("chat_participantes").select("user_id, silenciado").eq("conversacion_id", convId),
   ]);
   if (!conv) return null;
 
-  const idsPerfil = [...new Set([...(parts ?? []).map((p) => p.user_id as string), ...(msgs ?? []).map((m) => m.autor_id as string).filter(Boolean)])];
+  // Lo que esta persona ha borrado «para mí» no se le muestra.
+  const { data: ocultosYo } = todos.length ? await admin.from("chat_mensajes_ocultos").select("mensaje_id").eq("user_id", yo).in("mensaje_id", todos.map((m) => m.id)) : { data: [] };
+  const ocultosMios = new Set((ocultosYo ?? []).map((o) => o.mensaje_id as string));
+  const msgs = todos.filter((m) => !ocultosMios.has(m.id));
+
+  // Los mensajes a los que se responde (aunque sean antiguos o se hayan borrado para todos).
+  const idsRef = [...new Set(msgs.map((m) => m.respuesta_a).filter((x): x is string => !!x))];
+  const { data: refs } = idsRef.length ? await admin.from("chat_mensajes").select("id, autor_id, texto, adjunto_tipo, borrado_en").in("id", idsRef) : { data: [] };
+  const referidos = new Map((refs ?? []).map((r) => [r.id as string, r]));
+
+  const idsPerfil = [...new Set([...(parts ?? []).map((p) => p.user_id as string), ...msgs.map((m) => m.autor_id as string).filter(Boolean), ...(refs ?? []).map((r) => r.autor_id as string).filter(Boolean)])];
   const { data: perfiles } = await admin.from("profiles").select("id, nombre, apellidos, email").in("id", idsPerfil);
   const nombres = new Map((perfiles ?? []).map((p) => [p.id as string, nombreDe(p)]));
 
   await admin.from("chat_participantes").update({ leido_hasta: new Date().toISOString() }).eq("conversacion_id", convId).eq("user_id", yo);
 
   // Enlaces temporales de los adjuntos (solo se dan a quien está en la conversación).
-  const rutas = (msgs ?? []).map((m) => m.adjunto_ruta as string | null).filter((r): r is string => !!r);
+  const rutas = msgs.map((m) => m.adjunto_ruta as string | null).filter((r): r is string => !!r);
   const enlaces = new Map<string, string>();
   if (rutas.length) {
     const { data: firmadas } = await admin.storage.from(CUBO).createSignedUrls(rutas, HORAS_ENLACE * 3600);
@@ -139,14 +151,41 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
     yoId: yo,
     esEntrenador: conv.entrenador_id === yo,
     puedeEscribir: !mia.silenciado,
-    mensajes: (msgs ?? [])
+    mensajes: msgs
       .reverse()
       .map((m) => ({ id: m.id as string, autorId: m.autor_id as string | null, autor: nombres.get(m.autor_id as string) ?? "Alguien", texto: m.texto as string,
         creadoEn: m.creado_en as string,
         mio: m.autor_id === yo,
+        respuesta: citaDe(m.respuesta_a, referidos, nombres, yo),
         adjunto: m.gif_url ? { tipo: m.adjunto_tipo as TipoAdjunto, nombre: m.adjunto_tipo === "sticker" ? "Sticker" : "GIF", bytes: 0, url: m.gif_url as string } : m.adjunto_ruta && enlaces.get(m.adjunto_ruta as string) ? { tipo: m.adjunto_tipo as TipoAdjunto, nombre: (m.adjunto_nombre as string) ?? "archivo", bytes: (m.adjunto_bytes as number) ?? 0, url: enlaces.get(m.adjunto_ruta as string)! } : undefined,
       })),
     miembros: (parts ?? []).map((p) => ({ id: p.user_id as string, nombre: nombres.get(p.user_id as string) ?? "Sin nombre", silenciado: !!p.silenciado })),
+  };
+}
+
+type FilaMensaje = { id: string; autor_id: string | null; texto: string; creado_en: string; adjunto_ruta: string | null; adjunto_tipo: string | null; adjunto_nombre: string | null; adjunto_bytes: number | null; gif_url: string | null; respuesta_a?: string | null };
+const COLUMNAS_MENSAJE = "id, autor_id, texto, creado_en, adjunto_ruta, adjunto_tipo, adjunto_nombre, adjunto_bytes, gif_url";
+
+// Los últimos 150 mensajes. Si todavía falta la columna de respuestas (archivo 114), se leen sin ella.
+async function leerMensajes(convId: string): Promise<FilaMensaje[]> {
+  const admin = createAdminClient();
+  const consulta = (columnas: string) => admin.from("chat_mensajes").select(columnas).eq("conversacion_id", convId).is("borrado_en", null).order("creado_en", { ascending: false }).limit(150);
+  let r = await consulta(COLUMNAS_MENSAJE + ", respuesta_a");
+  if (r.error) r = await consulta(COLUMNAS_MENSAJE);
+  return (r.data ?? []) as unknown as FilaMensaje[];
+}
+
+type Referido = { id: unknown; autor_id: unknown; texto: unknown; adjunto_tipo: unknown; borrado_en: unknown };
+function citaDe(id: string | null | undefined, referidos: Map<string, Referido>, nombres: Map<string, string>, yo: string) {
+  const r = id ? referidos.get(id) : undefined;
+  if (!r) return undefined;
+  const borrado = !!r.borrado_en;
+  return {
+    id: r.id as string,
+    autor: nombres.get(r.autor_id as string) ?? "Alguien",
+    texto: borrado ? "Mensaje eliminado" : (r.texto as string) || TEXTO_ADJUNTO[r.adjunto_tipo as TipoAdjunto] || "",
+    mio: r.autor_id === yo,
+    borrado,
   };
 }
 
@@ -176,7 +215,7 @@ export type AdjuntoEnvio = { ruta: string; nombre: string };
 
 export type GifEnvio = { url: string; sticker: boolean };
 
-export async function enviarMensaje(convId: string, texto: string, adjunto?: AdjuntoEnvio, gif?: GifEnvio): Promise<Resultado> {
+export async function enviarMensaje(convId: string, texto: string, adjunto?: AdjuntoEnvio, gif?: GifEnvio, respuestaA?: string): Promise<Resultado> {
   const yo = await quienSoy();
   if (!yo || !UUID.test(convId)) return { ok: false, error: "No se ha podido enviar." };
   const limpio = String(texto ?? "").trim();
@@ -214,8 +253,15 @@ export async function enviarMensaje(convId: string, texto: string, adjunto?: Adj
     datosGif = { adjunto_tipo: gif.sticker ? "sticker" : "gif", gif_url: enlace };
   }
 
+  // Si responde a otro mensaje, tiene que ser de ESTA conversación.
+  let respuestaId: string | null = null;
+  if (respuestaA && UUID.test(respuestaA)) {
+    const { data: original } = await admin.from("chat_mensajes").select("id").eq("id", respuestaA).eq("conversacion_id", convId).is("borrado_en", null).maybeSingle();
+    respuestaId = (original?.id as string | undefined) ?? null;
+  }
+
   const ahora = new Date().toISOString();
-  const { error } = await admin.from("chat_mensajes").insert({ conversacion_id: convId, autor_id: yo, texto: limpio, ...datosAdjunto, ...datosGif });
+  const { error } = await admin.from("chat_mensajes").insert({ conversacion_id: convId, autor_id: yo, texto: limpio, ...datosAdjunto, ...datosGif, ...(respuestaId ? { respuesta_a: respuestaId } : {}) });
   if (error) return { ok: false, error: "No se ha podido enviar." };
   await Promise.all([
     admin.from("chat_conversaciones").update({ ultimo_mensaje_en: ahora }).eq("id", convId),
@@ -335,9 +381,25 @@ export async function silenciar(convId: string, userId: string, silenciado: bool
   return { ok: !error, error: error ? "No se ha podido cambiar." : undefined };
 }
 
-export async function borrarMensaje(convId: string, mensajeId: string): Promise<Resultado> {
-  const { user } = await requireAdmin();
-  if (!UUID.test(mensajeId) || !(await esMiConversacion(convId, user.id, false))) return { ok: false, error: "No se ha podido borrar." };
-  const { error } = await createAdminClient().from("chat_mensajes").update({ borrado_en: new Date().toISOString(), borrado_por: user.id }).eq("id", mensajeId).eq("conversacion_id", convId);
-  return { ok: !error, error: error ? "No se ha podido borrar." : undefined };
+// Borra un mensaje. «Para mí»: solo desaparece para quien lo borra. «Para todos»: desaparece para todas;
+// lo puede hacer quien lo escribió o la entrenadora dueña de la conversación.
+export async function borrarMensaje(convId: string, mensajeId: string, paraTodos = false): Promise<Resultado> {
+  const yo = await quienSoy();
+  const fallo = { ok: false, error: "No se ha podido borrar." };
+  if (!yo || !UUID.test(convId) || !UUID.test(mensajeId)) return fallo;
+  if (!(await miParticipacion(convId, yo))) return fallo;
+
+  const admin = createAdminClient();
+  const { data: m } = await admin.from("chat_mensajes").select("id, autor_id").eq("id", mensajeId).eq("conversacion_id", convId).maybeSingle();
+  if (!m) return fallo;
+
+  if (paraTodos) {
+    const { data: c } = await admin.from("chat_conversaciones").select("entrenador_id").eq("id", convId).maybeSingle();
+    if (m.autor_id !== yo && c?.entrenador_id !== yo) return { ok: false, error: "Solo puedes eliminar para todos tus propios mensajes." };
+    const { error } = await admin.from("chat_mensajes").update({ borrado_en: new Date().toISOString(), borrado_por: yo }).eq("id", mensajeId);
+    return { ok: !error, error: error ? fallo.error : undefined };
+  }
+
+  const { error } = await admin.from("chat_mensajes_ocultos").upsert({ mensaje_id: mensajeId, user_id: yo }, { onConflict: "mensaje_id,user_id", ignoreDuplicates: true });
+  return { ok: !error, error: error ? fallo.error : undefined };
 }

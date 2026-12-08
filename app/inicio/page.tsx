@@ -346,7 +346,6 @@ export default function Inicio() {
               items={[
                 { href: "/tablon", icono: "tablon", texto: idioma === "en" ? "Notice board" : "Tablón" },
                 { href: "/pagos", icono: "pagos", texto: idioma === "en" ? "My payments" : "Mis pagos" },
-                { href: "/ayuda", icono: "ayuda", texto: idioma === "en" ? "Help" : "Ayuda" },
                 { href: "/ajustes", icono: "ajustes", texto: idioma === "en" ? "Settings" : "Ajustes" },
               ]}
             />

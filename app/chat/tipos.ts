@@ -24,6 +24,7 @@ export type MensajeFila = {
   creadoEn: string;
   mio: boolean;
   adjunto?: Adjunto;
+  respuesta?: { id: string; autor: string; texto: string; mio: boolean; borrado: boolean }; // el mensaje al que responde
 };
 
 export type MiembroFila = { id: string; nombre: string; silenciado: boolean };

@@ -9,7 +9,7 @@ import styles from "./chat.module.css";
 import { enLinea, textoEstado } from "./estado";
 import { CATEGORIAS_EMOJI } from "./emojis";
 import { EVENTO_COMPARTIR, type CitaChat } from "../admin/usuarios/[id]/compartirChat";
-import { MAX_ADJUNTO, MAX_TEXTO, type Adjunto, type AlumnoOpcion, type ConversacionFila, type DetalleConversacion, type ResultadoGif } from "./tipos";
+import { MAX_ADJUNTO, MAX_TEXTO, type Adjunto, type AlumnoOpcion, type ConversacionFila, type DetalleConversacion, type MensajeFila, type ResultadoGif } from "./tipos";
 import Cargando from "@/app/Cargando";
 import { Figtree } from "next/font/google";
 import { EVENTO_SIN_LEER } from "./sinLeer";
@@ -265,6 +265,9 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
   const [panel, setPanel] = useState<"emoji" | "gif" | "sticker">("emoji");
   const [menuClip, setMenuClip] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
+  const [respondiendo, setRespondiendo] = useState<MensajeFila | null>(null); // mensaje al que se está respondiendo
+  const [borrando, setBorrando] = useState<string | null>(null); // mensaje que se está a punto de eliminar
+  const respuestaActual = useRef<string | null>(null);
   const [grabando, setGrabando] = useState(false);
   const [segundos, setSegundos] = useState(0);
   const cajaTexto = useRef<HTMLTextAreaElement>(null);
@@ -354,7 +357,8 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
   useEffect(() => {
     convActual.current = abierta;
     textoActual.current = texto;
-  }, [abierta, texto]);
+    respuestaActual.current = respondiendo?.id ?? null;
+  }, [abierta, texto, respondiendo]);
 
   // Si te cambias de conversación o sales de la pantalla mientras grabas, se descarta la grabación.
   useEffect(() => {
@@ -372,6 +376,8 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     setDetalle(null);
     setError("");
     setVerMiembros(false);
+    setRespondiendo(null);
+    setBorrando(null);
     ultimoId.current = null;
     pegado.current = true;
   }
@@ -386,11 +392,12 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     setEnviando(true);
     setError("");
     const completo = cita ? `↪ ${cita.titulo}${cita.detalle ? ` (${cita.detalle})` : ""}\n${texto}`.slice(0, MAX_TEXTO) : texto;
-    const r = await enviarMensaje(abierta, completo);
+    const r = await enviarMensaje(abierta, completo, undefined, undefined, respondiendo?.id);
     setEnviando(false);
     if (!r.ok) return setError(r.error ?? "No se ha podido enviar.");
     setTexto("");
     setCita(null);
+    setRespondiendo(null);
     alEnviar?.(); // avisa a quien haya abierto el chat (por ejemplo, el Inicio marca la tarea como hecha)
     await Promise.all([cargarDetalle(abierta), cargarLista()]);
   }
@@ -420,9 +427,10 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
       if (!permiso.ok || !permiso.ruta || !permiso.token) return setError(permiso.error ?? "No se ha podido subir el archivo.");
       const { error: errSubida } = await createClient().storage.from("chat").uploadToSignedUrl(permiso.ruta, permiso.token, archivo, { contentType: permiso.mime });
       if (errSubida) return setError("No se ha podido subir el archivo. Comprueba tu conexión e inténtalo otra vez.");
-      const r = await enviarMensaje(conv, textoActual.current, { ruta: permiso.ruta, nombre: esVoz ? "Nota de voz" : archivo.name });
+      const r = await enviarMensaje(conv, textoActual.current, { ruta: permiso.ruta, nombre: esVoz ? "Nota de voz" : archivo.name }, undefined, respuestaActual.current ?? undefined);
       if (!r.ok) return setError(r.error ?? "No se ha podido enviar.");
       setTexto("");
+      setRespondiendo(null);
       alEnviar?.();
       await Promise.all([cargarDetalle(conv), cargarLista()]);
     } catch {
@@ -437,9 +445,10 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     setEnviando(true);
     setError("");
     setEmojis(false);
-    const r = await enviarMensaje(abierta, "", undefined, { url: g.url, sticker: panel === "sticker" });
+    const r = await enviarMensaje(abierta, "", undefined, { url: g.url, sticker: panel === "sticker" }, respondiendo?.id);
     setEnviando(false);
     if (!r.ok) return setError(r.error ?? "No se ha podido enviar.");
+    setRespondiendo(null);
     await Promise.all([cargarDetalle(abierta), cargarLista()]);
   }
 
@@ -648,6 +657,12 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                     <div className={`${styles.burbujaFila} ${m.mio ? styles.mio : ""}`}>
                       <div className={`${styles.burbuja} ${m.mio ? styles.burbujaMia : ""} ${m.adjunto && !m.texto && SIN_FONDO.includes(m.adjunto.tipo) ? styles.sinFondo : ""} ${m.adjunto?.tipo === "audio" ? styles.burbujaAudio : ""}`}>
                         {mostrarAutor && <span className={styles.autor}>{m.autor}</span>}
+                        {m.respuesta && (
+                          <div className={styles.citaMsg}>
+                            <strong>{m.respuesta.mio ? "Tú" : m.respuesta.autor}</strong>
+                            <span className={m.respuesta.borrado ? styles.citaBorrada : undefined}>{m.respuesta.texto}</span>
+                          </div>
+                        )}
                         {m.adjunto && <AdjuntoVista a={m.adjunto} avatar={detalle.tipo === "grupo" && !m.mio ? m.autor : undefined} />}
                         {m.texto && (
                           <p>
@@ -656,12 +671,62 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                         )}
                         <small>{hora(m.creadoEn)}</small>
                       </div>
-                      {detalle.esEntrenador && (
-                        <button type="button" className={styles.borrar} aria-label="Borrar mensaje" title="Borrar mensaje" onClick={async () => (await borrarMensaje(detalle.id, m.id), cargarDetalle(detalle.id))}>
-                          <Icono nombre="papelera" tamano={14} />
+                      {detalle.puedeEscribir && (
+                        <button
+                          type="button"
+                          className={styles.borrar}
+                          aria-label="Responder"
+                          title="Responder"
+                          onClick={() => {
+                            setRespondiendo(m);
+                            setBorrando(null);
+                            cajaTexto.current?.focus();
+                          }}
+                        >
+                          <Ic>
+                            <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v3" />
+                          </Ic>
                         </button>
                       )}
+                      <button type="button" className={styles.borrar} aria-label="Eliminar mensaje" title="Eliminar" onClick={() => setBorrando(borrando === m.id ? null : m.id)}>
+                        <Icono nombre="papelera" tamano={14} />
+                      </button>
                     </div>
+                    {borrando === m.id && (
+                      <div className={`${styles.confirmarBorrado} ${m.mio ? styles.confirmarMio : ""}`} role="group" aria-label="Eliminar mensaje">
+                        <span>¿Eliminar este mensaje?</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setBorrando(null);
+                            const r = await borrarMensaje(detalle.id, m.id, false);
+                            if (!r.ok) setError(r.error ?? "No se ha podido eliminar.");
+                            await cargarDetalle(detalle.id);
+                            void cargarLista();
+                          }}
+                        >
+                          Para mí
+                        </button>
+                        {(m.mio || detalle.esEntrenador) && (
+                          <button
+                            type="button"
+                            className={styles.peligro}
+                            onClick={async () => {
+                              setBorrando(null);
+                              const r = await borrarMensaje(detalle.id, m.id, true);
+                              if (!r.ok) setError(r.error ?? "No se ha podido eliminar.");
+                              await cargarDetalle(detalle.id);
+                              void cargarLista();
+                            }}
+                          >
+                            Para todos
+                          </button>
+                        )}
+                        <button type="button" onClick={() => setBorrando(null)}>
+                          Cancelar
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -670,6 +735,18 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
 
             {detalle.puedeEscribir ? (
               <div className={styles.compositor} ref={compositor}>
+                {respondiendo && (
+                  <div className={styles.cita}>
+                    <span>
+                      <small>Respondiendo a</small>
+                      <strong>{respondiendo.mio ? "Ti" : respondiendo.autor}</strong>
+                      <small>{respondiendo.texto || (respondiendo.adjunto ? "Archivo adjunto" : "")}</small>
+                    </span>
+                    <button type="button" onClick={() => setRespondiendo(null)} aria-label="Cancelar la respuesta">
+                      ✕
+                    </button>
+                  </div>
+                )}
                 {cita && (
                   <div className={styles.cita}>
                     <span>

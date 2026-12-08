@@ -172,11 +172,6 @@ export default function MenuLateral({
           )}
         </ul>
 
-        <Link href={RUTAS.ayuda} className={estilos.enlace} onClick={onCerrar}>
-          <Icono nombre="ayuda" />
-          {t.navAyuda}
-        </Link>
-
         <div className={estilos.pie}>
           <button type="button" className={`${estilos.enlace} ${estilos.salir}`} onClick={salir}>
             <Icono nombre="salir" />
