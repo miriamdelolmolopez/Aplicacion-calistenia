@@ -51,7 +51,7 @@ async function quienSoy(): Promise<string | null> {
   return (data?.claims?.sub as string | undefined) ?? null;
 }
 
-const nombreDe = (p: { nombre?: string | null; apellidos?: string | null } | undefined) => [p?.nombre, p?.apellidos].filter(Boolean).join(" ").trim() || "Sin nombre";
+const nombreDe = (p: { nombre?: string | null; apellidos?: string | null; email?: string | null } | undefined) => [p?.nombre, p?.apellidos].filter(Boolean).join(" ").trim() || p?.email || "Sin nombre";
 
 // ¿Esta persona está en la conversación? Devuelve su fila de participante (o null).
 async function miParticipacion(convId: string, userId: string) {
@@ -77,7 +77,7 @@ export async function obtenerConversaciones(): Promise<ConversacionFila[]> {
   // Nombre de la otra persona en las privadas.
   const otros = new Set<string>();
   for (const c of convs ?? []) if (c.tipo === "privada") otros.add(c.entrenador_id === yo ? (c.alumno_id as string) : (c.entrenador_id as string));
-  const { data: perfiles } = otros.size ? await admin.from("profiles").select("id, nombre, apellidos").in("id", [...otros]) : { data: [] };
+  const { data: perfiles } = otros.size ? await admin.from("profiles").select("id, nombre, apellidos, email").in("id", [...otros]) : { data: [] };
   const nombres = new Map((perfiles ?? []).map((p) => [p.id as string, nombreDe(p)]));
 
   // Última conexión de cada una (archivo 136): si falta la columna, sale vacío.
@@ -116,7 +116,7 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
   if (!conv) return null;
 
   const idsPerfil = [...new Set([...(parts ?? []).map((p) => p.user_id as string), ...(msgs ?? []).map((m) => m.autor_id as string).filter(Boolean)])];
-  const { data: perfiles } = await admin.from("profiles").select("id, nombre, apellidos").in("id", idsPerfil);
+  const { data: perfiles } = await admin.from("profiles").select("id, nombre, apellidos, email").in("id", idsPerfil);
   const nombres = new Map((perfiles ?? []).map((p) => [p.id as string, nombreDe(p)]));
 
   await admin.from("chat_participantes").update({ leido_hasta: new Date().toISOString() }).eq("conversacion_id", convId).eq("user_id", yo);
@@ -258,29 +258,45 @@ export async function buscarGifs(consulta: string, sticker: boolean, pagina: num
 
 // ---- Solo el entrenador ------------------------------------------------------------------------------------------
 
-// Alumnos a los que se puede escribir (para elegir en «Nueva conversación»).
+// Personas a las que se puede escribir (para elegir en «Nueva conversación»): cualquiera con cuenta, menos una misma.
 export async function alumnosParaChat(): Promise<AlumnoOpcion[]> {
-  await requireAdmin();
-  const { data } = await createAdminClient().from("profiles").select("id, nombre, apellidos").eq("rol", "alumno").order("nombre").limit(500);
-  return (data ?? []).map((p) => ({ id: p.id as string, nombre: nombreDe(p) }));
+  const { user } = await requireAdmin();
+  const { data } = await createAdminClient().from("profiles").select("id, nombre, apellidos, email").neq("id", user.id).order("nombre", { ascending: true, nullsFirst: false }).limit(2000);
+  return (data ?? [])
+    .map((p) => ({ id: p.id as string, nombre: nombreDe(p), correo: (p.email as string | null) ?? "" }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }
 
-// Solo se aceptan ids que de verdad sean alumnos (lo que llega del navegador no se da por bueno).
+// Solo se aceptan ids de personas que existen (lo que llega del navegador no se da por bueno).
 async function alumnosValidos(ids: string[]): Promise<string[]> {
   const limpios = [...new Set(ids.filter((i) => UUID.test(i)))];
   if (limpios.length === 0) return [];
-  const { data } = await createAdminClient().from("profiles").select("id").in("id", limpios).eq("rol", "alumno");
+  const { data } = await createAdminClient().from("profiles").select("id").in("id", limpios);
   return (data ?? []).map((p) => p.id as string);
 }
 
 export async function abrirPrivado(alumnoId: string): Promise<Resultado> {
   const { user } = await requireAdmin();
   const [valido] = await alumnosValidos([alumnoId]);
-  if (!valido) return { ok: false, error: "Esa persona no es un alumno." };
+  if (!valido) return { ok: false, error: "No se ha encontrado a esa persona." };
   const admin = createAdminClient();
 
-  const { data: existente } = await admin.from("chat_conversaciones").select("id").eq("entrenador_id", user.id).eq("alumno_id", valido).eq("tipo", "privada").maybeSingle();
-  if (existente) return { ok: true, id: existente.id as string };
+  if (valido === user.id) return { ok: false, error: "No puedes escribirte a ti misma." };
+
+  // Si ya hay un chat entre las dos (lo haya empezado quien lo haya empezado), se abre ese.
+  const { data: existentes } = await admin
+    .from("chat_conversaciones")
+    .select("id")
+    .eq("tipo", "privada")
+    .or(`and(entrenador_id.eq.${user.id},alumno_id.eq.${valido}),and(entrenador_id.eq.${valido},alumno_id.eq.${user.id})`)
+    .order("ultimo_mensaje_en", { ascending: false })
+    .limit(1);
+  const existente = existentes?.[0];
+  if (existente) {
+    // Se asegura de que esté en la conversación (por si faltara).
+    await admin.from("chat_participantes").upsert([{ conversacion_id: existente.id, user_id: user.id }], { onConflict: "conversacion_id,user_id", ignoreDuplicates: true });
+    return { ok: true, id: existente.id as string };
+  }
 
   const { data: nueva, error } = await admin.from("chat_conversaciones").insert({ entrenador_id: user.id, tipo: "privada", alumno_id: valido, creada_por: user.id }).select("id").maybeSingle();
   if (error || !nueva) return { ok: false, error: "No se ha podido crear la conversación." };
@@ -296,7 +312,7 @@ export async function crearGrupo(nombre: string, alumnoIds: string[]): Promise<R
   const limpio = String(nombre ?? "").trim();
   if (limpio.length < 1 || limpio.length > 80) return { ok: false, error: "Ponle un nombre al grupo (hasta 80 letras)." };
   const validos = await alumnosValidos(Array.isArray(alumnoIds) ? alumnoIds.slice(0, 200) : []);
-  if (validos.length === 0) return { ok: false, error: "Elige al menos un alumno." };
+  if (validos.length === 0) return { ok: false, error: "Elige al menos una persona." };
 
   const admin = createAdminClient();
   const { data: nueva, error } = await admin.from("chat_conversaciones").insert({ entrenador_id: user.id, tipo: "grupo", nombre: limpio, creada_por: user.id }).select("id").maybeSingle();

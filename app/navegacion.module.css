@@ -128,6 +128,7 @@ button.pestana:active:not(:disabled) {
   max-width: 56px;
   height: 44px;
   border-radius: 22px;
+  position: relative;
 }
 
 .texto {
@@ -137,4 +138,47 @@ button.pestana:active:not(:disabled) {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Botón flotante del chat (solo en el móvil; en el ordenador está en el menú) */
+.chatFlotante {
+  position: fixed;
+  right: 16px;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 74px);
+  z-index: 39;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  color: #fff;
+  background: var(--acento-oscuro, #5a5e3b);
+  border-radius: 50%;
+  box-shadow: 0 8px 22px -8px rgba(23, 24, 26, 0.45);
+  text-decoration: none;
+}
+
+.chatNumero {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
+.chatNumero > span {
+  margin-left: 0;
+  height: 20px;
+  min-width: 20px;
+  font-size: 0.68rem;
+}
+
+@media print {
+  .chatFlotante {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .chatFlotante {
+    display: none;
+  }
 }

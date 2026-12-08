@@ -827,7 +827,7 @@ function NuevaConversacion({ alAbrir, alCerrar }: { alAbrir: (id: string) => voi
     alumnosParaChat().then(setAlumnos).catch(() => setAlumnos([]));
   }, []);
 
-  const filtrados = (alumnos ?? []).filter((a) => a.nombre.toLowerCase().includes(buscar.trim().toLowerCase()));
+  const filtrados = (alumnos ?? []).filter((a) => `${a.nombre} ${a.correo ?? ""}`.toLowerCase().includes(buscar.trim().toLowerCase()));
   const alternar = (id: string) => setElegidos((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
 
   async function crear() {
@@ -852,17 +852,20 @@ function NuevaConversacion({ alAbrir, alCerrar }: { alAbrir: (id: string) => voi
           </button>
         </div>
         {modo === "grupo" && <input className={styles.campo} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre del grupo" maxLength={80} aria-label="Nombre del grupo" />}
-        <input className={styles.campo} value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar alumno" aria-label="Buscar alumno" />
+        <input className={styles.campo} value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre o correo" aria-label="Buscar persona" />
         <ul className={styles.alumnos}>
           {alumnos === null && <li className={styles.vacio}>
               <Cargando />
             </li>}
-          {alumnos !== null && filtrados.length === 0 && <li className={styles.vacio}>No hay alumnos.</li>}
+          {alumnos !== null && filtrados.length === 0 && <li className={styles.vacio}>No hay personas.</li>}
           {filtrados.map((a) => (
             <li key={a.id}>
               <label>
                 <input type={modo === "privada" ? "radio" : "checkbox"} name="alumno" checked={elegidos.includes(a.id)} onChange={() => (modo === "privada" ? setElegidos([a.id]) : alternar(a.id))} />
-                <span>{a.nombre}</span>
+                <span>
+                  {a.nombre}
+                  {a.correo && a.correo !== a.nombre && <small style={{ display: "block", opacity: 0.7 }}>{a.correo}</small>}
+                </span>
               </label>
             </li>
           ))}

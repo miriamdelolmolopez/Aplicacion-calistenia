@@ -40,7 +40,7 @@ export type DetalleConversacion = {
   miembros: MiembroFila[];
 };
 
-export type AlumnoOpcion = { id: string; nombre: string };
+export type AlumnoOpcion = { id: string; nombre: string; correo?: string };
 
 export type Resultado = { ok: boolean; error?: string; id?: string };
 
