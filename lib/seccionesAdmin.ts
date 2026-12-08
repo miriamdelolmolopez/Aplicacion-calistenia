@@ -14,6 +14,7 @@ export const SECCIONES_ADMIN: { clave: string; texto: string }[] = [
   { clave: "informes", texto: "Informes" },
   { clave: "legal", texto: "Textos legales" },
   { clave: "automatizaciones", texto: "Automatizaciones" },
+  { clave: "equipo", texto: "Equipo" },
   { clave: "contenido", texto: "Frases" },
   { clave: "exportar", texto: "Descargar datos (CSV)" },
 ];
@@ -43,6 +44,7 @@ const PREFIJOS: [string, string][] = [
   ["/admin/informes", "informes"],
   ["/admin/legal", "legal"],
   ["/admin/automatizaciones", "automatizaciones"],
+  ["/admin/equipo", "equipo"],
   ["/admin/contenido", "contenido"],
   ["/admin/exportar", "exportar"],
 ];

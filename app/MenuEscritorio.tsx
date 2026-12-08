@@ -11,6 +11,7 @@ import { useAjustesMenuAdmin } from "./useMenuAdmin";
 import estilos from "./escritorio.module.css";
 import { textos, type ClaveTexto } from "./textos";
 import { useIdioma } from "./useIdioma";
+import EtiquetaChats from "./chat/EtiquetaChats";
 import { RUTAS, seccionesDe, type MiPerfil, olvidarVistaAlumna } from "./useMiPerfil";
 import { createClient } from "@/lib/supabase/client";
 import { seccionDeRuta } from "@/lib/seccionesAdmin";
@@ -76,6 +77,7 @@ export default function MenuEscritorio({ perfil }: { perfil: MiPerfil }) {
                       <Link href={destino} className={`${estilos.enlace} ${itemActual === i.clave ? estilos.activo : ""}`}>
                         <Icono nombre={i.icono} />
                         <span className={estilos.textoEnlace}>{nombre}</span>
+                        {i.clave === "mensajes" && <EtiquetaChats />}
                       </Link>
                     ) : (
                       <span className={`${estilos.enlace} ${estilos.pronto}`} aria-disabled="true">

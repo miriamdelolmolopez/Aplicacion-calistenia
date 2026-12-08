@@ -22,6 +22,7 @@ export default function MenuColumna({
   titulo,
   descripcion,
   edicion,
+  editorPropio,
   filtro,
   filtroOpciones,
   filtroTexto,
@@ -36,6 +37,7 @@ export default function MenuColumna({
   titulo: string;
   descripcion: string;
   edicion?: { tabla: TablaLista; items: ItemColor[] };
+  editorPropio?: ReactNode;
   filtro: "opciones" | "texto" | "fecha";
   filtroOpciones?: { opciones: string[]; valor: FiltroOpciones | undefined };
   filtroTexto?: string;
@@ -72,7 +74,7 @@ export default function MenuColumna({
               </span>
             </span>
           </div>
-          {edicion && (
+          {(edicion || editorPropio) && (
             <button type="button" className={estilos.accionMenu} onClick={() => setVista("editar")}>
               <span>Editar propiedad</span>
               <span className={estilos.visto}>›</span>
@@ -93,6 +95,13 @@ export default function MenuColumna({
         <>
           {atras("Editar propiedad")}
           <ContenidoEditor tabla={edicion.tabla} items={edicion.items} />
+        </>
+      )}
+
+      {vista === "editar" && editorPropio && (
+        <>
+          {atras("Editar propiedad")}
+          {editorPropio}
         </>
       )}
 

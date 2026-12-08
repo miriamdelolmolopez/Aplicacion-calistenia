@@ -1,5 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { eventosPerdida } from "@/lib/perdidas";
+import type { Servicio } from "@/lib/serviciosFiltro";
 
 // Datos de los informes de la administradora (se calculan al abrir la pantalla; no cambian nada).
 
@@ -75,23 +77,54 @@ export type InformeAtletas = {
   pruebas: number;
 };
 
-export async function informeAtletas(rango: Rango): Promise<InformeAtletas> {
-  const desde = inicioDia(rango.desde);
-  const hastaExcl = inicioDia(new Date(Date.parse(`${rango.hasta}T12:00:00Z`) + 86400000).toISOString().slice(0, 10));
-  const ahora = new Date();
+type DatosAtletas = {
+  perfiles: Perfil[];
+  bonos: Bono[];
+  reservas: { user_id: string; estado: string; es_prueba: boolean; asistencia: string | null; sesiones_clase: { empieza_en: string } | null }[];
+  sesiones: { plazas: number; empieza_en: string; estado: string; tipos_clase: { nombre: string } | null; reservas: { estado: string }[] }[];
+};
 
+async function cargarAtletas(): Promise<DatosAtletas> {
   const [perfiles, bonos, reservas, sesiones] = await Promise.all([
     leerTodo<Perfil>("profiles", "id, nombre, apellidos, email, dni, telefono, fecha_nacimiento, sexo, rol, creado_en"),
     leerTodo<Bono>("bonos", "user_id, servicio, estado, activo_desde, caduca_en, creado_en, tipos_bono(nombre)"),
-    leerTodo<{ user_id: string; estado: string; es_prueba: boolean; asistencia: string | null; sesiones_clase: { empieza_en: string } | null }>(
-      "reservas",
-      "user_id, estado, es_prueba, asistencia, sesiones_clase(empieza_en)",
-    ),
-    leerTodo<{ plazas: number; empieza_en: string; estado: string; tipos_clase: { nombre: string } | null; reservas: { estado: string }[] }>(
-      "sesiones_clase",
-      "plazas, empieza_en, estado, tipos_clase(nombre), reservas(estado)",
-    ),
+    leerTodo<DatosAtletas["reservas"][number]>("reservas", "user_id, estado, es_prueba, asistencia, sesiones_clase(empieza_en)"),
+    leerTodo<DatosAtletas["sesiones"][number]>("sesiones_clase", "plazas, empieza_en, estado, tipos_clase(nombre), reservas(estado)"),
   ]);
+  return { perfiles, bonos, reservas, sesiones };
+}
+
+// «servicios»: null = todos; con una lista, solo cuenta lo de esos servicios (los bonos, y las clases si hay grupal o individual).
+export async function informeAtletas(rango: Rango, servicios: Servicio[] | null = null): Promise<InformeAtletas> {
+  return calcularAtletas(filtrarPorServicios(await cargarAtletas(), servicios), rango);
+}
+
+function filtrarPorServicios(datos: DatosAtletas, servicios: Servicio[] | null): DatosAtletas {
+  if (servicios === null) return datos;
+  const conClases = servicios.includes("grupal") || servicios.includes("individual");
+  return { ...datos, bonos: datos.bonos.filter((b) => (servicios as string[]).includes(b.servicio)), reservas: conClases ? datos.reservas : [], sesiones: conClases ? datos.sesiones : [] };
+}
+
+// Quiénes tienen algo de esos servicios (un servicio asignado o un bono). Sirve para filtrar los cumpleaños.
+async function personasConServicios(servicios: Servicio[]): Promise<Set<string>> {
+  const [asignados, bonos] = await Promise.all([
+    leerTodo<{ user_id: string; servicio: string }>("perfil_servicios", "user_id, servicio"),
+    leerTodo<{ user_id: string; servicio: string; estado: string }>("bonos", "user_id, servicio, estado"),
+  ]);
+  const quiere = (s: string) => (servicios as string[]).includes(s);
+  return new Set([...asignados.filter((a) => quiere(a.servicio)).map((a) => a.user_id), ...bonos.filter((b) => b.estado !== "anulado" && quiere(b.servicio)).map((b) => b.user_id)]);
+}
+
+// Varios periodos de una vez (por ejemplo, los 24 meses de las gráficas del Inicio): los datos se leen una sola vez.
+export async function informeAtletasVarios(rangos: Rango[]): Promise<InformeAtletas[]> {
+  const datos = await cargarAtletas();
+  return rangos.map((r) => calcularAtletas(datos, r));
+}
+
+function calcularAtletas({ perfiles, bonos, reservas, sesiones }: DatosAtletas, rango: Rango): InformeAtletas {
+  const desde = inicioDia(rango.desde);
+  const hastaExcl = inicioDia(new Date(Date.parse(`${rango.hasta}T12:00:00Z`) + 86400000).toISOString().slice(0, 10));
+  const ahora = new Date();
   const personas = new Map(perfiles.map((p) => [p.id, p]));
   const nombre = (id: string) => (personas.get(id) ? nombreDe(personas.get(id)!) : "(persona borrada)");
   const bonosVivos = bonos.filter((b) => b.estado !== "anulado");
@@ -103,18 +136,17 @@ export async function informeAtletas(rango: Rango): Promise<InformeAtletas> {
     .filter((b) => new Date(b.creado_en) >= desde && new Date(b.creado_en) < hastaExcl)
     .map((b) => ({ id: b.user_id, nombre: nombre(b.user_id), detalle: `${b.tipos_bono?.nombre ?? ""} · ${fechaCorta(b.creado_en)}` }));
 
-  // Perdidas: ya no tienen bono en vigor y su último bono terminó dentro del periodo.
+  // Perdidas: se les acabó o caducó el bono y pasaron más de 7 días sin volver a contratar nada. Cuentan en el periodo en que se cumplen esos 7 días.
   const porPersona = new Map<string, Bono[]>();
   for (const b of bonosVivos) porPersona.set(b.user_id, [...(porPersona.get(b.user_id) ?? []), b]);
+  const eventos = new Map<string, ReturnType<typeof eventosPerdida>>();
+  for (const [id, lista] of porPersona) eventos.set(id, eventosPerdida(lista, ahora.getTime()));
   const perdidas: PersonaLinea[] = [];
   for (const [id, lista] of porPersona) {
-    if (lista.some((b) => b.estado === "activo" || b.estado === "en_cola" || (b.estado === "agotado" && !!b.caduca_en && new Date(b.caduca_en) > ahora))) continue;
-    const ultimo = [...lista].sort((a, b) => (b.caduca_en ?? b.creado_en).localeCompare(a.caduca_en ?? a.creado_en))[0];
-    const fin = new Date(ultimo.caduca_en ?? ultimo.creado_en);
-    const finReal = fin > ahora ? ahora : fin;
-    if (finReal >= desde && finReal < hastaExcl) {
-      perdidas.push({ id, nombre: nombre(id), detalle: `${ultimo.tipos_bono?.nombre ?? "Bono"} · terminó el ${fechaCorta(finReal.toISOString())}` });
-    }
+    const e = (eventos.get(id) ?? []).filter((x) => x.limite >= desde.getTime() && x.limite < hastaExcl.getTime()).sort((x, y) => y.limite - x.limite)[0];
+    if (!e) continue;
+    const terminado = [...lista].sort((x, y) => Math.abs(new Date(x.caduca_en ?? x.creado_en).getTime() - e.fin) - Math.abs(new Date(y.caduca_en ?? y.creado_en).getTime() - e.fin))[0];
+    perdidas.push({ id, nombre: nombre(id), detalle: `${terminado?.tipos_bono?.nombre ?? "Bono"} · terminó el ${fechaCorta(new Date(e.fin).toISOString())}` });
   }
 
   // Ausencias: quienes no se presentaron a una clase del periodo.
@@ -130,7 +162,9 @@ export async function informeAtletas(rango: Rango): Promise<InformeAtletas> {
   const activaEn = (id: string, d: Date) => (porPersona.get(id) ?? []).some((b) => b.activo_desde && new Date(b.activo_desde) <= d && b.caduca_en && new Date(b.caduca_en) >= d);
   const base = [...porPersona.keys()].filter((id) => activaEn(id, desde));
   const fin = new Date(Math.min(hastaExcl.getTime() - 1, ahora.getTime()));
-  const retencion = base.length === 0 ? null : { base: base.length, siguen: base.filter((id) => activaEn(id, fin)).length };
+  // Siguen: no han pasado a perdidas (se les acabó el bono y pasaron 7 días sin renovar) dentro del periodo.
+  const sigue = (id: string) => !(eventos.get(id) ?? []).some((e) => e.limite >= desde.getTime() && e.limite <= fin.getTime());
+  const retencion = base.length === 0 ? null : { base: base.length, siguen: base.filter(sigue).length };
 
   // Ocupación de cada clase de la semana (por ejemplo, calistenia los lunes a las 19:40).
   const grupos = new Map<string, { suma: number; clases: number }>();
@@ -159,13 +193,16 @@ export async function informeAtletas(rango: Rango): Promise<InformeAtletas> {
 export type Cumple = { id: string; nombre: string; fecha: string; edad: number };
 
 // Cumpleaños dentro de un periodo.
-export async function cumpleanos(rango: Rango): Promise<Cumple[]> {
-  const perfiles = await leerTodo<Perfil>("profiles", "id, nombre, apellidos, email, dni, telefono, fecha_nacimiento, sexo, rol, creado_en");
+export async function cumpleanos(rango: Rango, servicios: Servicio[] | null = null): Promise<Cumple[]> {
+  const [perfiles, validos] = await Promise.all([
+    leerTodo<Perfil>("profiles", "id, nombre, apellidos, email, dni, telefono, fecha_nacimiento, sexo, rol, creado_en"),
+    servicios === null ? Promise.resolve(null) : personasConServicios(servicios),
+  ]);
   const lista: Cumple[] = [];
   const a0 = Number(rango.desde.slice(0, 4));
   const a1 = Number(rango.hasta.slice(0, 4));
   for (const p of perfiles) {
-    if (!p.fecha_nacimiento || p.rol === "admin") continue;
+    if (!p.fecha_nacimiento || p.rol === "admin" || (validos && !validos.has(p.id))) continue;
     const [aN, m, d] = p.fecha_nacimiento.split("-").map(Number);
     for (let a = a0; a <= a1; a++) {
       const f = `${a}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -173,6 +210,24 @@ export async function cumpleanos(rango: Rango): Promise<Cumple[]> {
     }
   }
   return lista.sort((x, y) => x.fecha.localeCompare(y.fecha) || x.nombre.localeCompare(y.nombre, "es"));
+}
+
+export type CumpleBase = { id: string; nombre: string; mes: number; dia: number; anio: number };
+
+// Todas las fechas de cumpleaños (sin repetir por año), para pintar el calendario de cualquier mes sin volver a pedir datos.
+export async function todosCumpleanos(servicios: Servicio[] | null = null): Promise<CumpleBase[]> {
+  const [perfiles, validos] = await Promise.all([
+    leerTodo<Perfil>("profiles", "id, nombre, apellidos, email, dni, telefono, fecha_nacimiento, sexo, rol, creado_en"),
+    servicios === null ? Promise.resolve(null) : personasConServicios(servicios),
+  ]);
+  const lista: CumpleBase[] = [];
+  for (const p of perfiles) {
+    if (!p.fecha_nacimiento || p.rol === "admin" || (validos && !validos.has(p.id))) continue;
+    const [anio, mes, dia] = p.fecha_nacimiento.split("-").map(Number);
+    if (!anio || !mes || !dia) continue;
+    lista.push({ id: p.id, nombre: nombreDe(p), mes, dia, anio });
+  }
+  return lista.sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
 }
 
 // Una fila por persona para descargar en Excel.
@@ -230,7 +285,7 @@ export async function filasAtletas(): Promise<{ columnas: string[]; filas: strin
 export type IngresosMes = { mes: string; grupal: number; individual: number; online: number; otros: number; total: number };
 
 // Ingresos cobrados cada mes (últimos 12 meses hasta el final del periodo) separados por tipo de servicio.
-export async function ingresosPorMesYServicio(hasta: string): Promise<IngresosMes[]> {
+export async function ingresosPorMesYServicio(hasta: string, servicios: Servicio[] | null = null): Promise<IngresosMes[]> {
   const [pagos, bonos] = await Promise.all([
     leerTodo<{ bono_id: string | null; importe_centimos: number; estado: string; pagado_en: string | null; creado_en: string }>("pagos", "bono_id, importe_centimos, estado, pagado_en, creado_en"),
     leerTodo<{ id: string; servicio: string }>("bonos", "id, servicio"),
@@ -249,6 +304,7 @@ export async function ingresosPorMesYServicio(hasta: string): Promise<IngresosMe
     if (!fila) continue;
     const s = p.bono_id ? servicioDe.get(p.bono_id) : undefined;
     const clave = s === "grupal" || s === "individual" || s === "online" ? s : "otros";
+    if (servicios !== null && !(servicios as string[]).includes(clave)) continue; // con filtro, los pagos sin servicio («otros») no salen
     fila[clave] += p.importe_centimos;
     fila.total += p.importe_centimos;
   }

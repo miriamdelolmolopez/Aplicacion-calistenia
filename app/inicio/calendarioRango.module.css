@@ -1,0 +1,119 @@
+.caja {
+  position: relative;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14.4px;
+  font-weight: 500;
+  color: var(--carbon);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 999px;
+  transition: transform 0.21s, background-color 0.21s;
+}
+
+.boton:hover {
+  background: var(--relleno);
+  transform: scale(1.05);
+}
+
+.botonActivo,
+.botonActivo:hover {
+  color: var(--acento-oscuro);
+  background: var(--acento-fondo);
+  border-color: var(--acento);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 300px;
+  padding: 14px;
+  background: var(--blanco);
+  border-radius: 23px;
+  box-shadow: 0 12px 30px -8px rgba(20, 30, 50, 0.28);
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.cabecera strong::first-letter {
+  text-transform: uppercase;
+}
+
+.flecha {
+  width: 32px;
+  height: 32px;
+  font-size: 1.2rem;
+  cursor: pointer;
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 50%;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.semana {
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--secundario);
+}
+
+.dia {
+  height: 34px;
+  padding: 0;
+  font: inherit;
+  font-size: 13.6px;
+  color: var(--carbon);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+
+.dia:hover:not(:disabled) {
+  background: var(--relleno);
+}
+
+.dia:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dentro,
+.dentro:hover:not(:disabled) {
+  background: var(--acento-fondo);
+}
+
+.extremo,
+.extremo:hover:not(:disabled) {
+  font-weight: 600;
+  color: #fff;
+  background: var(--acento);
+}
+
+.ayuda {
+  margin: 10px 0 0;
+  font-size: 13.1px;
+  color: var(--secundario);
+  text-align: center;
+}

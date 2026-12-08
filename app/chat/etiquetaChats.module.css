@@ -1,0 +1,24 @@
+/* Etiqueta numérica: solo azul, sin borde. 1 cifra = círculo perfecto; 2 o más = píldora. */
+.num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 22px;
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  background: #2563eb;
+  border: 0;
+  border-radius: 999px;
+}
+
+.unaCifra {
+  width: 22px;
+  padding: 0;
+  border-radius: 50%;
+}

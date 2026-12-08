@@ -3,8 +3,8 @@ import { euros } from "@/lib/formato";
 import { nombreMes } from "../estadisticas/Graficos";
 import estilos from "./informes.module.css";
 
-export const PALETA = ["#0aa8c0", "#6d5efc", "#f5a524", "#ef5f8b", "#2fb57a", "#94a3b8"];
-export const COLOR_SERVICIO: Record<string, string> = { grupal: "#0aa8c0", individual: "#6d5efc", online: "#f5a524", otros: "#94a3b8" };
+export const PALETA = ["#2563eb", "#6d5efc", "#f5a524", "#ef5f8b", "#2fb57a", "#94a3b8"];
+export const COLOR_SERVICIO: Record<string, string> = { grupal: "#2563eb", individual: "#6d5efc", online: "#f5a524", otros: "#94a3b8" };
 
 const corto = (centimos: number) => {
   const e = centimos / 100;
@@ -169,8 +169,8 @@ export function LineaMensual({
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Evolución mes a mes" className={estilos.grafico}>
       <defs>
         <linearGradient id="areaIngresos" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0aa8c0" stopOpacity="0.38" />
-          <stop offset="100%" stopColor="#0aa8c0" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#2563eb" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="#2563eb" stopOpacity="0.02" />
         </linearGradient>
       </defs>
       <Cuadricula maximo={maximo} etiqueta={entero ? (n) => String(Math.round(n)) : undefined} />

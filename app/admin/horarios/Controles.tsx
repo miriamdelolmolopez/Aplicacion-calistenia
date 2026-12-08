@@ -174,8 +174,8 @@ export function AnadirClase({ plantillaId, tipos, coaches, alTerminar }: { plant
       </div>
       <div className={styles.campo}>
         <label htmlFor={`ac-coach-${plantillaId}`}>Coach <AyudaI texto="Quién da la clase. Salen las personas marcadas como coach en su ficha de usuario." /></label>
-        <select id={`ac-coach-${plantillaId}`} name="coach" defaultValue="">
-          <option value="">Sin elegir</option>
+        <select id={`ac-coach-${plantillaId}`} name="coach" required defaultValue="">
+          <option value="">Elige quién da la clase</option>
           {coaches.map((c) => (
             <option key={c.id} value={c.id}>
               {c.nombre}

@@ -5,7 +5,7 @@ import { colorDe, type ItemColor } from "./tipos";
 export default function Chip({ item }: { item: Pick<ItemColor, "nombre" | "color"> }) {
   const c = colorDe(item.color);
   return (
-    <span className={estilos.chip} style={{ color: c.fg, borderColor: c.fg }}>
+    <span className={estilos.chip} style={{ color: c.fg, background: `color-mix(in srgb, ${c.fg} 14%, #fff)`, borderColor: "transparent" }}>
       {item.nombre}
     </span>
   );

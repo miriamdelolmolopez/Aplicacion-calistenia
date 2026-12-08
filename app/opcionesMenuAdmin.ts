@@ -23,6 +23,7 @@ export const OPCIONES_MENU_ADMIN: OpcionMenuAdmin[] = [
   { href: "/admin/tarifas", icono: "pagos", texto: "Servicios", defecto: false },
   { href: "/admin/descuentos", icono: "pagos", texto: "Descuentos", defecto: false },
   { href: "/admin/formas-pago", icono: "pagos", texto: "Formas de pago", defecto: false },
+  { href: "/admin/chat", icono: "sobre", texto: "Chats", defecto: false },
   { href: "/admin/informes", icono: "metricas", texto: "Informes", defecto: true },
   { href: "/admin/contenido", icono: "admin", texto: "Frases", defecto: false },
   { href: "/admin/automatizaciones", icono: "admin", texto: "Automatizaciones", defecto: false },

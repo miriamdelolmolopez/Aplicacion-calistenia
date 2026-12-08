@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import estilos from "./inicio.module.css";
 import { obtenerResumenAdmin, type PersonaResumen, type ResumenAdmin } from "./accionesAdmin";
+import Cargando from "@/app/Cargando";
 
 type Servicio = "grupal" | "individual" | "online";
 type Clave = "ingresos" | "activos" | "invitados" | "congelados" | "nuevos" | "caducan" | "renovar" | "pendientes" | "perdidos" | `activos_${Servicio}` | `ingresos_${Servicio}`;
@@ -71,7 +72,7 @@ export default function ResumenAdminTarjetas() {
   }, []);
 
   if (error) return <p className={estilos.resumenVacio}>No se ha podido cargar el resumen.</p>;
-  if (!datos) return <p className={estilos.resumenVacio}>Cargando resumen…</p>;
+  if (!datos) return <Cargando />;
 
   type Tarjeta = { clave: Clave; titulo: string; valor: string; pie: React.ReactNode; tono?: "mal" };
   const principales: Tarjeta[] = [

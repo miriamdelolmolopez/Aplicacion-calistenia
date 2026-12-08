@@ -46,8 +46,8 @@ export default function AnadirClaseGeneral({ fecha, tipos, coaches }: { fecha: s
               </div>
               <div className={styles.campo}>
                 <label htmlFor="ag-coach">Coach <AyudaI texto="Quién da la clase. Salen las personas marcadas como coach en su ficha de usuario." /></label>
-                <select id="ag-coach" name="coach" defaultValue="">
-                  <option value="">Sin elegir</option>
+                <select id="ag-coach" name="coach" required defaultValue="">
+                  <option value="">Elige quién da la clase</option>
                   {coaches.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nombre}

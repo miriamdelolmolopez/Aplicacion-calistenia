@@ -37,8 +37,8 @@ const MENU_BASE: GrupoMenu[] = [
           { texto: "Importar contactos", icono: "historial", href: "/admin/importar" },
         ],
       },
-      { clave: "mensajes", texto: "Mensajes", icono: "sobre" },
-      { clave: "equipo", texto: "Equipo", icono: "usuarios" },
+      { clave: "mensajes", texto: "Chats", icono: "sobre", href: "/admin/chat" },
+      { clave: "equipo", texto: "Equipo", icono: "usuarios", pestanas: [{ texto: "Miembros del equipo", icono: "usuarios", href: "/admin/equipo" }, { texto: "Ubicaciones", icono: "inicio", href: "/admin/equipo/centros" }, { texto: "Roles y permisos", icono: "ajustes", href: "/admin/equipo/roles" }] },
       { clave: "tareas", texto: "Tareas", icono: "documento" },
       { clave: "formularios", texto: "Formularios", icono: "documento" },
     ],
@@ -65,8 +65,6 @@ const MENU_BASE: GrupoMenu[] = [
           { texto: "Ejercicios", icono: "biblioteca", href: "/admin/ejercicios" },
           { texto: "Rutinas", icono: "rutina", href: "/admin/rutinas" },
           { texto: "Plantillas de rutinas", icono: "documento", href: "/admin/plantillas-online" },
-          { texto: "Workouts", icono: "cronometro" },
-          { texto: "Colección de workouts", icono: "paquete" },
         ],
       },
       { clave: "nutricion", texto: "Nutrición", icono: "paquete" },
@@ -80,14 +78,11 @@ const MENU_BASE: GrupoMenu[] = [
     items: [
       {
         clave: "packs",
-        texto: "Packs",
+        texto: "Tarifas",
         icono: "paquete",
         pestanas: [
           { texto: "Tarifas", icono: "etiqueta", href: "/admin/tarifas" },
           { texto: "Descuentos", icono: "ticket", href: "/admin/descuentos" },
-          { texto: "Packs", icono: "paquete" },
-          { texto: "Membresías", icono: "perfil" },
-          { texto: "Ofertas", icono: "regalo" },
         ],
       },
       {
@@ -130,9 +125,9 @@ const POR_CLAVE = new Map(MENU_BASE.flatMap((g) => g.items).map((i) => [i.clave,
 const de = (...claves: string[]): ItemMenu[] => claves.map((c) => POR_CLAVE.get(c)).filter((i): i is ItemMenu => !!i);
 
 export const MENU_ADMIN: GrupoMenu[] = [
-  { titulo: "Principal", items: de("inicio", "leads", "usuarios", "mensajes", "tareas") },
-  { titulo: "Administrar", items: de("reservas", "packs", "pagos", "informes", "comunidad", "retos", "equipo", "contabilidad") },
-  { titulo: "Biblioteca", items: de("entrenamiento", "nutricion", "formularios", "recursos", "academia") },
+  { titulo: "Principal", items: de("inicio", "leads", "usuarios", "mensajes") },
+  { titulo: "Administrar", items: de("reservas", "packs", "pagos", "informes", "equipo") },
+  { titulo: "Biblioteca", items: de("entrenamiento") },
   { titulo: "Automatizaciones", items: de("automatizaciones") },
 ];
 
@@ -140,11 +135,6 @@ export const MENU_ADMIN: GrupoMenu[] = [
 export const PESTANAS_AJUSTES: Pestana[] = [
   { texto: "Perfil", href: "/ajustes", icono: "perfil", alias: ["/perfil", "/ajustes/privacidad", "/ajustes/textos-legales"] },
   { texto: "Notificaciones", href: "/ajustes/notificaciones", icono: "campana" },
-  { texto: "Branding", icono: "paleta" },
-  { texto: "Integraciones", icono: "externo" },
-  { texto: "API", icono: "candado" },
-  { texto: "MCP", icono: "globo" },
-  { texto: "Frases", href: "/admin/contenido", icono: "admin" },
   { texto: "Textos legales", href: "/admin/legal", icono: "documento" },
   { texto: "Registro", href: "/admin/registro", icono: "usuarios" },
   { texto: "Eliminar cuenta", icono: "salir" },

@@ -1,0 +1,254 @@
+/* Informes (diseño bento). Se usa dentro de un contenedor .raiz de ../../inicio/bento.module.css, que pone los colores (--carbon, --acento, --linea…).
+   Aquí solo van las piezas propias de Informes: pestañas, controles, filtros, listas, tablas, calendario y estados vacíos. */
+
+/* pestañas */
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 0.92rem; font-weight: 600; color: var(--body); white-space: nowrap; text-decoration: none; border: 1px solid var(--linea); border-radius: 99px; background: var(--blanco); transition: 0.2s; }
+.tab:hover { background: var(--suave); }
+.tab[aria-current="page"] { background: var(--carbon); color: var(--blanco); border-color: var(--carbon); }
+.tab small { padding: 1px 7px; font-size: 0.66rem; font-weight: 600; border-radius: 99px; background: var(--suave); color: var(--sec); }
+.tab[aria-current="page"] small { background: color-mix(in srgb, var(--blanco) 22%, transparent); color: var(--blanco); }
+@media (min-width: 760px) {
+  .tabs { gap: 20px; border-bottom: 1px solid var(--linea); }
+  .tab { padding: 10px 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; margin-bottom: -1px; color: var(--sec); font-size: 0.98rem; }
+  .tab:hover { background: none; color: var(--carbon); }
+  .tab[aria-current="page"] { background: none; color: var(--carbon); border-bottom-color: var(--acento); }
+  .tab[aria-current="page"] small { background: var(--suave); color: var(--sec); }
+}
+
+/* controles */
+.controles { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.derecha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.sel { position: relative; display: flex; align-items: center; min-width: 190px; }
+.sel select { width: 100%; appearance: none; font: inherit; font-weight: 600; padding: 10px 40px 10px 40px; color: var(--carbon); background: var(--blanco); border: 1px solid var(--linea-fuerte); border-radius: 16px; cursor: pointer; }
+.sel .izq { position: absolute; left: 14px; pointer-events: none; display: flex; }
+.sel .der { position: absolute; right: 14px; pointer-events: none; display: flex; }
+.fechas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fechas label { font-size: 0.85rem; font-weight: 600; color: var(--body); }
+.fechas input { padding: 8px 12px; font: inherit; font-size: 0.9rem; color: var(--carbon); background: var(--blanco); border: 1px solid var(--linea-fuerte); border-radius: 99px; }
+.pillNegra { padding: 8px 14px; font-size: 0.84rem; font-weight: 600; color: var(--blanco); background: var(--carbon); border: 1px solid var(--carbon); border-radius: 99px; cursor: pointer; transition: transform 0.2s; }
+.pillNegra:hover { transform: scale(1.04); }
+
+/* filtros (ventanita flotante) */
+.filtroCaja { position: static; }
+.filtroBtn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 0.9rem; font-weight: 600; color: var(--carbon); background: var(--blanco); border: 1px solid var(--linea); border-radius: 99px; cursor: pointer; transition: 0.2s; }
+.filtroBtn:hover { background: var(--suave); }
+.filtroBtn[aria-expanded="true"] { background: var(--acento); color: var(--sobre-acento); border-color: var(--acento); }
+.cuenta { padding: 1px 8px; border-radius: 99px; background: var(--acento); color: var(--sobre-acento); font-size: 0.72rem; }
+.filtroBtn[aria-expanded="true"] .cuenta { background: var(--sobre-acento); color: var(--acento); }
+.panelF { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: flex; flex-direction: column; gap: 10px; width: min(330px, 100%); padding: 14px; border-radius: 22px; background: var(--blanco); border: 1px solid var(--linea); box-shadow: 0 18px 44px color-mix(in srgb, var(--carbon) 16%, transparent); transform-origin: top right; animation: abreF 0.22s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+@keyframes abreF { from { opacity: 0; transform: translateY(-6px) scale(0.94); } to { opacity: 1; transform: none; } }
+.cabF { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cabF b { font-size: 0.92rem; font-weight: 600; }
+.accF { display: flex; gap: 2px; }
+.accF button { padding: 3px 9px; font-size: 0.78rem; font-weight: 600; color: var(--acento); border-radius: 99px; transition: 0.2s; cursor: pointer; }
+.accF button:hover { background: color-mix(in srgb, var(--acento) 12%, transparent); }
+.chipsF { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipF { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--linea); background: var(--suave); color: var(--sec); font-size: 0.8rem; font-weight: 500; transition: 0.18s; cursor: pointer; }
+.chipF svg { width: 0; opacity: 0; transition: 0.18s; }
+.chipF:hover { border-color: var(--linea-fuerte); color: var(--carbon); }
+.chipF[aria-pressed="true"] { background: color-mix(in srgb, var(--acento) 12%, var(--blanco)); color: var(--acento); border-color: color-mix(in srgb, var(--acento) 38%, transparent); font-weight: 600; }
+.chipF[aria-pressed="true"] svg { width: 12px; opacity: 1; }
+.notaF { font-size: 0.74rem; color: var(--sec); line-height: 1.35; }
+
+/* listas, tablas y textos */
+.lista { display: flex; flex-direction: column; }
+.dosCol { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 28px; }
+.fila { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 0.9rem; border-top: 1px solid var(--linea); color: inherit; text-decoration: none; }
+.fila:first-child { border-top: 0; }
+.fila:hover b { text-decoration: underline; }
+.fila .tx { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.fila .tx b { font-weight: 600; }
+.fila small { color: var(--sec); }
+.vacio { padding: 6px 0; font-size: 0.9rem; color: var(--sec); }
+.nPill { margin-left: auto; padding: 2px 10px; font-size: 0.8rem; font-weight: 700; border: 1px solid var(--linea-fuerte); border-radius: 99px; color: var(--sec); }
+.tablaCaja { overflow-x: auto; margin-top: 8px; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.tabla th, .tabla td { padding: 9px 6px; text-align: right; border-bottom: 1px solid var(--linea); font-variant-numeric: tabular-nums; }
+.tabla th { font-weight: 600; color: var(--sec); font-size: 0.82rem; }
+.tabla th:first-child, .tabla td:first-child { text-align: left; }
+.det summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; color: var(--sec); }
+.det summary:hover { color: var(--carbon); }
+.parrafo { font-size: 0.95rem; color: var(--body); line-height: 1.45; }
+.lineaGris { color: var(--sec); font-size: 0.9rem; }
+.aviso { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; border-radius: 24px; background: var(--suave); font-size: 0.95rem; color: var(--body); }
+.error { padding: 14px 18px; border-radius: 18px; border: 1px solid var(--baja); color: var(--baja); font-size: 0.92rem; }
+.barraF { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.barraF > div:not(.pistaF) { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9rem; }
+.barraF > div:not(.pistaF) span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barraF > div:not(.pistaF) b { font-weight: 600; white-space: nowrap; }
+.pistaF { height: 10px; margin-bottom: 8px; border-radius: 99px; background: var(--suave); overflow: hidden; }
+.pistaF i { display: block; height: 100%; border-radius: 99px; background: var(--acento); transform-origin: left; animation: crecerX 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes crecerX { from { transform: scaleX(0); } to { transform: none; } }
+
+/* pendiente de dato y estado vacío */
+.pendiente { background: transparent; border-style: dashed; border-color: var(--linea-fuerte); }
+.etqPend { margin-left: auto; padding: 2px 10px; font-size: 0.72rem; font-weight: 600; border-radius: 99px; background: var(--suave); color: var(--sec); white-space: nowrap; }
+.caja { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 24px; text-align: center; border: 1px dashed var(--linea-fuerte); border-radius: 28px; background: var(--blanco); }
+.caja .icono { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--suave); color: var(--sec); }
+.caja .etiq { padding: 3px 12px; font-size: 0.78rem; font-weight: 600; color: var(--acento); border-radius: 99px; background: color-mix(in srgb, var(--acento) 14%, transparent); }
+.caja h2 { font-size: 1.7rem; letter-spacing: -0.03em; }
+.caja p { max-width: 42ch; color: var(--sec); }
+
+/* descargas */
+.todoJunto { display: flex; align-items: center; gap: 14px; margin-top: 6px; padding: 16px; border-radius: 20px; background: color-mix(in srgb, var(--acento) 8%, var(--blanco)); border: 1px solid color-mix(in srgb, var(--acento) 25%, transparent); }
+.filaDesc { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--linea); }
+.filaDesc .ic { display: inline-flex; color: var(--sec); }
+.todoJunto .tx, .filaDesc .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.todoJunto b, .filaDesc b { font-weight: 600; }
+.todoJunto small, .filaDesc small { font-size: 0.84rem; color: var(--sec); }
+.btnNegro { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 0.86rem; font-weight: 600; color: var(--blanco); background: var(--carbon); border-radius: 99px; text-decoration: none; white-space: nowrap; transition: transform 0.2s; }
+.btnNegro:hover { transform: scale(1.05); }
+@media (max-width: 520px) { .todoJunto, .filaDesc { flex-wrap: wrap; } }
+
+/* calendario de cumpleaños (grande) */
+.navCal { display: flex; gap: 6px; }
+.navCal button { padding: 6px 14px; border: 1px solid var(--linea); border-radius: 99px; background: var(--blanco); font-weight: 600; display: inline-flex; align-items: center; cursor: pointer; }
+.navCal button:hover { background: var(--suave); }
+.cabSem, .rejCal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cabSem span { text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--sec); }
+.dCal { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 104px; padding: 8px 10px; border-radius: 16px; background: var(--suave); text-align: left; overflow: hidden; transition: transform 0.2s, background 0.2s; cursor: pointer; }
+.dCal.vacioC { background: transparent; cursor: default; }
+button.dCal:hover { background: var(--linea); transform: translateY(-1px); }
+.dCal b { font-size: 0.95rem; font-weight: 600; }
+.dCal em { font-style: normal; max-width: 100%; padding: 2px 8px; border-radius: 99px; background: var(--acento); color: var(--sobre-acento); font-size: 0.74rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dCal small { font-size: 0.72rem; color: var(--sec); }
+.dCal .puntoC { display: none; }
+.dCal.hoyC b { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 99px; background: var(--carbon); color: var(--blanco); }
+.dCal.selC { outline: 2px solid var(--acento); outline-offset: -2px; background: var(--blanco); }
+.detCal { padding: 12px 14px; border-radius: 16px; background: var(--suave); font-size: 0.92rem; color: var(--body); }
+.detCal ul { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.detCal li { display: flex; justify-content: space-between; gap: 10px; }
+.detCal li span { color: var(--sec); }
+.detCal a { color: var(--carbon); font-weight: 600; }
+@media (max-width: 640px) {
+  .dCal { min-height: 52px; padding: 6px; align-items: center; }
+  .dCal em, .dCal small { display: none; }
+  .dCal .puntoC { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: 99px; background: var(--acento); color: var(--sobre-acento); font-style: normal; font-size: 0.7rem; font-weight: 700; }
+  .rejCal, .cabSem { gap: 4px; }
+  .derecha { margin-left: 0; }
+}
+
+/* detalle de un indicador */
+.detalleSerie { display: flex; flex-direction: column; gap: 8px; }
+.detalleNum { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.05em; line-height: 1.05; }
+.detalleTit { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 600; }
+
+.pila { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pila > .pendiente { flex: 1; }
+@media (max-width: 759px) { .pila { grid-column: 1 / -1; } }
+
+/* El nombre de la pantalla sale en la barra de arriba en pantallas grandes; en móvil se pone aquí */
+.tituloMovil { margin: 0 0 4px; font-size: 1.9rem; font-weight: 700; letter-spacing: -1.2px; line-height: 1.05; }
+@media (min-width: 1024px) { .tituloMovil { display: none; } }
+
+/* mosaico */
+.mz { display: flex; gap: 8px; height: 250px; margin-top: 6px; }
+.mzCol { flex: 1 1 0; min-width: 0; min-height: 0; display: grid; gap: 8px; }
+.mzc { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; padding: 14px 16px; border-radius: 12px; white-space: nowrap; overflow: hidden; color: var(--carbon); transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s, filter 0.25s; transform-origin: center; cursor: pointer; }
+.mz > .mzc { flex-grow: 0; flex-shrink: 0; }
+.mzCol .mzc { min-height: 0; }
+.mzc b { font-size: 1.7rem; letter-spacing: -0.04em; line-height: 1; }
+.mzc span { font-size: 0.9rem; font-weight: 600; }
+.mzc small { font-size: 0.78rem; opacity: 0.75; }
+.mz1 { background: var(--acento); color: var(--sobre-acento); }
+.mz2 { background: var(--c2); }
+.mz3 { background: var(--c3); }
+.mz4 { background: var(--suave); }
+.mzc.chico { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 4px 12px; }
+.mzc.chico b { font-size: 1.05rem; }
+.mzc.chico span { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mzc.chico small { margin-left: auto; font-size: 0.74rem; }
+.mzc:hover { transform: scale(1.035); box-shadow: 0 10px 26px color-mix(in srgb, var(--carbon) 16%, transparent); z-index: 2; }
+.mzc:active { transform: scale(0.985); }
+.mz:has(.mzc:hover) .mzc:not(:hover) { filter: saturate(0.7) opacity(0.82); }
+.mzc[aria-pressed="true"] { outline: 2px solid var(--carbon); outline-offset: 2px; }
+.mzExp { min-height: 3.2em; margin-top: 10px; padding: 10px 14px; border-radius: 16px; background: var(--suave); color: var(--body); font-size: 0.88rem; line-height: 1.4; }
+.mzExp b { color: var(--carbon); }
+@media (prefers-reduced-motion: reduce) { .mzc { transition: none; } }
+
+/* mapa de ocupación y cohortes */
+.mapa { display: grid; gap: 6px; align-items: center; margin-top: 4px; }
+.mapa .cab { text-align: center; font-size: 0.78rem; color: var(--sec); }
+.mapa .dia { padding-right: 6px; font-size: 0.88rem; font-weight: 500; color: var(--body); }
+.celda { display: grid; place-items: center; height: 38px; padding: 0 4px; border-radius: 10px; font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.celda.vac { background: transparent; border: 1.5px dashed var(--linea); color: var(--sec); font-weight: 400; }
+.cohortes th { text-align: center; }
+.cohortes th:first-child, .cohortes td:first-child { text-align: left; }
+.cohortes td { text-align: center; padding: 5px 4px; }
+.cohortes td .celda { height: 34px; }
+.cohortes td.n { color: var(--sec); font-variant-numeric: tabular-nums; }
+.secTit { grid-column: 1 / -1; margin: 10px 0 -2px; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
+
+/* selector segmentado con pastilla que se desliza */
+.seg { position: relative; display: inline-flex; padding: 3px; border-radius: 99px; background: var(--suave); }
+.pastillaSeg { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; opacity: 0; z-index: 0; border-radius: 99px; background: var(--blanco); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--linea); pointer-events: none; }
+.segOpcion { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 0.86rem; font-weight: 600; text-decoration: none; border-radius: 99px; color: var(--sec); transition: color 0.2s; cursor: pointer; white-space: nowrap; }
+.segOpcion:hover:not([data-activa="true"]) { color: var(--carbon); }
+.segOpcion[data-activa="true"] { color: var(--carbon); }
+.segAcento[data-activa="true"] { color: var(--acento); }
+
+/* ESTILO ELEGIDO (2026-12-02, ver cerebro/branding/briefing-branding-app.md): azul #2563eb, esquinas 17 px (tarjetas 17×1,33), botones píldora,
+   tarjetas con sombra suave al 8 % y sin borde, fondo gris suave, densidad compacta, animaciones ×0,75. Va en el contenedor .estilo (junto a .raiz) y solo cambia el aspecto. */
+.estilo.estilo {
+  --acento: #2563eb;
+  --c2: #93b0f5;
+  --fondo: #f4f6f8;
+  --gap: 12px;
+  --pad: 14px;
+  --r-card: 23px;
+  --borde-t: 0 solid transparent;
+  --sombra-t: 0 3px 11px -2px rgba(20, 30, 50, 0.1);
+  --t-trans: transform 0.21s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.21s;
+  --carbon: #1a202c;
+  --sec: #718096;
+  --linea: #e2e8f0;
+  --linea-fuerte: #cbd5e0;
+  --suave: #eeeff1;
+  --icono-w: 2;
+  --h1-t: 1.6rem;
+  --h1-ls: -0.02em;
+  --h1-lh: 1.15;
+  --sub-t: 0.873rem;
+  --sub2-t: 0.873rem;
+  --num-t: 1.92rem;
+  --num-ls: -0.03em;
+  --num-lh: 1.15;
+  --btn-hov: 1.09;
+  --hov-t: scale(1.04);
+  --hov-s: 0 12px 26px -10px rgba(20, 30, 50, 0.3);
+  animation: fundidoInf 0.225s ease backwards;
+}
+:global(html):has(.estilo.estilo), :global(body):has(.estilo.estilo) { background: #f4f6f8; }
+@keyframes fundidoInf { from { opacity: 0; } to { opacity: 1; } }
+/* Al pulsar un botón se achica a ×0,95 (las tarjetas no cambian) */
+.estilo :is(.btn, .tab, .filtroBtn, .pillNegra, .btnNegro, .btnPrincipal, .chipF):not(:disabled):active { transform: scale(0.95); }
+/* Botones píldora que crecen al pasar el ratón */
+.estilo :is(.tab, .filtroBtn, .pillNegra, .btnNegro, .chipF) { transition: transform 0.21s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.21s, color 0.21s, border-color 0.21s; }
+.estilo :is(.filtroBtn, .chipF, .pillNegra, .btnNegro, .btnPrincipal):hover { transform: scale(1.09); }
+/* Etiquetas suaves: fondo claro y texto de color */
+.estilo .tab small { background: color-mix(in srgb, var(--acento) 14%, var(--blanco)); color: var(--acento); }
+
+/* Botones: solo el principal de cada zona va en azul sólido; el resto, blanco con contorno gris claro. */
+.estilo .btnPrincipal, .estilo .pillNegra { background: var(--acento); color: var(--sobre-acento); border: 1px solid var(--acento); }
+.estilo .btnNegro { background: var(--blanco); color: var(--carbon); border: 1px solid var(--linea-fuerte); }
+.estilo .filtroBtn { border-color: var(--linea-fuerte); }
+.estilo .filtroBtn[aria-expanded="true"] { background: var(--blanco); color: var(--acento); border-color: var(--linea-fuerte); }
+/* Etiqueta con número: solo azul, sin borde; varias cifras (como 2/3) = píldora. */
+.estilo .cuenta, .estilo .filtroBtn[aria-expanded="true"] .cuenta { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 7px; border: 0; border-radius: 99px; background: var(--acento); color: var(--sobre-acento); }
+
+/* Medidas del briefing de marca (§4, §6): botones de 36 px (pequeños de 28 px dentro de filas), 14,4 px, peso 500; etiqueta de 22 px. */
+.estilo :is(.btnPrincipal, .pillNegra, .filtroBtn) { box-sizing: border-box; height: 36px; padding: 0 16px; justify-content: center; font-size: 0.96rem; font-weight: 500; }
+.estilo .btnNegro { box-sizing: border-box; height: 28px; padding: 0 10px; justify-content: center; font-size: 0.853rem; font-weight: 500; }
+.estilo .btnPrincipal:hover, .estilo .pillNegra:hover { background: #1d4db7; border-color: #1d4db7; }
+.estilo :is(.btnNegro, .filtroBtn):hover { background: #eeeff1; }
+.estilo .cuenta, .estilo .filtroBtn[aria-expanded="true"] .cuenta { height: 22px; font-size: 0.787rem; font-weight: 500; }
+.estilo .segOpcion { min-height: 30px; font-size: 0.907rem; font-weight: 500; }
+
+/* ---- Briefing: todos los botones en píldora ---- */
+.btnNegro,
+.btn,
+.btnPrincipal {
+  border-radius: 999px;
+}

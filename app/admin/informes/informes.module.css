@@ -271,3 +271,9 @@
   color: var(--secundario);
   font-size: 0.9rem;
 }
+
+/* Fila con el botón Filtros cuando no hay tarjeta de periodo (calendario de cumpleaños) */
+.filaFiltros {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -43,6 +43,8 @@ export async function anadirClaseSuelta(_previo: Estado, formData: FormData): Pr
   if (!(plazas >= 1 && plazas <= 100)) return { error: "Plazas entre 1 y 100." };
   if (!(prueba >= 0 && prueba <= plazas)) return { error: "Las plazas de prueba no pueden ser más que las plazas." };
 
+  if (!texto(formData, "coach")) return { error: "Elige quién da la clase." };
+
   const { error } = await admin
     .from("sesiones_clase")
     .insert({ tipo_id: tipoId, empieza_en: inicio.toISOString(), plazas, plazas_prueba: prueba, coach_id: texto(formData, "coach") || null });
@@ -130,6 +132,8 @@ export async function editarClase(_previo: Estado, formData: FormData): Promise<
     .eq("sesion_id", id)
     .eq("estado", "reservada");
   if ((apuntadas ?? 0) > plazas) return { error: `Hay ${apuntadas} personas apuntadas: no puedes dejar menos plazas.` };
+
+  if (!texto(formData, "coach")) return { error: "Elige quién da la clase." };
 
   const { error } = await admin.from("sesiones_clase").update({ empieza_en: inicio.toISOString(), plazas, plazas_prueba: prueba, coach_id: texto(formData, "coach") || null }).eq("id", id);
   if (error) {

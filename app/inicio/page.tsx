@@ -2,6 +2,7 @@
 
 import Icono from "../Icono";
 import { esSuelto, nombreVisible } from "@/lib/regalos";
+import { Figtree } from "next/font/google";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,16 +19,16 @@ import clay from "../ui/clay.module.css";
 import { IconoCorona, IconoReloj } from "../ui/Mini";
 import Anillo from "../ui/Anillo";
 import CampanaAvisos from "../ui/CampanaAvisos";
-import VerComoAlumno from "../admin/VerComoAlumno";
-import ResumenAdminTarjetas from "./ResumenAdmin";
-import EstadisticasInicio from "./EstadisticasInicio";
+import InicioBento from "./InicioBento";
 import Seccion, { Accesos, Fila } from "../ui/Seccion";
-import AvisosAdmin from "./AvisosAdmin";
 import estilos from "./inicio.module.css";
 import { fechaCorta } from "@/lib/fechas";
 import { aceptadoVigente, versionesVigentes } from "@/lib/legal";
 import { createClient } from "@/lib/supabase/client";
 import Cargando from "../Cargando";
+
+// Letra elegida para el estilo de la app (por ahora en el Inicio de la administradora, igual que en Informes).
+const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 type Reserva = { empieza_en: string; nombre: string };
 type SesionOnline = { id: string; nombre: string };
@@ -183,21 +184,16 @@ export default function Inicio() {
   const textoFrase = frase ? (idioma === "en" ? frase.texto_en : frase.texto_es) : "";
 
   return (
-    <main className={`${styles.pagina} ${esAdmin ? estilos.paginaAdmin : estilos.paginaAlumno}`}>
-      <BarraSuperior />
+    <main className={`${styles.pagina} ${esAdmin ? `${estilos.paginaAdmin} ${figtree.className}` : estilos.paginaAlumno}`}>
+      {!esAdmin && <BarraSuperior />}
 
-      {esAdmin && perfil.rolReal === "admin" && (
-        <div style={{ display: "flex", justifyContent: "flex-end", margin: "6px 0 10px" }}>
-          <VerComoAlumno />
-        </div>
-      )}
       {!esAdmin && (
         <header className={estilos.banda}>
           <div className={estilos.bandaArriba}>
             <span className={estilos.bandaAvatar}>
               <Avatar nombre={perfil.nombre} url={miFoto} tamano={32} />
             </span>
-            <span className={estilos.bandaMarca}>CalisCoach</span>
+            <span className={estilos.bandaMarca}>AppBase</span>
             <span className={estilos.cristal}>
               <CampanaAvisos />
             </span>
@@ -211,45 +207,9 @@ export default function Inicio() {
           {textoFrase && <p className={estilos.bandaFrase}>{textoFrase}</p>}
         </header>
       )}
-      {esAdmin && (
-      <header className={clay.cabecera}>
-        <span className={clay.avatar}>
-          <Avatar nombre={perfil.nombre} url={miFoto} tamano={40} />
-        </span>
-        <div className={clay.saludo}>
-          <p className={clay.saludoSub}>
-            {t.hola}
-            <span className={clay.pildora}>{perfil.rol === "admin" ? t.vistaAdmin : perfil.rol === "invitado" ? t.vistaInvitado : t.vistaAlumno}</span>
-          </p>
-          <h1 className={clay.saludoTitulo}>{perfil.nombre}</h1>
-          {textoFrase && <p className={clay.fraseSuave}>{textoFrase}</p>}
-        </div>
-        <span className={clay.soloMovil}>
-          <CampanaAvisos />
-        </span>
-      </header>
-      )}
+      {esAdmin && <InicioBento nombre={perfil.nombre} foto={miFoto ?? "/logos/caliscoach.png"} frase={textoFrase} saludo={t.hola} />}
 
       <div className={`${estilos.contenido} ${esAdmin ? "" : estilos.contenidoAlumno}`}>
-        {esAdmin && (
-          <div className={estilos.columnasAdmin}>
-            <div className={estilos.colPrincipal}>
-              <EstadisticasInicio />
-              <ResumenAdminTarjetas />
-            </div>
-            <aside className={estilos.colLateral}>
-              <AvisosAdmin />
-              <div className={estilos.accesos}>
-                <Link href="/admin/usuarios?nuevo=1" className={estilos.acceso}>
-                  <span aria-hidden="true" style={{ fontSize: 26, lineHeight: 1 }}>
-                    +
-                  </span>
-                  <strong>Añadir alumno/a</strong>
-                </Link>
-              </div>
-            </aside>
-          </div>
-        )}
 
         {!esAdmin && extra.cumples.length > 0 && (
           <div className={clay.consejoEnvoltura}>

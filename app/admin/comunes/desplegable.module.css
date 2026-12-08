@@ -1,0 +1,126 @@
+.caja {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.etiqueta {
+  font-size: 13.1px;
+  color: var(--secundario);
+}
+
+.campo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 3px 14px 3px 8px;
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 20px;
+}
+
+.apagado {
+  opacity: 0.6;
+}
+
+.caja button.abrir {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 60px;
+  min-height: 32px;
+  padding: 0 0 0 6px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--carbon);
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.caja button.abrir:disabled {
+  cursor: default;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--blanco);
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  box-shadow: var(--sombra);
+}
+
+.buscar {
+  min-height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 999px;
+}
+
+.lista {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.lista label,
+.todos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+.todos {
+  font-weight: 600;
+  border-bottom: 1px solid var(--linea);
+}
+
+.vacio {
+  margin: 0;
+  padding: 6px 4px;
+  font-size: 13.1px;
+  color: var(--secundario);
+}
+
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 110px;
+  overflow-y: auto;
+}
+
+.caja .etiquetas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--acento-oscuro);
+  cursor: pointer;
+  background: var(--acento-fondo);
+  border: 0;
+  border-radius: 999px;
+}
+
+.detalle {
+  padding: 2px 9px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--acento-oscuro);
+  background: var(--acento-fondo);
+  border-radius: 999px;
+}

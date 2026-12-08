@@ -8,6 +8,7 @@ import { BarrasColores, Cambio, COLOR_SERVICIO, LineaMensual, PALETA, Rosca, Tar
 import { obtenerEstadisticas, type Estadisticas } from "./accionesEstadisticas";
 import estilos from "./inicio.module.css";
 import LimiteErrores from "./LimiteErrores";
+import Cargando from "@/app/Cargando";
 
 type Opcion = "mes" | "tres" | "seis" | "fechas";
 const OPCIONES: { id: Opcion; texto: string }[] = [
@@ -102,7 +103,7 @@ export default function EstadisticasInicio() {
       )}
       {!valido && <p className={estilos.resumenVacio}>Elige un «desde» anterior al «hasta».</p>}
 
-      {valido && !datos && <p className={estilos.resumenVacio}>{cargando ? "Cargando estadísticas…" : "No se han podido cargar las estadísticas."}</p>}
+      {valido && !datos && <p className={estilos.resumenVacio}>{cargando ? <Cargando /> : "No se han podido cargar las estadísticas."}</p>}
 
       {valido && i && a && (
         <LimiteErrores aviso="No se han podido dibujar las estadísticas de este periodo.">

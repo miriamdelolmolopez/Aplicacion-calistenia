@@ -1,0 +1,187 @@
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tabla th {
+  padding: 10px 12px;
+  font-size: 13.1px;
+  font-weight: 500;
+  color: var(--secundario);
+  text-align: left;
+  border-bottom: 1px solid var(--linea);
+}
+
+.tabla td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.tabla tbody tr:hover {
+  background: var(--relleno);
+}
+
+.tabla td:last-child {
+  width: 48px;
+}
+
+.icono {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 12px;
+  vertical-align: middle;
+  background: var(--acento-fondo);
+  border-radius: 50%;
+}
+
+.texto {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+}
+
+.texto small {
+  font-size: 13.1px;
+  color: var(--secundario);
+}
+
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 15, 25, 0.45);
+}
+
+/* Mismo tamaño que el resto de ventanas emergentes: lo que no cabe se desliza dentro */
+.ventana {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(720px, 100%);
+  height: min(640px, 90vh);
+  padding: 18px;
+  overflow-y: auto;
+  background: var(--blanco);
+  border-radius: 23px;
+  box-shadow: 0 12px 40px rgba(26, 32, 44, 0.25);
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17.6px;
+}
+
+.cerrar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--secundario);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.cerrar:hover {
+  background: var(--relleno);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form label,
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.1px;
+  color: var(--secundario);
+}
+
+.form input,
+.form select,
+.form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--carbon);
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 999px;
+}
+
+.form textarea {
+  padding: 8px 12px;
+  border-radius: 14px;
+}
+
+.fila3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.emojis,
+.dias,
+.horas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.emojis button,
+.dias button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font: inherit;
+  color: var(--carbon);
+  cursor: pointer;
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 50%;
+}
+
+.emojis .emojiOn {
+  background: var(--acento-fondo);
+  border-color: var(--acento);
+}
+
+.dias .diaOn {
+  color: #fff;
+  background: var(--acento);
+  border-color: var(--acento);
+}
+
+.hora {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.hora input {
+  width: 130px;
+}
+
+.pie {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

@@ -172,7 +172,7 @@ export function useMiPerfil(recargarCon?: string): Estado {
 }
 
 // Qué secciones ve cada persona según lo que tiene contratado.
-export type Seccion = "inicio" | "reservar" | "reservas" | "rutina" | "biblioteca" | "progreso" | "pagos" | "tablon" | "ayuda" | "perfil" | "ajustes" | "admin";
+export type Seccion = "inicio" | "reservar" | "reservas" | "rutina" | "biblioteca" | "progreso" | "pagos" | "chat" | "tablon" | "ayuda" | "perfil" | "ajustes" | "admin";
 
 export function seccionesDe(p: MiPerfil): Seccion[] {
   const online = p.servicios.includes("online") || p.planOnline;
@@ -185,6 +185,7 @@ export function seccionesDe(p: MiPerfil): Seccion[] {
   // El progreso tiene su propia sección para todas las alumnas (con online incluye las gráficas de ejercicios).
   if (p.rol !== "admin") lista.push("progreso");
   if (p.rol !== "admin") lista.push("pagos");
+  if (p.rol !== "admin") lista.push("chat");
   lista.push("ayuda", "perfil", "ajustes");
   if (p.rol === "admin") lista.push("admin");
   return lista;
@@ -198,6 +199,7 @@ export const RUTAS: Record<Seccion, string> = {
   biblioteca: "/biblioteca",
   progreso: "/progreso",
   pagos: "/pagos",
+  chat: "/chat",
   tablon: "/tablon",
   ayuda: "/ayuda",
   perfil: "/perfil",

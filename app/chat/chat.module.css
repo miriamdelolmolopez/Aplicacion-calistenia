@@ -1,0 +1,1213 @@
+/* Chat. Estilo HubFit: plano, borde fino, pocos colores. Usa las variables de la app (globals.css). */
+
+.contenedor {
+  /* Estilo elegido (2026-12-02): azul #2563eb, esquinas 17px, píldoras, sombra suave sin borde, gris suave, compacto. Solo afecta al chat. */
+  --acento: #2563eb;
+  --acento-oscuro: #1d4ed8;
+  --acento-hover: #1d4ed8;
+  --acento-fondo: #eaf0fe;
+  --radio-c: 17px;
+  --sombra-suave: 0 2px 12px rgba(26, 32, 44, 0.08);
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 0;
+  height: var(--chat-alto, calc(100dvh - 140px));
+  min-height: 420px;
+  overflow: hidden;
+  background: var(--blanco);
+  border-radius: var(--radio-c);
+}
+
+/* Chat a pantalla completa: una sola superficie, sin línea ni hueco entre lista y conversación (excepción a la norma de tarjetas). */
+.lista,
+.conversacion {
+  overflow: hidden;
+  background: var(--blanco);
+}
+
+/* ---- Lista ---- */
+.lista {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.listaCabeza {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 16px 16px 8px;
+}
+
+.listaCabeza .botonPrincipal {
+  flex: none;
+}
+
+.buscador {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px;
+  min-height: 36px;
+  color: var(--secundario);
+  background: var(--relleno);
+  border-radius: 999px;
+}
+
+.buscador input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--letra-s);
+  color: var(--carbon);
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.pestanas {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px 8px;
+}
+
+.pestana,
+.pestanaActiva {
+  min-height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--letra-s);
+  font-weight: 500;
+  color: var(--secundario);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pestanaActiva {
+  color: var(--acento-oscuro);
+  background: var(--acento-fondo);
+}
+
+.filas {
+  flex: 1;
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 8px;
+  font: inherit;
+  color: var(--carbon);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radio-s);
+  cursor: pointer;
+}
+
+.fila:hover {
+  background: #f7f7f8;
+}
+
+.filaActiva,
+.filaActiva:hover {
+  background: var(--acento-fondo);
+}
+
+.filaTexto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.filaArriba,
+.filaAbajo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.filaArriba strong {
+  overflow: hidden;
+  font-size: var(--letra-s);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nombreSinLeer {
+  font-weight: 700 !important;
+}
+
+.filaArriba small {
+  flex: none;
+  font-size: var(--letra-xs);
+  color: var(--secundario);
+}
+
+.vista {
+  overflow: hidden;
+  font-size: var(--letra-xs);
+  color: var(--secundario);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contador {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  background: var(--acento);
+  border: 0;
+  border-radius: 999px;
+}
+
+.contador.unaCifra {
+  width: 22px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.iconoGrupo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--secundario);
+  background: var(--relleno);
+  border-radius: 50%;
+}
+
+.vacio {
+  padding: 24px 12px;
+  font-size: var(--letra-s);
+  color: var(--secundario);
+  text-align: center;
+  list-style: none;
+}
+
+/* ---- Conversación ---- */
+.conversacion {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.elige {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px;
+  font-size: var(--letra-s);
+  color: var(--secundario);
+}
+
+.cabeza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.cabezaTexto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.cabezaTexto strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cabezaTexto small {
+  font-size: var(--letra-xs);
+  color: var(--secundario);
+}
+
+.volver {
+  display: none;
+  width: 32px;
+  height: 32px;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--carbon);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.miembros {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: var(--letra-s);
+  list-style: none;
+  background: #fafafa;
+  border-bottom: 1px solid var(--linea);
+}
+
+.miembros li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.miembros em {
+  color: var(--secundario);
+  font-style: normal;
+}
+
+.mensajes {
+  flex: 1;
+  padding: 12px 16px;
+  overflow-y: auto;
+}
+
+.dia {
+  margin: 12px 0 8px;
+  font-size: var(--letra-xs);
+  color: var(--secundario);
+  text-align: center;
+}
+
+.burbujaFila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+
+.mio {
+  flex-direction: row-reverse;
+}
+
+.burbuja {
+  max-width: min(520px, 78%);
+  padding: 8px 12px;
+  background: var(--relleno);
+  border-radius: 17px 17px 17px 5px;
+}
+
+.burbujaMia {
+  color: #fff;
+  background: var(--acento);
+  border-radius: 17px 17px 5px 17px;
+}
+
+.burbuja p {
+  margin: 0;
+  font-size: var(--letra-s);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.burbuja small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  opacity: 0.6;
+  text-align: right;
+}
+
+.autor {
+  display: block;
+  margin-bottom: 2px;
+  font-size: var(--letra-xs);
+  font-weight: 600;
+  color: var(--acento-oscuro);
+}
+
+.borrar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--secundario);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radio-s);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.burbujaFila:hover .borrar,
+.borrar:focus-visible {
+  opacity: 1;
+}
+
+.escribir {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--linea);
+}
+
+.escribir textarea {
+  flex: 1;
+  min-height: 40px;
+  max-height: 140px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: var(--letra-s);
+  color: var(--carbon);
+  resize: none;
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-s);
+}
+
+.silenciado,
+.error {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: var(--letra-s);
+}
+
+.silenciado {
+  color: var(--secundario);
+  text-align: center;
+  border-top: 1px solid var(--linea);
+}
+
+.error {
+  color: #c2412f;
+}
+
+/* ---- Botones ---- */
+.botonPrincipal {
+  min-height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--letra-s);
+  font-weight: 500;
+  color: #fff;
+  background: var(--acento);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.botonPrincipal:hover:not(:disabled) {
+  background: var(--acento-oscuro);
+  transform: scale(1.04);
+}
+
+.botonPrincipal:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.botonSuave {
+  min-height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--letra-s);
+  color: var(--carbon);
+  background: #fff;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.botonSuave:hover:not(:disabled) {
+  transform: scale(1.04);
+}
+
+/* ---- Ventana «Nueva conversación» ---- */
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(26, 32, 44, 0.4);
+}
+
+.ventana {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(440px, 100%);
+  max-height: 80dvh;
+  padding: 20px;
+  background: var(--blanco);
+  border-radius: var(--radio-l);
+  box-shadow: var(--sombra-alta);
+}
+
+.ventana h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.ventana .pestanas {
+  padding: 0;
+}
+
+.campo {
+  min-height: 38px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--letra-s);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-s);
+}
+
+.alumnos {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-s);
+}
+
+.alumnos label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: var(--letra-s);
+  cursor: pointer;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---- Móvil: se ve la lista o la conversación, no las dos ---- */
+@media (max-width: 760px) {
+  .contenedor {
+    grid-template-columns: 1fr;
+    height: var(--chat-alto-movil, calc(100dvh - 190px));
+  }
+
+  .conversacion {
+    display: none;
+  }
+
+  .conConversacion .lista {
+    display: none;
+  }
+
+  .conConversacion .conversacion {
+    display: flex;
+  }
+
+  .volver {
+    display: block;
+  }
+
+  .borrar {
+    opacity: 1;
+  }
+
+  .burbuja {
+    max-width: 85%;
+  }
+}
+
+/* ---- Caja de escribir: emojis, adjuntos y audio ---- */
+.compositor {
+  position: relative;
+}
+
+.botonIcono {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--secundario);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.botonIcono:hover:not(:disabled) {
+  color: var(--carbon);
+  background: var(--relleno);
+}
+
+.botonIcono:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.emojis {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 12px;
+  z-index: 5;
+  width: min(360px, calc(100% - 24px));
+  overflow: hidden;
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.emojisCategorias {
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--linea);
+}
+
+.emojisCategorias button {
+  flex: none;
+  width: 36px;
+  height: 34px;
+  font-size: 1.15rem;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.emojisCategorias .categoriaActiva {
+  background: var(--relleno);
+  opacity: 1;
+}
+
+.emojisRejilla {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  height: 220px;
+  padding: 6px;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.emojisRejilla button {
+  height: 36px;
+  font-size: 1.3rem;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.emojisRejilla button:hover {
+  background: var(--relleno);
+}
+
+/* El tema oscuro invierte los colores de la pantalla; los emojis se devuelven a su color para verse igual que en claro. */
+.emoji {
+  display: inline-block;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+:global(html[data-tema="oscuro"]) .emoji {
+  filter: contrast(1.136) hue-rotate(180deg) invert(1);
+}
+
+.menuClip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 56px;
+  z-index: 5;
+  display: grid;
+  min-width: 170px;
+  padding: 6px;
+  background: var(--blanco);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.menuClip button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--letra-s);
+  color: var(--carbon);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.menuClip button:hover {
+  background: var(--relleno);
+}
+
+.grabando {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--letra-s);
+  color: var(--carbon);
+}
+
+.grabando i {
+  width: 10px;
+  height: 10px;
+  background: #d83a2e;
+  border-radius: 50%;
+  animation: latido 1s ease-in-out infinite;
+}
+
+@keyframes latido {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.adjuntoImagen {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.adjuntoImagen img {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 10px;
+}
+
+.adjuntoVideo {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  margin-bottom: 4px;
+  background: #000;
+  border-radius: 10px;
+}
+
+.adjuntoAudio {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  margin-bottom: 4px;
+}
+
+.adjuntoArchivo {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  color: inherit;
+  text-decoration: none;
+  background: rgba(128, 128, 128, 0.16);
+  border-radius: 10px;
+}
+
+.adjuntoArchivo strong {
+  display: block;
+  font-size: var(--letra-s);
+  overflow-wrap: anywhere;
+}
+
+.adjuntoArchivo small {
+  margin: 0;
+  text-align: left;
+}
+
+/* ---- GIFs y stickers ---- */
+.panelPestanas {
+  display: flex;
+  gap: 4px;
+  padding: 6px 6px 0;
+}
+
+.panelPestanas button {
+  min-height: 30px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--letra-s);
+  color: var(--secundario);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.panelPestanas .panelPestanaActiva {
+  color: var(--carbon);
+  background: var(--relleno);
+}
+
+.gifs {
+  display: flex;
+  flex-direction: column;
+  height: 300px;
+}
+
+.gifsBuscar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 8px 4px;
+  padding: 0 10px;
+  color: var(--secundario);
+  background: var(--relleno);
+  border-radius: var(--radio-s);
+}
+
+.gifsBuscar input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  font: inherit;
+  font-size: var(--letra-s);
+  color: var(--carbon);
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.gifsRejilla {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.gifsColumnas {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.gifsColumna {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gifsRejilla button {
+  display: block;
+  flex: none;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--relleno);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.gifsRejilla button:hover {
+  outline: 2px solid var(--acento);
+  outline-offset: -2px;
+}
+
+.gifsRejilla img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Barra de scroll fina y discreta (paneles de emojis, GIFs y stickers) */
+.gifsRejilla,
+.emojisRejilla,
+.emojisCategorias {
+  scrollbar-width: thin;
+  scrollbar-color: var(--linea-fuerte) transparent;
+}
+
+.gifsRejilla::-webkit-scrollbar,
+.emojisRejilla::-webkit-scrollbar,
+.emojisCategorias::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.gifsRejilla::-webkit-scrollbar-thumb,
+.emojisRejilla::-webkit-scrollbar-thumb,
+.emojisCategorias::-webkit-scrollbar-thumb {
+  background: var(--linea-fuerte);
+  border-radius: 3px;
+}
+
+.gifsRejilla::-webkit-scrollbar-track,
+.emojisRejilla::-webkit-scrollbar-track,
+.emojisCategorias::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.giphy {
+  padding: 2px 8px 6px;
+  font-size: 0.68rem;
+  color: var(--secundario);
+  text-align: right;
+}
+
+.adjuntoGif {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+}
+
+.adjuntoSticker {
+  display: block;
+  width: 160px;
+  max-width: 100%;
+  margin-bottom: 4px;
+}
+
+/* Barra de scroll fina también en la lista y en los mensajes */
+.mensajes,
+.filas {
+  scrollbar-width: thin;
+  scrollbar-color: var(--linea-fuerte) transparent;
+}
+
+.mensajes::-webkit-scrollbar,
+.filas::-webkit-scrollbar {
+  width: 6px;
+}
+
+.mensajes::-webkit-scrollbar-thumb,
+.filas::-webkit-scrollbar-thumb {
+  background: var(--linea-fuerte);
+  border-radius: 3px;
+}
+
+.mensajes::-webkit-scrollbar-track,
+.filas::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Buscar una palabra dentro de una conversación */
+.buscadorMensajes {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.buscadorMensajes small {
+  font-size: var(--letra-xs);
+  white-space: nowrap;
+}
+
+/* Chat dentro de la ficha de una persona: solo la conversación, sin la lista */
+.compacto {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.compacto .lista {
+  display: none;
+}
+
+.compacto .volver {
+  display: none !important;
+}
+
+.cita {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 16px 6px;
+  padding: 8px 12px;
+  font-size: var(--letra-s);
+  background: var(--relleno);
+  border-left: 3px solid var(--carbon);
+  border-radius: var(--radio-s);
+}
+
+.cita span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cita small {
+  color: var(--secundario);
+}
+
+.cita button {
+  padding: 4px;
+  color: var(--secundario);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+/* ---- Imágenes, GIFs, stickers y audios: sin burbuja de color, con la hora debajo ---- */
+.burbuja.sinFondo,
+.burbuja.burbujaMia.sinFondo {
+  padding: 0;
+  color: var(--carbon);
+  background: transparent;
+}
+
+.burbuja.sinFondo .adjuntoImagen,
+.burbuja.sinFondo .adjuntoGif,
+.burbuja.sinFondo .adjuntoSticker {
+  margin-bottom: 2px;
+}
+
+.burbuja.sinFondo small {
+  margin-top: 0;
+  color: var(--secundario);
+  opacity: 1;
+}
+
+/* Audio al estilo de las apps de mensajería: play, onda con punto de avance y duración debajo; la hora va a la derecha de la duración */
+.burbujaAudio {
+  min-width: 250px;
+  padding: 8px 12px 6px 8px;
+}
+
+.audioWa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.audioFoto {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.audioMic {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  color: var(--acento);
+  background: var(--blanco);
+  border-radius: 50%;
+  padding: 1px;
+}
+
+.audioPlay {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.21s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.audioPlay:hover {
+  transform: scale(1.09);
+}
+
+.audioPlay:active {
+  transform: scale(0.95);
+}
+
+.audioOnda {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 16px;
+  cursor: pointer;
+}
+
+.audioBarras {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  height: 30px;
+}
+
+.audioBarras i {
+  flex: 1;
+  min-width: 2px;
+  max-width: 4px;
+  background: currentColor;
+  border-radius: 2px;
+  opacity: 0.4;
+  transition: opacity 0.11s;
+}
+
+.audioBarras i.audioHecha {
+  opacity: 1;
+}
+
+.audioPunto {
+  position: absolute;
+  top: 9px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.audioTiempo {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* La hora del mensaje sube a la misma línea que la duración */
+.burbujaAudio > small {
+  margin-top: -16px;
+}
+
+/* ---- Briefing: todos los botones en píldora ---- */
+.botonPrincipal,
+.botonSuave,
+.botonIcono {
+  border-radius: 999px;
+}
+
+/* ---- Briefing: pestañas, filtros y acciones en píldora ---- */
+.pestana,
+.pestanaActiva,
+.volver,
+.categoriaActiva {
+  border-radius: 999px;
+}
+
+/* ---- Briefing §8: chat ---- */
+.burbuja {
+  max-width: 78%;
+  padding: 9px 13px;
+  border-radius: 16.5px;
+  animation: entraBurbuja 0.338s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.burbuja:not(.burbujaMia):not(.sinFondo) {
+  background: var(--blanco);
+  border: 1px solid var(--linea);
+}
+
+.burbuja p {
+  font-size: 14.1px;
+}
+
+@keyframes entraBurbuja {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+}
+
+.fila {
+  gap: 10px;
+  padding: 8px;
+  border-radius: 999px;
+  transition: background-color 0.112s;
+}
+
+.fila:hover {
+  background: var(--relleno);
+}
+
+.filaActiva,
+.filaActiva:hover {
+  background: var(--acento-fondo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burbuja {
+    animation: none;
+  }
+}
+
+/* Aire en la lista y línea gris clara entre la lista y la conversación */
+.lista {
+  border-right: 1px solid var(--linea);
+}
+
+.lista .pestanas {
+  margin: 4px 16px 8px;
+  padding: 3px;
+}
+
+/* Estados: «En línea» en etiqueta verde sólida (briefing §8) y punto verde en la lista */
+.cabezaTexto .enLinea {
+  align-self: flex-start;
+  padding: 1px 9px;
+  font-weight: 500;
+  color: #fff;
+  background: #0e8f5a;
+  border-radius: 10.5px;
+}
+
+.puntoEnLinea {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  background: #0e8f5a;
+  border-radius: 50%;
+}
+
+/* Línea gris clara entre la lista de chats y la conversación */
+.contenedor:not(.compacto) .lista {
+  border-right: 1px solid var(--linea) !important;
+}
+
+/* ---- Ventana emergente: siempre del mismo tamaño ---- */
+.ventana {
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  height: min(640px, 90vh);
+  max-height: 90vh;
+  overflow-y: auto;
+}

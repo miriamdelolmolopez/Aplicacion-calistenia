@@ -20,6 +20,7 @@ export const CLAVE_TEXTO: Record<Seccion, ClaveTexto> = {
   biblioteca: "navBiblioteca",
   progreso: "miProgreso",
   pagos: "navPagos",
+  chat: "navChat",
   tablon: "navTablon",
   ayuda: "navAyuda",
   perfil: "navCuenta",
@@ -151,7 +152,7 @@ export default function MenuLateral({
             .map((s) => (
               <li key={s}>
                 <Link href={RUTAS[s]} className={estilos.enlace} onClick={onCerrar}>
-                  <Icono nombre={s} />
+                  <Icono nombre={s === "chat" ? "sobre" : s} />
                   {t[CLAVE_TEXTO[s]]}
                 </Link>
               </li>

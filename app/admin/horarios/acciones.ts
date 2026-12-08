@@ -146,6 +146,8 @@ export async function anadirClase(_previo: Estado, formData: FormData): Promise<
     return { error: "Las plazas van de 1 a 100 (o déjalo vacío para usar las del tipo de clase)." };
   }
 
+  if (!String(formData.get("coach") ?? "")) return { error: "Elige quién da la clase." };
+
   const { error } = await createAdminClient().from("plantilla_clases").insert({
     plantilla_id: String(formData.get("plantillaId") ?? ""),
     tipo_id: String(formData.get("tipo") ?? ""),

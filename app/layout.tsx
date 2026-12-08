@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import ActualizadorApp from "./ActualizadorApp";
+import Presencia from "./Presencia";
 import BarraComo from "./BarraComo";
 import AvisoFoto from "./AvisoFoto";
 import MenuUsuario from "./MenuUsuario";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         {children}
         <NavegacionInferior />
+        <Presencia />
         <MenuUsuario />
         <AvisoFoto />
         <ActualizadorApp />

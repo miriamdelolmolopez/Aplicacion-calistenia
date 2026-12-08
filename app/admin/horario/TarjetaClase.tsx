@@ -57,8 +57,8 @@ function Editor({ c, coaches, cerrar }: { c: DatosClase; coaches: CoachOpcion[];
           </div>
           <div className={styles.campo}>
             <label htmlFor={`e-coach-${c.id}`}>Coach <AyudaI texto="Quién da la clase. Salen las personas marcadas como coach en su ficha de usuario." /></label>
-            <select id={`e-coach-${c.id}`} name="coach" defaultValue={c.coachId ?? ""}>
-              <option value="">Sin elegir</option>
+            <select id={`e-coach-${c.id}`} name="coach" required defaultValue={c.coachId ?? ""}>
+              <option value="">Elige quién da la clase</option>
               {coaches.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}

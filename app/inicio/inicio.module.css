@@ -831,7 +831,7 @@
 
 @media (min-width: 1024px) {
   main.paginaAdmin {
-    max-width: 1240px;
+    max-width: 1180px;
     padding-top: 12px;
   }
 
@@ -1083,4 +1083,14 @@
     max-width: none;
     margin: 0;
   }
+}
+
+/* ---- Briefing: todos los botones en píldora ---- */
+.cumpleBoton {
+  border-radius: 999px;
+}
+
+/* ---- Briefing: pestañas, filtros y acciones en píldora ---- */
+.verMas {
+  border-radius: 999px;
 }
