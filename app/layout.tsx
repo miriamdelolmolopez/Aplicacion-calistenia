@@ -36,13 +36,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
       <body>
+        <BarraComo />
         {children}
         <NavegacionInferior />
         <Presencia />
         <MenuUsuario />
         <AvisoFoto />
         <ActualizadorApp />
-        <BarraComo />
       </body>
     </html>
   );

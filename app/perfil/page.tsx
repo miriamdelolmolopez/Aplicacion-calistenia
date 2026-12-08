@@ -213,6 +213,8 @@ export default function Perfil() {
     { href: "/perfil/datos", texto: t.misDatos, icono: "perfil" },
   ];
   if (!esAdmin && online) opcionesLista.push({ href: "/rutina?desde=perfil", texto: t.entrenamientos, icono: "rutina" });
+  if (!esAdmin) opcionesLista.push({ href: "/pagos?desde=perfil", texto: idioma === "en" ? "My payments" : "Mis pagos", icono: "pagos" });
+  if (!esAdmin) opcionesLista.push({ href: "/ajustes?desde=perfil", texto: idioma === "en" ? "Settings" : "Ajustes", icono: "ajustes" });
   opcionesLista.push({ href: "/perfil/contrasena", texto: t.cambiarContrasena, icono: "candado" });
 
   return (

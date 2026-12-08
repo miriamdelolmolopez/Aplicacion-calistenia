@@ -20,7 +20,7 @@ import { IconoCorona, IconoReloj } from "../ui/Mini";
 import Anillo from "../ui/Anillo";
 import CampanaAvisos from "../ui/CampanaAvisos";
 import InicioBento from "./InicioBento";
-import Seccion, { Accesos, Fila } from "../ui/Seccion";
+import Seccion, { Fila } from "../ui/Seccion";
 import estilos from "./inicio.module.css";
 import { fechaCorta } from "@/lib/fechas";
 import { aceptadoVigente, versionesVigentes } from "@/lib/legal";
@@ -338,18 +338,6 @@ export default function Inicio() {
             </section>
           );
         })()}
-
-
-        {!esAdmin && (
-          <Seccion icono="biblioteca" titulo={idioma === "en" ? "Resources" : "Recursos"}>
-            <Accesos
-              items={[
-                { href: "/pagos", icono: "pagos", texto: idioma === "en" ? "My payments" : "Mis pagos" },
-                { href: "/ajustes", icono: "ajustes", texto: idioma === "en" ? "Settings" : "Ajustes" },
-              ]}
-            />
-          </Seccion>
-        )}
       </div>
     </main>
   );
