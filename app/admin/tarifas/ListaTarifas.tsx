@@ -42,7 +42,7 @@ const CARPETAS: { clave: string; nombre: string; icono: string; vale: (t: TipoBo
 ];
 
 // Lista de tarifas: arriba «+ Nueva», buscar y filtrar. Cada fila: editar, duplicar y eliminar.
-export default function ListaTarifas({ tarifas }: { tarifas: TipoBono[] }) {
+export default function ListaTarifas({ tarifas, clasesGrupales, conClases }: { tarifas: TipoBono[]; clasesGrupales: { id: string; nombre: string }[]; conClases: boolean }) {
   const [busqueda, setBusqueda] = useState("");
   const [servicio, setServicio] = useState("todos");
   const [estadoFiltro, setEstadoFiltro] = useState("todas");
@@ -69,7 +69,7 @@ export default function ListaTarifas({ tarifas }: { tarifas: TipoBono[] }) {
   return (
     <div>
       <div className={comunes.barra}>
-        <Nuevo etiqueta="Nueva" titulo="Nueva tarifa" render={(cerrar) => <FormularioTarifa alTerminar={cerrar} />} />
+        <Nuevo etiqueta="Nueva" titulo="Nueva tarifa" render={(cerrar) => <FormularioTarifa alTerminar={cerrar} clasesGrupales={clasesGrupales} conClases={conClases} />} />
       </div>
       <PanelFiltros activos={filtros} buscador={<Buscador valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar tarifa…" />}>
         <div className={styles.campo}>
@@ -152,7 +152,7 @@ export default function ListaTarifas({ tarifas }: { tarifas: TipoBono[] }) {
 
       {abierta && (
         <PanelCompleto titulo={`Editar ${abierta.nombre}`} cerrar={() => setEditando(null)}>
-          <FormularioTarifa tarifa={abierta} alTerminar={() => setEditando(null)} />
+          <FormularioTarifa tarifa={abierta} alTerminar={() => setEditando(null)} clasesGrupales={clasesGrupales} conClases={conClases} />
         </PanelCompleto>
       )}
     </div>

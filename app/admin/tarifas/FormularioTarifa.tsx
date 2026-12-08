@@ -23,6 +23,7 @@ export type TipoBono = {
   clases2: number | null;
   iva_porcentaje: number;
   validez_dias2: number | null;
+  tipos_clase_permitidos?: string[] | null; // vacío o sin definir = vale para todas las clases del servicio
 };
 
 export const SERVICIOS = [
@@ -40,7 +41,7 @@ const TIPOS_IVA = [
 ];
 
 // Crear (sin tarifa) o editar (con tarifa). Según el servicio que se elija salen unas opciones u otras.
-export default function FormularioTarifa({ tarifa, alTerminar }: { tarifa?: TipoBono; alTerminar?: () => void }) {
+export default function FormularioTarifa({ tarifa, alTerminar, clasesGrupales = [], conClases = false }: { tarifa?: TipoBono; alTerminar?: () => void; clasesGrupales?: { id: string; nombre: string }[]; conClases?: boolean }) {
   const [estado, accion, pendiente] = useActionState<Estado, FormData>(guardarTipoBono, {});
   const { ref, alEnviar } = useEnvio(accion, estado, !tarifa);
   const p = tarifa?.id ?? "nueva";
@@ -132,6 +133,22 @@ export default function FormularioTarifa({ tarifa, alTerminar }: { tarifa?: Tipo
         )}
         <span className={styles.ayuda}>30 días = un mes, 60 = dos meses, 90 = tres meses.</span>
       </fieldset>
+
+      {conClases && servicio === "grupal" && clasesGrupales.length > 0 && (
+        <fieldset className={styles.grupo}>
+          <input type="hidden" name="opcion_clases" value="1" />
+          <legend>
+            ¿A qué clases da acceso? <AyudaI texto="Si no marcas ninguna, vale para todas las clases grupales. Si marcas alguna, solo se podrá reservar esas (por ejemplo, un bono solo para «Estiramientos al amanecer»)." />
+          </legend>
+          {clasesGrupales.map((c) => (
+            <label key={c.id} className={styles.casilla}>
+              <input type="checkbox" name="clases_permitidas" value={c.id} defaultChecked={!!tarifa?.tipos_clase_permitidos?.includes(c.id)} />
+              <span>{c.nombre}</span>
+            </label>
+          ))}
+          <span className={styles.ayuda}>Sin marcar ninguna = todas las clases grupales.</span>
+        </fieldset>
+      )}
 
       {otro && (
         <fieldset className={styles.grupo}>

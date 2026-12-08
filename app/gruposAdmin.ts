@@ -29,7 +29,7 @@ const MENU_BASE: GrupoMenu[] = [
       { clave: "leads", texto: "Leads", icono: "embudo", href: "/admin/leads" },
       {
         clave: "usuarios",
-        texto: "Usuarios",
+        texto: "Clientes",
         icono: "usuarios",
         pestanas: [
           { texto: "Clientes", icono: "usuarios", href: "/admin/usuarios" },
@@ -120,15 +120,14 @@ const MENU_BASE: GrupoMenu[] = [
   },
 ];
 
-// Las opciones se reparten en secciones, como en HubFit: Principal, Administrar, Biblioteca y Automatizaciones.
+// Las opciones se reparten en secciones, como en HubFit: Principal, Servicios y Negocio y gestión.
 const POR_CLAVE = new Map(MENU_BASE.flatMap((g) => g.items).map((i) => [i.clave, i]));
 const de = (...claves: string[]): ItemMenu[] => claves.map((c) => POR_CLAVE.get(c)).filter((i): i is ItemMenu => !!i);
 
 export const MENU_ADMIN: GrupoMenu[] = [
   { titulo: "Principal", items: de("inicio", "leads", "usuarios", "mensajes") },
-  { titulo: "Administrar", items: de("reservas", "packs", "pagos", "informes", "equipo") },
-  { titulo: "Biblioteca", items: de("entrenamiento") },
-  { titulo: "Automatizaciones", items: de("automatizaciones") },
+  { titulo: "Servicios", items: de("entrenamiento", "reservas") },
+  { titulo: "Negocio y gestión", items: de("packs", "pagos", "automatizaciones", "informes", "equipo") },
 ];
 
 // Las pestañas de Ajustes (se abren desde el menú de tu foto). «alias» = otras pantallas que cuentan como esa pestaña.

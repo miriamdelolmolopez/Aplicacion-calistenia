@@ -111,8 +111,10 @@ export function FormularioAjustes({
 export function FormularioTipo({
   tipo,
   alTerminar,
+  conPublico = false,
 }: {
   alTerminar?: () => void;
+  conPublico?: boolean;
   tipo: {
     id: string;
     nombre: string;
@@ -132,6 +134,7 @@ export function FormularioTipo({
     descripcion: string | null;
     descripcion_en: string | null;
     nombre_en: string | null;
+    publico?: string | null;
   };
 }) {
   const [estado, accion, pendiente] = useActionState<Estado, FormData>(cambiarTipo, {});
@@ -175,6 +178,15 @@ export function FormularioTipo({
         <label htmlFor={`or-${tipo.id}`}>Orden de aparición <AyudaI texto="Para decidir qué tipo de clase sale antes en las listas. Los números más bajos salen primero (1 sale el primero)." /></label>
         <input id={`or-${tipo.id}`} name="orden" type="number" min={0} max={9999} defaultValue={tipo.orden} />
       </div>
+      {conPublico && (
+        <div className={styles.campo}>
+          <label htmlFor={`pu-${tipo.id}`}>Público <AyudaI texto="Adultos: las ven todas las tarifas normales. Niños: solo las pueden reservar las personas con una tarifa que incluya esta clase (así las clases de niños no se mezclan con las de adultos)." /></label>
+          <select id={`pu-${tipo.id}`} name="publico" defaultValue={tipo.publico === "ninos" ? "ninos" : "adultos"}>
+            <option value="adultos">Adultos</option>
+            <option value="ninos">Niños/as</option>
+          </select>
+        </div>
+      )}
       <label className={styles.casilla}>
         <input type="checkbox" name="lista_espera" defaultChecked={tipo.lista_espera} />
         <span>Tiene lista de espera <AyudaI texto="Si la clase está llena, los/las alumnos/as pueden apuntarse a una lista. Cuando se libera una plaza, entra el primero de la lista." /></span>
@@ -267,7 +279,7 @@ export function FormularioTipo({
   );
 }
 
-export function NuevoTipo({ alTerminar }: { alTerminar?: () => void } = {}) {
+export function NuevoTipo({ alTerminar, conPublico = false }: { alTerminar?: () => void; conPublico?: boolean } = {}) {
   const [estado, accion, pendiente] = useActionState<Estado, FormData>(crearTipo, {});
   useEffect(() => {
     if (!estado.mensaje || !alTerminar) return;
@@ -303,6 +315,15 @@ export function NuevoTipo({ alTerminar }: { alTerminar?: () => void } = {}) {
         <label htmlFor="nt-prueba">Plazas para invitados/as (prueba) <AyudaI texto="De las plazas totales, cuántas se reservan para personas que vienen a su clase de prueba gratuita." /></label>
         <input id="nt-prueba" name="plazas_prueba" type="number" min={0} max={100} defaultValue={2} />
       </div>
+      {conPublico && (
+        <div className={styles.campo}>
+          <label htmlFor="nt-publico">Público <AyudaI texto="Adultos: las ven todas las tarifas normales. Niños: solo las pueden reservar las personas con una tarifa que incluya esta clase (así las clases de niños no se mezclan con las de adultos)." /></label>
+          <select id="nt-publico" name="publico" defaultValue="adultos">
+            <option value="adultos">Adultos</option>
+            <option value="ninos">Niños/as</option>
+          </select>
+        </div>
+      )}
       <label className={styles.casilla}>
         <input type="checkbox" name="lista_espera" defaultChecked />
         <span>Tiene lista de espera <AyudaI texto="Si la clase está llena, los/las alumnos/as pueden apuntarse a una lista. Cuando se libera una plaza, entra el primero." /></span>

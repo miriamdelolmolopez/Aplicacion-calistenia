@@ -16,7 +16,7 @@ import { FormularioTipo, NuevoTipo } from "./Controles";
 type Tipo = Parameters<typeof FormularioTipo>[0]["tipo"];
 
 // Listado sencillo de tipos de clase. Arriba: buscar, filtrar y «+ Nuevo». Cada fila: editar, duplicar y eliminar.
-export default function ListaTipos({ tipos, fotos }: { tipos: Tipo[]; fotos: Record<string, ReactNode> }) {
+export default function ListaTipos({ tipos, fotos, conPublico = false }: { tipos: Tipo[]; fotos: Record<string, ReactNode>; conPublico?: boolean }) {
   const [editando, setEditando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<Estado>({});
   const [busqueda, setBusqueda] = useState("");
@@ -40,7 +40,7 @@ export default function ListaTipos({ tipos, fotos }: { tipos: Tipo[]; fotos: Rec
   return (
     <div>
       <div className={comunes.barra}>
-        <Nuevo etiqueta="Nueva" titulo="Nuevo tipo de clase" render={(cerrar) => <NuevoTipo alTerminar={cerrar} />} />
+        <Nuevo etiqueta="Nueva" titulo="Nuevo tipo de clase" render={(cerrar) => <NuevoTipo alTerminar={cerrar} conPublico={conPublico} />} />
       </div>
       <PanelFiltros
         activos={filtrosPuestos}
@@ -102,7 +102,7 @@ export default function ListaTipos({ tipos, fotos }: { tipos: Tipo[]; fotos: Rec
       {abierto && (
         <PanelCompleto titulo={`Editar ${abierto.nombre}`} cerrar={() => setEditando(null)}>
           {fotos[abierto.id]}
-          <FormularioTipo tipo={abierto} alTerminar={() => setEditando(null)} />
+          <FormularioTipo tipo={abierto} alTerminar={() => setEditando(null)} conPublico={conPublico} />
         </PanelCompleto>
       )}
     </div>

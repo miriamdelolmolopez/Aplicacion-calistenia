@@ -12,7 +12,7 @@ export type OpcionMenuAdmin = {
 // Todas las opciones que puede tener la barra lateral de la administradora, en el orden en que salen.
 export const OPCIONES_MENU_ADMIN: OpcionMenuAdmin[] = [
   { href: "/inicio", icono: "inicio", texto: "Inicio", fijo: true, defecto: true },
-  { href: "/admin/usuarios", icono: "usuarios", texto: "Usuarios", defecto: true },
+  { href: "/admin/usuarios", icono: "usuarios", texto: "Clientes", defecto: true },
   { href: "/admin/prueba", icono: "usuarios", texto: "Link de prueba", defecto: false },
   { href: "/clases", icono: "reservar", texto: "Reservar clases", defecto: true },
   { href: "/admin/horario", icono: "historial", texto: "Horarios presenciales", defecto: false },

@@ -47,6 +47,7 @@ import {
   actualizarRutina,
   agregarItem,
   agregarSesion,
+  cambiarEjercicioItem,
   copiarRutina,
   despublicarRutina,
   eliminarRutina,
@@ -300,6 +301,45 @@ function textoObjetivo(item: ItemRutina, campos: readonly Campo[]): string {
   return `${item.series} × ${partes.join(" · ") || "—"}`;
 }
 
+// Cambiar un ejercicio por otro dentro de la rutina (mantiene sesión, orden, series, descanso y nota).
+function CambiarEjercicio({ rutinaId, item, opciones, avisar }: { rutinaId: string; item: ItemRutina; opciones: CatalogoEjercicio[]; avisar: Avisar }) {
+  const router = useRouter();
+  const [elegido, setElegido] = useState(item.ejercicio_id);
+  const [pendiente, empezar] = useTransition();
+  const [busqueda, setBusqueda] = useState("");
+  const q = busqueda.trim().toLowerCase();
+  const lista = opciones.filter((e) => e.id === item.ejercicio_id || e.id === elegido || !q || e.nombre.toLowerCase().includes(q));
+  return (
+    <div className={styles.formularioInterno}>
+      <div className={styles.campo}>
+        <label htmlFor={`ce-b-${item.id}`}>Cambiar por otro ejercicio</label>
+        <input id={`ce-b-${item.id}`} type="search" placeholder="Buscar ejercicio…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+        <select aria-label="Ejercicio nuevo" value={elegido} onChange={(e) => setElegido(e.target.value)}>
+          {lista.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.id === item.ejercicio_id ? `${e.nombre} (el actual)` : e.nombre}
+            </option>
+          ))}
+        </select>
+      </div>
+      <button
+        type="button"
+        className={styles.botonSecundario}
+        disabled={pendiente || elegido === item.ejercicio_id}
+        onClick={() =>
+          empezar(async () => {
+            const r = await cambiarEjercicioItem(rutinaId, item.id, elegido);
+            if (!r.ok) avisar(r.error ?? "No se ha podido cambiar el ejercicio.");
+            else router.refresh();
+          })
+        }
+      >
+        {pendiente ? "Cambiando…" : "Cambiar ejercicio"}
+      </button>
+    </div>
+  );
+}
+
 // Cambiar un ejercicio solo en una semana: lo que se deja vacío se queda como en la rutina.
 function CambiosSemana({
   rutinaId,
@@ -543,6 +583,7 @@ function TarjetaItem({
       {abierto && (
         <>
 
+        <CambiarEjercicio rutinaId={rutinaId} item={item} opciones={opciones} avisar={avisar} />
         <form action={accion} className={styles.formularioInterno}>
           <input type="hidden" name="id" value={item.id} />
           <input type="hidden" name="rutina" value={rutinaId} />

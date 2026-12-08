@@ -57,7 +57,12 @@ export async function guardarTipoBono(_previo: Estado, formData: FormData): Prom
   }
   if (![0, 4, 10, 21].includes(iva)) return { error: "Elige un tipo de IVA de la lista." };
 
+  // Solo si el formulario trae la opción (la columna existe en la base de datos). Vacío = todas las clases.
+  const conOpcionClases = formData.get("opcion_clases") === "1";
+  const permitidas = conOpcionClases && servicio === "grupal" ? formData.getAll("clases_permitidas").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v)) : [];
+
   const datos = {
+    ...(conOpcionClases ? { tipos_clase_permitidos: permitidas.length > 0 ? permitidas : null } : {}),
     nombre,
     nombre_en: nombreEn || null,
     servicio,
@@ -103,7 +108,8 @@ export async function duplicarTarifa(id: string): Promise<Estado> {
   for (let n = 2; nombres.has(nombre); n++) nombre = `${origen.nombre} (copia ${n})`;
   const orden = Math.max(0, ...(existentes ?? []).map((e) => Number(e.orden) || 0)) + 10;
 
-  const { error } = await admin.from("tipos_bono").insert({ ...origen, nombre, orden });
+  const { data: extra } = await admin.from("tipos_bono").select("tipos_clase_permitidos").eq("id", id).maybeSingle(); // sin datos si falta el SQL 099
+  const { error } = await admin.from("tipos_bono").insert({ ...origen, ...(extra ?? {}), nombre, orden });
   if (error) return { error: "No se ha podido duplicar." };
 
   revalidatePath("/admin/tarifas");

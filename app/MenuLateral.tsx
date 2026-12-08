@@ -8,6 +8,7 @@ import Icono from "./Icono";
 import estilos from "./menu.module.css";
 import { textos, type ClaveTexto } from "./textos";
 import { useIdioma } from "./useIdioma";
+import { soyCoach } from "./clases/acciones";
 import { MENU_ADMIN, destinoDe, type ItemMenu } from "./gruposAdmin";
 import { RUTAS, seccionesDe, type MiPerfil, type Seccion, olvidarVistaAlumna } from "./useMiPerfil";
 import { createClient } from "@/lib/supabase/client";
@@ -44,6 +45,10 @@ export default function MenuLateral({
   const router = useRouter();
   const [abierto2, setAbierto2] = useState<ItemMenu | null>(null);
   const esAdmin = perfil.rol === "admin";
+  const [esCoach, setEsCoach] = useState(false);
+  useEffect(() => {
+    if (abierto) soyCoach().then((r) => setEsCoach(r.esCoach)).catch(() => {});
+  }, [abierto]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -157,6 +162,14 @@ export default function MenuLateral({
                 </Link>
               </li>
             ))}
+          {!esAdmin && esCoach && (
+            <li>
+              <Link href="/entrenador" className={estilos.enlace} onClick={onCerrar}>
+                <Icono nombre="reservas" />
+                Mis clases (entrenador/a)
+              </Link>
+            </li>
+          )}
         </ul>
 
         <Link href={RUTAS.ayuda} className={estilos.enlace} onClick={onCerrar}>

@@ -27,6 +27,7 @@ type Tipo = {
   descripcion: string | null;
   descripcion_en: string | null;
   nombre_en: string | null;
+  publico?: string | null;
 };
 export default async function AdminClases() {
   const { supabase } = await requireAdmin("presenciales");
@@ -38,6 +39,13 @@ export default async function AdminClases() {
     .order("orden")
     .order("nombre");
   const tipos = (tiposDatos ?? []) as Tipo[];
+  // «Público» (adultos / niños) existe solo si ya se ha pegado el SQL 113; si no, no se enseña.
+  const { data: publicos, error: errorPublico } = await supabase.from("tipos_clase").select("id, publico");
+  const conPublico = !errorPublico;
+  if (conPublico) {
+    const mapa = new Map((publicos ?? []).map((p) => [p.id as string, p.publico as string]));
+    for (const t of tipos) t.publico = mapa.get(t.id) ?? "adultos";
+  }
 
   return (
     <main className={styles.pagina}>
@@ -58,6 +66,7 @@ export default async function AdminClases() {
         </p>
         <ListaTipos
           tipos={tipos}
+          conPublico={conPublico}
           fotos={Object.fromEntries(tipos.map((t) => [t.id, <BotonFoto key={t.id} destino="tipo_clase" id={t.id} actual={t.foto_url} />]))}
         />
       </section>

@@ -38,6 +38,7 @@ const ERRORES: [string, string][] = [
   ["Ya no tienes este servicio", "sinServicio"],
   ["no es tuya", "noTuya"],
   ["ya estaba cancelada", "yaCancelada"],
+  ["Tu bono no incluye esta clase", "bonoNoIncluye"],
 ];
 
 // Cuando no se puede reservar por la tarifa, se mira qué le pasa exactamente (caducada, agotada, caduca antes de esa clase…)

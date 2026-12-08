@@ -212,6 +212,8 @@ export async function cambiarTipo(_previo: Estado, formData: FormData): Promise<
   if (!(creditos >= 1 && creditos <= 20)) return { error: "Los créditos van de 1 a 20." };
   const descripcion = String(formData.get("descripcion") ?? "").trim();
   const descripcionEn = String(formData.get("descripcion_en") ?? "").trim();
+  const publico = formData.get("publico") === "ninos" ? "ninos" : "adultos";
+  const conPublico = formData.has("publico"); // el campo solo llega si ya existe la columna en la base de datos
   if (descripcion.length > 1500 || descripcionEn.length > 1500) return { error: "Las descripciones pueden tener hasta 1500 letras." };
   if (nombre.length < 1 || nombre.length > 60) return { error: "El nombre tiene que tener entre 1 y 60 letras." };
   if (!(plazas >= 1 && plazas <= 100)) return { error: "Plazas entre 1 y 100." };
@@ -242,6 +244,7 @@ export async function cambiarTipo(_previo: Estado, formData: FormData): Promise<
       descripcion: descripcion || null,
       descripcion_en: descripcionEn || null,
       ...(color ? { color } : {}),
+      ...(conPublico ? { publico } : {}),
     })
     .eq("id", id);
   if (error) {
@@ -290,6 +293,7 @@ export async function crearTipo(_previo: Estado, formData: FormData): Promise<Es
     servicio,
     orden: siguienteOrden,
     lista_espera: formData.get("lista_espera") === "on",
+    ...(formData.has("publico") ? { publico: formData.get("publico") === "ninos" ? "ninos" : "adultos" } : {}),
   });
   if (error) {
     return { error: error.code === "23505" ? "Ya existe un tipo de clase con ese nombre." : "No se ha podido crear." };

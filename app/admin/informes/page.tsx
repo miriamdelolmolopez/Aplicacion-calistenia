@@ -22,6 +22,8 @@ import DescargarDatos from "./DescargarDatos";
 import ConversionInforme from "./ConversionInforme";
 import FiltrosInforme from "./FiltrosInforme";
 import RetencionInforme from "./RetencionInforme";
+import EntrenadoresInforme from "./EntrenadoresInforme";
+import { datosEntrenadores } from "@/lib/liquidacion";
 import { Delta, Eti, FilasBarra, frenteAlMes, eur, iniciales, ListaPersonas, mesTxt, personas, TarjetaLista } from "./ayudas";
 import { Aro, TarjetaGrafica, TarjetaKpi, type SerieKpi } from "./piezas";
 import SelectorPeriodo from "./SelectorPeriodo";
@@ -54,13 +56,14 @@ type Informe = {
   conversion: { pruebas: number; convertidas: number };
 };
 
-type Pestana = "ingresos" | "conversion" | "retencion";
+type Pestana = "ingresos" | "conversion" | "retencion" | "entrenadores";
 type Vista = "atletas" | "pagos" | "cumpleanos";
 
 const PESTANAS: { id: Pestana; texto: string; ico: NombreIconoBento; pronto?: boolean }[] = [
   { id: "ingresos", texto: "Ingresos y Márgenes", ico: "columnas" },
   { id: "conversion", texto: "Conversión (Leads a Clientes)", ico: "diana" },
   { id: "retencion", texto: "Retención y Asistencia", ico: "corazon" },
+  { id: "entrenadores", texto: "Entrenadores", ico: "grupo" },
 ];
 const VISTAS: { id: Vista; texto: string; ico: NombreIconoBento }[] = [
   { id: "atletas", texto: "Atletas", ico: "grupo" },
@@ -95,7 +98,7 @@ export default async function Informes({
   const verServicio = (s: Servicio) => filtro === null || filtro.includes(s);
   const parametroServicios = textoFiltroServicios(filtro);
 
-  const pestana: Pestana = pe === "conversion" || pe === "retencion" ? pe : "ingresos";
+  const pestana: Pestana = pe === "conversion" || pe === "retencion" || pe === "entrenadores" ? pe : "ingresos";
   const vista: Vista = v === "pagos" || v === "cumpleanos" ? v : "atletas";
   const periodo: Periodo = PERIODOS.some((x) => x.id === p) ? (p as Periodo) : "mes";
   const hoy = claveDia(new Date().toISOString());
@@ -108,8 +111,9 @@ export default async function Informes({
   const necesitaStats = enIngresos && vista !== "cumpleanos";
   const enConversion = pestana === "conversion";
   const enRetencion = pestana === "retencion";
+  const enEntrenadores = pestana === "entrenadores";
 
-  const [{ data }, atletas, meses, cumples, todosCumples, series, conv, ret] = await Promise.all([
+  const [{ data }, atletas, meses, cumples, todosCumples, series, conv, ret, ent] = await Promise.all([
     // El filtro solo se manda a la base de datos cuando hay uno elegido: así sin filtro funciona igual que siempre.
     necesitaStats || enConversion
       ? supabase.rpc("estadisticas", filtro === null ? { p_desde: rango.desde, p_hasta: rango.hasta } : { p_desde: rango.desde, p_hasta: rango.hasta, p_servicios: filtro })
@@ -122,6 +126,7 @@ export default async function Informes({
     (necesitaStats || enRetencion) && filtro === null ? obtenerSeriesBento().catch((): SeriesBento | null => null) : Promise.resolve(null),
     enConversion ? duenoDeLeads().then(leerDatosLeads).then((d) => calcularConversion(d, rango, hoy, filtro)).catch(() => null) : Promise.resolve(null),
     enRetencion ? leerDatosRetencion().then((d) => calcularRetencion(d, rango, hoy, filtro)).catch(() => null) : Promise.resolve(null),
+    enEntrenadores ? datosEntrenadores(rango.desde, rango.hasta).catch(() => null) : Promise.resolve(null),
   ]);
   const inf = data as Informe | null;
 
@@ -209,6 +214,18 @@ export default async function Informes({
             ) : (
               <p className={i.error}>No se han podido calcular los datos de retención y asistencia.</p>
             )}
+          </>
+        )}
+
+        {enEntrenadores && (
+          <>
+            <div className={i.controles}>
+              <span />
+              <div className={i.derecha}>
+                <SelectorPeriodo periodo={periodo} desde={rango.desde} hasta={rango.hasta} />
+              </div>
+            </div>
+            {ent ? <EntrenadoresInforme datos={ent} /> : <p className={i.error}>No se han podido calcular los datos de los entrenadores.</p>}
           </>
         )}
 

@@ -282,6 +282,41 @@ export async function quitarItem(rutinaId: string, itemId: string): Promise<Resu
   return { ok: true };
 }
 
+// Cambia un ejercicio de la rutina por otro, conservando sesión, orden, series, descanso y nota.
+// Si el nuevo es de otro tipo (por ejemplo de repeticiones a duración), se ajustan los números que no encajan.
+export async function cambiarEjercicioItem(rutinaId: string, itemId: string, ejercicioId: string): Promise<Resultado> {
+  await requireAdmin("online");
+  if (!UUID.test(itemId) || !UUID.test(ejercicioId)) return { ok: false, error: "Datos no válidos." };
+
+  const admin = createAdminClient();
+  const { data: nuevo } = await admin.from("ejercicios").select("id, tipo, activo").eq("id", ejercicioId).maybeSingle();
+  if (!nuevo) return { ok: false, error: "No encuentro ese ejercicio." };
+  const tipo = TIPOS.find((t) => t.valor === nuevo.tipo);
+  if (!tipo) return { ok: false, error: "Ese ejercicio no tiene un tipo válido." };
+  const campos = tipo.campos as readonly Campo[];
+
+  const { data: actual } = await admin
+    .from("rutina_items")
+    .select("id, reps_min, reps_max, segundos_min, segundos_max, peso_kg, distancia_m")
+    .eq("id", itemId)
+    .maybeSingle();
+  if (!actual) return { ok: false, error: "No encuentro ese ejercicio en la rutina." };
+
+  const cambios: Record<string, number | string | null> = {
+    ejercicio_id: ejercicioId,
+    reps_min: campos.includes("reps") ? (actual.reps_min ?? 8) : null,
+    reps_max: campos.includes("reps") ? actual.reps_max : null,
+    segundos_min: campos.includes("segundos") ? (actual.segundos_min ?? (tipo.valor === "duracion" ? 30 : null)) : null,
+    segundos_max: campos.includes("segundos") ? actual.segundos_max : null,
+    peso_kg: campos.includes("peso") ? actual.peso_kg : null,
+    distancia_m: campos.includes("distancia") ? (actual.distancia_m ?? 10) : null,
+  };
+  const { error } = await admin.from("rutina_items").update(cambios).eq("id", itemId);
+  if (error) return { ok: false, error: "No se ha podido cambiar el ejercicio." };
+  refrescarRutina(rutinaId);
+  return { ok: true };
+}
+
 export async function reordenarItems(rutinaId: string, sesionId: string, ids: string[]): Promise<Resultado> {
   await requireAdmin("online");
   if (!UUID.test(sesionId) || ids.some((i) => !UUID.test(i))) return { ok: false, error: "Datos no válidos." };
