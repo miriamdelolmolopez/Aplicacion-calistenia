@@ -62,9 +62,8 @@ const MENU_BASE: GrupoMenu[] = [
         texto: "Entrenamiento",
         icono: "rutina",
         pestanas: [
+          { texto: "Rutinas", icono: "rutina", href: "/admin/rutinas", alias: ["/admin/plantillas-online"] },
           { texto: "Ejercicios", icono: "biblioteca", href: "/admin/ejercicios" },
-          { texto: "Rutinas", icono: "rutina", href: "/admin/rutinas" },
-          { texto: "Plantillas de rutinas", icono: "documento", href: "/admin/plantillas-online" },
         ],
       },
       { clave: "nutricion", texto: "Nutrición", icono: "paquete" },

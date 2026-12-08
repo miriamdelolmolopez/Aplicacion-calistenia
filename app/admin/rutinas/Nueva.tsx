@@ -7,22 +7,12 @@ import styles from "../admin.module.css";
 import AyudaI from "../comunes/AyudaI";
 import { crearRutina } from "./acciones";
 
-export type OpcionAlumno = { id: string; texto: string };
 export type OpcionRutina = { id: string; texto: string };
 
-// Formulario para crear una rutina (vacía, para un alumno o como plantilla) o copiar una existente.
-export function NuevaRutina({
-  alumnos,
-  rutinasBase,
-}: {
-  alumnos: OpcionAlumno[];
-  rutinasBase: OpcionRutina[];
-}) {
+// Formulario para crear una rutina (en blanco o copiando otra). Sin «alumnoId» queda en Rutinas; con «alumnoId» es de ese cliente.
+export function NuevaRutina({ rutinasBase, alumnoId }: { rutinasBase: OpcionRutina[]; alumnoId?: string }) {
   const router = useRouter();
-  const [estado, accion, pendiente] = useActionState<Estado & { id?: string }, FormData>(
-    crearRutina,
-    {},
-  );
+  const [estado, accion, pendiente] = useActionState<Estado & { id?: string }, FormData>(crearRutina, {});
 
   useEffect(() => {
     if (estado.id) router.push(`/admin/rutinas/${estado.id}`);
@@ -30,25 +20,13 @@ export function NuevaRutina({
 
   return (
     <form action={accion} className={styles.tarjeta}>
+      <input type="hidden" name="alumno" value={alumnoId ?? "plantilla"} />
       <div className={styles.campo}>
-        <label htmlFor="nueva-nombre">Nombre <AyudaI texto="Cómo se llama la rutina, por ejemplo «Octubre 2026». La persona lo ve en su pantalla de rutina." /></label>
-        <input id="nueva-nombre" name="nombre" required maxLength={80} placeholder="Octubre 2026" />
+        <label htmlFor="nueva-nombre">Nombre <AyudaI texto="Cómo se llama la rutina, por ejemplo «Fuerza 4 semanas». Es lo que verás en la lista." /></label>
+        <input id="nueva-nombre" name="nombre" required maxLength={80} placeholder="Fuerza 4 semanas" />
       </div>
       <div className={styles.campo}>
-        <label htmlFor="nueva-alumno">Para quién <AyudaI texto="El/la alumno/a online a quien va dirigida esta rutina." /></label>
-        <select id="nueva-alumno" name="alumno" required defaultValue="">
-          <option value="" disabled>
-            Elige…
-          </option>
-          {alumnos.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.texto}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className={styles.campo}>
-        <label htmlFor="nueva-desde">Empezar desde (opcional) <AyudaI texto="Copia las sesiones y ejercicios de una plantilla o de otra rutina para no empezar de cero. Luego la editas sin cambiar la original." /></label>
+        <label htmlFor="nueva-desde">Empezar desde (opcional) <AyudaI texto="Copia las sesiones y ejercicios de otra rutina para no empezar de cero. Luego la editas sin cambiar la original." /></label>
         <select id="nueva-desde" name="desde" defaultValue="">
           <option value="">Rutina en blanco</option>
           {rutinasBase.map((r) => (
@@ -57,10 +35,6 @@ export function NuevaRutina({
             </option>
           ))}
         </select>
-        <span className={styles.ayuda}>
-          Copia las sesiones y ejercicios de una plantilla online o de otra rutina; luego la editas sin
-          tocar la original.
-        </span>
       </div>
       {estado.error && (
         <p className={styles.error} role="alert">

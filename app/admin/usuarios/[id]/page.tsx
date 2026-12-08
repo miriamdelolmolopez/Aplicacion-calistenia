@@ -28,6 +28,7 @@ import Notas from "./Notas";
 import HistorialReservas from "./HistorialReservas";
 import { esSuelto, nombreVisible } from "@/lib/regalos";
 import AnadirSinCobrar from "./AnadirSinCobrar";
+import NuevaRutinaCliente from "../../rutinas/NuevaRutinaCliente";
 import etq from "../../../etiquetas.module.css";
 import PanelActual from "./PanelActual";
 import VerComoEsta from "./VerComoEsta";
@@ -60,7 +61,7 @@ const PESTANAS = [
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"] | "accesos" | "entrenos";
 const PESTANA_ACCESOS = { id: "accesos", texto: "Accesos" } as const;
-const PESTANA_ENTRENOS = { id: "entrenos", texto: "Entrenos" } as const;
+const PESTANA_ENTRENOS = { id: "entrenos", texto: "Entrenamiento" } as const;
 
 type Asistencia = {
   total_clases: number;
@@ -208,28 +209,35 @@ export default async function FichaUsuario({
   ];
   const presencial = servicios.includes("grupal") || servicios.includes("individual") || servicios.includes("taller") || asistencia.total_clases > 0;
   const online = servicios.includes("online");
+  // Todas sus rutinas (publicada, borrador e historial), tenga o no plan online.
+  type RutinaPersona = { id: string; nombre: string; estado: string; actualizado_en: string; rutina_sesiones: { id: string; rutina_items: { id: string }[] }[] };
+  const { data: rutinasDatos } = await admin
+    .from("rutinas")
+    .select("id, nombre, estado, actualizado_en, rutina_sesiones(id, rutina_items(id))")
+    .eq("user_id", id)
+    .order("actualizado_en", { ascending: false });
+  const rutinasPersona = (rutinasDatos ?? []) as unknown as RutinaPersona[];
+  const tieneRutinas = rutinasPersona.length > 0;
+  // Rutinas de la biblioteca (sin cliente) para empezar una nueva desde una de ellas.
+  const { data: rutinasBaseDatos } = await admin.from("rutinas").select("id, nombre").is("user_id", null).order("nombre");
+  const rutinasBase = ((rutinasBaseDatos ?? []) as { id: string; nombre: string }[]).map((r) => ({ id: r.id, texto: r.nombre }));
   // «Reservas» solo si tiene clases presenciales; «Entrenos» (su rutina y cuándo ha entrenado) si tiene plan online.
   const pestanasAlumna = PESTANAS.filter((x) => x.id !== "reservas" || presencial || !online);
   const iLogros = pestanasAlumna.findIndex((x) => x.id === "logros");
-  const conEntrenos: readonly { id: string; texto: string }[] = online ? [...pestanasAlumna.slice(0, iLogros), PESTANA_ENTRENOS, ...pestanasAlumna.slice(iLogros)] : pestanasAlumna;
+  const conEntrenos: readonly { id: string; texto: string }[] = online || tieneRutinas ? [...pestanasAlumna.slice(0, iLogros), PESTANA_ENTRENOS, ...pestanasAlumna.slice(iLogros)] : pestanasAlumna;
   const pestanas: readonly { id: string; texto: string }[] = !esAdmin ? conEntrenos : esAlumna ? [...conEntrenos, PESTANA_ACCESOS] : [PESTANAS[3], PESTANA_ACCESOS];
   const pestana: Pestana = pestanas.some((x) => x.id === pedida) ? (pedida as Pestana) : (pestanas[0].id as Pestana);
   // Su rutina para el botón «Editar rutina»: la publicada, o si no hay, la última que tenga.
-  const { data: rutinasPersona } = online
-    ? await admin.from("rutinas").select("id, estado, actualizado_en").eq("user_id", id).order("actualizado_en", { ascending: false })
-    : { data: [] };
-  const rutinaDe = ((rutinasPersona ?? []) as { id: string; estado: string }[]).find((r) => r.estado === "publicada") ?? ((rutinasPersona ?? []) as { id: string }[])[0];
+  const rutinaDe = rutinasPersona.find((r) => r.estado === "publicada") ?? rutinasPersona[0];
   const nombre = [p.nombre, p.apellidos].filter(Boolean).join(" ") || p.email || "(sin nombre)";
   // Para «Entrenos»: su rutina publicada (en resumen) y los últimos entrenos que ha terminado.
   type RutinaResumen = { nombre: string; rutina_sesiones: { id: string; nombre: string; orden: number; rutina_items: { id: string }[] }[] };
   type EntrenoFila = { id: string; nombre_sesion: string; empezado_en: string; duracion_seg: number | null };
-  const [{ data: rutinaPublicada }, { data: entrenosDatos }] = online
+  const [{ data: entrenosDatos }] = online
     ? await Promise.all([
-        admin.from("rutinas").select("nombre, rutina_sesiones(id, nombre, orden, rutina_items(id))").eq("user_id", id).eq("estado", "publicada").maybeSingle(),
         admin.from("entrenos").select("id, nombre_sesion, empezado_en, duracion_seg").eq("user_id", id).eq("estado", "terminado").order("empezado_en", { ascending: false }).limit(60),
       ])
-    : [{ data: null }, { data: [] }];
-  const rutinaResumen = rutinaPublicada as unknown as RutinaResumen | null;
+    : [{ data: [] }];
   const entrenosHechos = ((entrenosDatos ?? []) as EntrenoFila[]);
 
   let foto: string | null = null;
@@ -391,30 +399,33 @@ export default async function FichaUsuario({
   const panelEntrenos = (
     <>
       <section className={styles.tarjeta}>
-        <h2>Su rutina</h2>
-        {rutinaResumen ? (
-          <>
-            <p>
-              <strong>{rutinaResumen.nombre}</strong>
-            </p>
-            <ul className={styles.lista}>
-              {[...rutinaResumen.rutina_sesiones]
-                .sort((a, b) => a.orden - b.orden)
-                .map((s) => (
-                  <li key={s.id}>
-                    {s.nombre} · <span className={styles.ayuda}>{s.rutina_items.length} {s.rutina_items.length === 1 ? "ejercicio" : "ejercicios"}</span>
-                  </li>
-                ))}
-            </ul>
-          </>
+        <h2>Sus rutinas</h2>
+        {rutinasPersona.length === 0 ? (
+          <p className={styles.ayuda}>Todavía no tiene ninguna rutina.</p>
         ) : (
-          <p className={styles.ayuda}>Todavía no tiene ninguna rutina publicada.</p>
+          <ul className={styles.lista}>
+            {rutinasPersona.map((r) => {
+              const ejercicios = r.rutina_sesiones.reduce((n, s) => n + s.rutina_items.length, 0);
+              const chip = r.estado === "publicada" ? "estadoPublicada" : r.estado === "historial" ? "estadoHistorial" : "estadoBorrador";
+              const texto = r.estado === "publicada" ? "Publicada" : r.estado === "historial" ? "Historial" : "Borrador";
+              return (
+                <li key={r.id} style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", alignItems: "center", justifyContent: "space-between" }}>
+                  <div>
+                    <strong>{r.nombre}</strong>{" "}
+                    <span className={`${styles.estadoChip} ${styles[chip]}`}>{texto}</span>
+                    <div className={styles.ayuda}>
+                      {r.rutina_sesiones.length} {r.rutina_sesiones.length === 1 ? "sesión" : "sesiones"} · {ejercicios} ejercicios · editada {fechaCorta(r.actualizado_en)}
+                    </div>
+                  </div>
+                  <Link href={`/admin/rutinas/${r.id}`} className={styles.enlaceBarra}>
+                    Editar rutina
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
-        {rutinaDe && (
-          <Link href={`/admin/rutinas/${rutinaDe.id}`} className={styles.enlaceBarra}>
-            Editar rutina
-          </Link>
-        )}
+        <NuevaRutinaCliente alumnoId={id} rutinasBase={rutinasBase} />
       </section>
       <section className={styles.tarjeta}>
         <h2>Cuándo ha entrenado</h2>

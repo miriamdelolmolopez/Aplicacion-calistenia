@@ -1,0 +1,11 @@
+.vistas { display: inline-flex; border: 1px solid #d8d2c4; border-radius: 99px; overflow: hidden; margin-left: auto; }
+.vistas button { font: inherit; font-size: 0.85rem; padding: 6px 14px; border: 0; background: #fff; color: #2b2b2a; cursor: pointer; }
+.vistas button[aria-pressed="true"] { background: #70754b; color: #fff; }
+.cuadricula { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+.tarjetaRutina { background: #fff; border: 1px solid #e6e1d6; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.tarjetaCuerpo { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 14px; }
+.tarjetaCuerpo strong { font-size: 1.05rem; }
+.tarjetaPie { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid #efebe0; }
+.chipPlantilla, .chipCliente { align-self: flex-start; padding: 1px 8px; border-radius: 99px; font-weight: 600; font-size: 0.72rem; }
+.chipPlantilla { background: #70754b; color: #fff; }
+.chipCliente { background: #f1ede2; color: #5a5e3b; }

@@ -1068,7 +1068,7 @@ function CabeceraRutina({
                 </IconoBoton>
               </div>
             )}
-            <div className={styles.ayuda}>{rutina.esPlantilla ? "Plantilla (sin alumno/a)" : `Alumno/a: ${rutina.alumno ?? "—"}`}</div>
+            <div className={styles.ayuda}>{rutina.esPlantilla ? "Rutina general (sin cliente)" : `Cliente: ${rutina.alumno ?? "—"}`}</div>
             <span className={`${styles.estadoChip} ${styles[e.clase]}`}>{e.texto}</span>
           </div>
         </div>
@@ -1136,7 +1136,7 @@ function CabeceraRutina({
       )}
 
       <details className={styles.detalles}>
-        <summary>Copiar a otro/a alumno/a o guardar como plantilla</summary>
+        <summary>Copiar a un cliente o guardar en Rutinas</summary>
         <form action={accionCopia} className={styles.formularioInterno}>
           <input type="hidden" name="id" value={rutina.id} />
           <div className={styles.campo}>
@@ -1145,7 +1145,7 @@ function CabeceraRutina({
               <option value="" disabled>
                 Elige…
               </option>
-              <option value="plantilla">Plantilla (sin alumno/a)</option>
+              <option value="plantilla">Rutinas (sin cliente)</option>
               {alumnos.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.texto}

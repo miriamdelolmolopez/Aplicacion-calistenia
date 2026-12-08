@@ -54,7 +54,7 @@ export async function crearRutina(_previo: Estado, formData: FormData): Promise<
   const destino = texto(formData, "alumno"); // "" o "plantilla" = plantilla
   const desde = texto(formData, "desde"); // id de rutina a copiar (opcional)
   if (nombre.length < 2 || nombre.length > 80) return { error: "El nombre debe tener entre 2 y 80 letras." };
-  if (destino !== "plantilla" && !UUID.test(destino)) return { error: "Elige un/a alumno/a o «Plantilla»." };
+  if (destino !== "plantilla" && !UUID.test(destino)) return { error: "Elige un cliente." };
   if (desde && !UUID.test(desde)) return { error: "Plantilla no válida." };
 
   const admin = createAdminClient();
@@ -68,7 +68,7 @@ export async function crearRutina(_previo: Estado, formData: FormData): Promise<
     });
     if (error) return { error: mensajeDe(error) };
     refrescar();
-    return { mensaje: "Rutina creada a partir de la plantilla.", id: data as string };
+    return { mensaje: "Rutina creada a partir de la otra rutina.", id: data as string };
   }
 
   if (userId) {
@@ -167,7 +167,7 @@ export async function copiarRutina(_previo: Estado, formData: FormData): Promise
   return {
     mensaje:
       destino === "plantilla"
-        ? "Guardada como plantilla (la encontrarás en la lista de rutinas)."
+        ? "Guardada en Rutinas (la encontrarás en la lista)."
         : "Copia creada como borrador para ese/a alumno/a (la encontrarás en la lista de rutinas).",
   };
 }
