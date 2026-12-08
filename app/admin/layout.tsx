@@ -1,6 +1,7 @@
 import { seccionesExcluidas } from "@/lib/admin";
 import { obtenerNombresAdmin } from "@/lib/nombresAdmin";
 import PestanasPagina from "../PestanasPagina";
+import estilos from "./capa.module.css";
 import GuardaSecciones from "./GuardaSecciones";
 import { ProveedorNombres } from "./NombresAdmin";
 
@@ -12,8 +13,10 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <ProveedorNombres nombres={nombres}>
       <GuardaSecciones excluidas={excluidas}>
-        <PestanasPagina excluidas={excluidas} />
-        {children}
+        <div className={estilos.capa}>
+          <PestanasPagina excluidas={excluidas} />
+          {children}
+        </div>
       </GuardaSecciones>
     </ProveedorNombres>
   );

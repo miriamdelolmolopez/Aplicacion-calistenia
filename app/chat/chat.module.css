@@ -1373,3 +1373,174 @@
   margin: 0;
   color: var(--secundario);
 }
+
+/* ---- Ficha de la persona y archivos del chat ---- */
+.ficha,
+.archivos {
+  position: relative;
+}
+
+.equis {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 1rem;
+  color: var(--secundario);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+
+.equis:hover {
+  background: var(--relleno);
+}
+
+.archivos {
+  width: min(560px, 100%);
+}
+
+.archivos h2 {
+  padding-right: 36px;
+}
+
+.rejillaFotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.rejillaFotos a {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--relleno);
+  border-radius: var(--radio-s);
+}
+
+.rejillaFotos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.listaArchivos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listaArchivos li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--letra-s);
+}
+
+.listaArchivos a {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--carbon);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mensajes programados */
+.programar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--borde, #e5e5e5);
+}
+
+.programar label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  flex: 1 1 200px;
+}
+
+.programar input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--borde, #d6d6d6);
+  border-radius: 10px;
+}
+
+.programados {
+  padding: 6px 12px;
+  border-top: 1px solid var(--borde, #e5e5e5);
+  font-size: 0.85rem;
+}
+
+.programados > button {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.programados ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.programados li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.programados li span {
+  display: grid;
+  min-width: 0;
+}
+
+.programados li small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+/* Archivos dentro de la ficha, por meses */
+.ficha {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.archivosDentro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+}
+
+.mesArchivos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mesArchivos h3 {
+  margin: 0;
+  font-size: var(--letra-s);
+  color: var(--secundario);
+}

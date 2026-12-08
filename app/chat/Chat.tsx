@@ -6,12 +6,12 @@ import Avatar from "../Avatar";
 import { obtenerFotos } from "../perfil/acciones";
 import Icono from "../Icono";
 import { createClient } from "@/lib/supabase/client";
-import { abrirPrivado, alumnosParaChat, borrarMensaje, editarMensaje, crearGrupo, enviarMensaje, obtenerConversacion, obtenerConversaciones, buscarGifs, prepararAdjunto, silenciar } from "./acciones";
+import { abrirPrivado, alumnosParaChat, borrarMensaje, cancelarProgramado, editarMensaje, obtenerProgramados, programarMensaje, crearGrupo, enviarMensaje, obtenerConversacion, obtenerConversaciones, buscarGifs, prepararAdjunto, silenciar } from "./acciones";
 import styles from "./chat.module.css";
 import { enLinea, textoEstado } from "./estado";
 import { CATEGORIAS_EMOJI } from "./emojis";
 import { EVENTO_COMPARTIR, type CitaChat } from "../admin/usuarios/[id]/compartirChat";
-import { MAX_ADJUNTO, MAX_TEXTO, type Adjunto, type AlumnoOpcion, type ConversacionFila, type DetalleConversacion, type MensajeFila, type ResultadoGif } from "./tipos";
+import { MAX_ADJUNTO, MAX_TEXTO, type Adjunto, type AlumnoOpcion, type ConversacionFila, type DetalleConversacion, type MensajeFila, type Programado, type ResultadoGif } from "./tipos";
 import Cargando from "@/app/Cargando";
 import { Figtree } from "next/font/google";
 import { EVENTO_SIN_LEER } from "./sinLeer";
@@ -301,6 +301,11 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
   const [verFechas, setVerFechas] = useState(false); // calendario para buscar por fechas
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
+  const [progs, setProgs] = useState<Programado[]>([]); // mensajes programados de esta conversación
+  const [programando, setProgramando] = useState(false);
+  const [cuando, setCuando] = useState("");
+  const [verProgs, setVerProgs] = useState(false);
+  const [verArchivos, setVerArchivos] = useState(false); // todas las fotos, vídeos y documentos del chat
   const [verInfo, setVerInfo] = useState(false); // ficha de la otra persona (como en WhatsApp)
   const [fotoOtro, setFotoOtro] = useState<string | null>(null);
   const [editando, setEditando] = useState<{ id: string; texto: string } | null>(null);
@@ -387,6 +392,7 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
 
   useEffect(() => {
     if (!abierta) return;
+    obtenerProgramados(abierta).then(setProgs).catch(() => setProgs([]));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de la conversación al abrirla
     void cargarDetalle(abierta);
     const t = setInterval(() => document.visibilityState === "visible" && cargarDetalle(abierta), REFRESCO_MENSAJES);
@@ -428,6 +434,9 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
     setVerMiembros(false);
     setRespondiendo(null);
     setBorrando(null);
+    setProgramando(false);
+    setVerProgs(false);
+    setProgs([]);
     setEditando(null);
     setVerInfo(false);
     setFotoOtro(null);
@@ -573,6 +582,19 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
       : detalle.mensajes
     : [];
 
+  async function programar() {
+    if (!abierta || !texto.trim()) return;
+    setError("");
+    const r = await programarMensaje(abierta, texto, cuando ? new Date(cuando).toISOString() : "");
+    if (!r.ok) return setError(r.error ?? "No se ha podido programar.");
+    setTexto("");
+    setCuando("");
+    setProgramando(false);
+    setVerProgs(true);
+    setProgs(await obtenerProgramados(abierta));
+  }
+
+  const horaCompleta = (iso: string) => new Date(iso).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" });
   function alternarBusqueda() {
     const abrir = !verBuscarMsg;
     setVerBuscarMsg(abrir);
@@ -875,6 +897,49 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
 
             {detalle.puedeEscribir ? (
               <div className={styles.compositor} ref={compositor}>
+                {progs.length > 0 && (
+                  <div className={styles.programados}>
+                    <button type="button" onClick={() => setVerProgs((v) => !v)} aria-expanded={verProgs}>
+                      {progs.length} {progs.length === 1 ? "mensaje programado" : "mensajes programados"} {verProgs ? "▾" : "▸"}
+                    </button>
+                    {verProgs && (
+                      <ul>
+                        {progs.map((p) => (
+                          <li key={p.id}>
+                            <span>
+                              <strong>{horaCompleta(p.enviarEn)}</strong>
+                              <small>{p.texto}</small>
+                            </span>
+                            <button
+                              type="button"
+                              className={styles.botonSuave}
+                              onClick={async () => {
+                                await cancelarProgramado(p.id);
+                                if (abierta) setProgs(await obtenerProgramados(abierta));
+                              }}
+                            >
+                              Cancelar
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+                {programando && (
+                  <div className={styles.programar}>
+                    <label>
+                      Enviar el mensaje el
+                      <input type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} />
+                    </label>
+                    <button type="button" className={styles.botonPrincipal} onClick={programar} disabled={!cuando || !texto.trim()}>
+                      Programar
+                    </button>
+                    <button type="button" className={styles.botonSuave} onClick={() => setProgramando(false)}>
+                      Cancelar
+                    </button>
+                  </div>
+                )}
                 {respondiendo && (
                   <div className={styles.cita}>
                     <span>
@@ -989,6 +1054,14 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                       maxLength={MAX_TEXTO}
                       disabled={subiendo}
                     />
+                    {texto.trim() && (
+                      <button type="button" className={`${styles.botonIcono} ${programando ? styles.botonIconoActivo : ""}`} onClick={() => setProgramando((v) => !v)} aria-label="Programar el mensaje" aria-expanded={programando} title="Programar el mensaje">
+                        <Ic>
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M12 7v5l3 2" />
+                        </Ic>
+                      </button>
+                    )}
                     {texto.trim() ? (
                       <button type="submit" className={styles.botonPrincipal} disabled={enviando || subiendo}>
                         Enviar
@@ -1017,8 +1090,11 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
       </section>
 
       {verInfo && detalle?.tipo === "privada" && detalle.otro && (
-        <div className={styles.fondo} onClick={() => setVerInfo(false)}>
+        <div className={styles.fondo} onClick={() => (setVerInfo(false), setVerArchivos(false), (limite.current = verBuscarMsg ? 1500 : 150))}>
           <div className={`${styles.ventana} ${styles.ficha}`} role="dialog" aria-modal="true" aria-label={`Datos de ${detalle.otro.nombre}`} onClick={(ev) => ev.stopPropagation()}>
+            <button type="button" className={styles.equis} onClick={() => (setVerInfo(false), setVerArchivos(false), (limite.current = verBuscarMsg ? 1500 : 150))} aria-label="Cerrar">
+              ✕
+            </button>
             <Avatar nombre={detalle.otro.nombre} url={fotoOtro} tamano={96} />
             <h2>{detalle.otro.nombre}</h2>
             {detalle.otro.correo && detalle.otro.correo !== detalle.otro.nombre && <p>{detalle.otro.correo}</p>}
@@ -1028,21 +1104,71 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                 type="button"
                 className={styles.botonSuave}
                 onClick={() => {
-                  setVerInfo(false);
-                  if (!verBuscarMsg) alternarBusqueda();
+                  const abrirLista = !verArchivos;
+                  setVerArchivos(abrirLista);
+                  limite.current = abrirLista || verBuscarMsg ? 1500 : 150; // para encontrar también los archivos antiguos
+                  if (abrirLista && abierta) void cargarDetalle(abierta);
                 }}
               >
-                Buscar en el chat
+                {verArchivos ? "Ocultar archivos" : "Ver archivos"}
               </button>
               {detalle.esEntrenador && (
                 <Link href={`/admin/usuarios/${detalle.otro.id}`} className={styles.botonPrincipal} style={{ textDecoration: "none", display: "inline-grid", placeItems: "center" }}>
-                  Ver ficha
+                  Ver perfil
                 </Link>
               )}
-              <button type="button" className={styles.botonSuave} onClick={() => setVerInfo(false)}>
-                Cerrar
-              </button>
             </div>
+            {verArchivos && (
+              <div className={styles.archivosDentro}>
+                {(() => {
+                  const con = detalle.mensajes.filter((m) => m.adjunto && ["imagen", "video", "archivo"].includes(m.adjunto.tipo));
+                  if (con.length === 0) return <p className={styles.vacio}>Todavía no hay fotos ni archivos en este chat.</p>;
+                  const mes = (iso: string) => {
+                    const t = new Date(iso).toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "Europe/Madrid" });
+                    return t.charAt(0).toUpperCase() + t.slice(1);
+                  };
+                  const grupos: { mes: string; items: typeof con }[] = [];
+                  for (const m of [...con].reverse()) {
+                    const nombreMes = mes(m.creadoEn);
+                    const ultimo = grupos[grupos.length - 1];
+                    if (ultimo && ultimo.mes === nombreMes) ultimo.items.push(m);
+                    else grupos.push({ mes: nombreMes, items: [m] });
+                  }
+                  return grupos.map((g) => {
+                    const fotos = g.items.filter((m) => m.adjunto!.tipo === "imagen");
+                    const otros = g.items.filter((m) => m.adjunto!.tipo !== "imagen");
+                    return (
+                      <section key={g.mes} className={styles.mesArchivos}>
+                        <h3>{g.mes}</h3>
+                        {fotos.length > 0 && (
+                          <div className={styles.rejillaFotos}>
+                            {fotos.map((m) => (
+                              <a key={m.id} href={m.adjunto!.url} target="_blank" rel="noopener noreferrer" aria-label={`Foto del ${dia(m.creadoEn)}`}>
+                                {/* eslint-disable-next-line @next/next/no-img-element -- enlace temporal firmado */}
+                                <img src={m.adjunto!.url} alt="" loading="lazy" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                        {otros.length > 0 && (
+                          <ul className={styles.listaArchivos}>
+                            {otros.map((m) => (
+                              <li key={m.id}>
+                                <a href={m.adjunto!.url} target="_blank" rel="noopener noreferrer">
+                                  {m.adjunto!.tipo === "video" ? "Vídeo · " : "Archivo · "}
+                                  {m.adjunto!.nombre}
+                                </a>
+                                <small>{dia(m.creadoEn)}</small>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    );
+                  });
+                })()}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -1,0 +1,6 @@
+/* En el móvil, la foto de perfil flota arriba a la derecha: se le deja su propia franja para que no tape nada (títulos, pestañas…) */
+@media (max-width: 1023px) {
+  .capa {
+    padding-top: 52px;
+  }
+}

@@ -3,7 +3,7 @@
 import { requireAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { MAX_ADJUNTO, MAX_TEXTO, type AlumnoOpcion, type ConversacionFila, type DetalleConversacion, type Resultado, type ResultadoGif, type TipoAdjunto } from "./tipos";
+import { MAX_ADJUNTO, MAX_TEXTO, type AlumnoOpcion, type Programado, type ConversacionFila, type DetalleConversacion, type Resultado, type ResultadoGif, type TipoAdjunto } from "./tipos";
 
 // Acciones del chat. Todas comprueban en el servidor quién llama y si pertenece a la conversación;
 // las escrituras usan la clave de servicio, así que NUNCA se fía de lo que mande el navegador.
@@ -64,6 +64,7 @@ export async function obtenerConversaciones(): Promise<ConversacionFila[]> {
   const yo = await quienSoy();
   if (!yo) return [];
   const admin = createAdminClient();
+  await admin.rpc("enviar_chat_programados"); // los programados que ya tocan (si falta el archivo 116, no hace nada)
   const { data: mias } = await admin.from("chat_participantes").select("conversacion_id, leido_hasta").eq("user_id", yo);
   const lecturas = new Map((mias ?? []).map((m) => [m.conversacion_id as string, m.leido_hasta as string]));
   if (lecturas.size === 0) return [];
@@ -111,6 +112,7 @@ export async function obtenerConversacion(convId: string, limite = 150): Promise
   if (!mia) return null;
 
   const admin = createAdminClient();
+  await admin.rpc("enviar_chat_programados");
   const [{ data: conv }, todos, { data: parts }] = await Promise.all([
     admin.from("chat_conversaciones").select("id, tipo, nombre, entrenador_id, alumno_id").eq("id", convId).maybeSingle(),
     leerMensajes(convId, tope),
@@ -399,6 +401,46 @@ export async function silenciar(convId: string, userId: string, silenciado: bool
   if (!UUID.test(userId) || userId === user.id || !(await esMiConversacion(convId, user.id, true))) return { ok: false, error: "No se ha podido cambiar." };
   const { error } = await createAdminClient().from("chat_participantes").update({ silenciado: !!silenciado }).eq("conversacion_id", convId).eq("user_id", userId);
   return { ok: !error, error: error ? "No se ha podido cambiar." : undefined };
+}
+
+// ---- Mensajes programados ----
+const MIN_PROGRAMAR_MS = 30_000;
+const MAX_PROGRAMAR_MS = 366 * 86_400_000;
+
+export async function programarMensaje(convId: string, texto: string, enviarEn: string): Promise<Resultado> {
+  const yo = await quienSoy();
+  if (!yo || !UUID.test(convId)) return { ok: false, error: "No se ha podido programar." };
+  const limpio = String(texto ?? "").trim();
+  if (!limpio) return { ok: false, error: "Escribe el mensaje antes de programarlo." };
+  if (limpio.length > MAX_TEXTO) return { ok: false, error: `El mensaje es demasiado largo (máximo ${MAX_TEXTO} letras).` };
+  const cuando = Date.parse(String(enviarEn ?? ""));
+  if (!Number.isFinite(cuando)) return { ok: false, error: "Elige el día y la hora." };
+  if (cuando < Date.now() + MIN_PROGRAMAR_MS) return { ok: false, error: "Elige una hora que todavía no haya pasado." };
+  if (cuando > Date.now() + MAX_PROGRAMAR_MS) return { ok: false, error: "Solo se puede programar hasta dentro de un año." };
+
+  const mia = await miParticipacion(convId, yo);
+  if (!mia) return { ok: false, error: "No formas parte de esta conversación." };
+  if (mia.silenciado) return { ok: false, error: "Ahora mismo no puedes escribir en este chat." };
+
+  const admin = createAdminClient();
+  const { count } = await admin.from("chat_programados").select("id", { count: "exact", head: true }).eq("autor_id", yo).eq("estado", "pendiente");
+  if ((count ?? 0) >= 50) return { ok: false, error: "Ya tienes 50 mensajes programados. Cancela alguno." };
+  const { error } = await admin.from("chat_programados").insert({ conversacion_id: convId, autor_id: yo, texto: limpio, enviar_en: new Date(cuando).toISOString() });
+  return { ok: !error, error: error ? "No se ha podido programar. Falta ejecutar el archivo 116 en la base de datos." : undefined };
+}
+
+export async function obtenerProgramados(convId: string): Promise<Programado[]> {
+  const yo = await quienSoy();
+  if (!yo || !UUID.test(convId)) return [];
+  const { data } = await createAdminClient().from("chat_programados").select("id, texto, enviar_en").eq("conversacion_id", convId).eq("autor_id", yo).eq("estado", "pendiente").order("enviar_en", { ascending: true });
+  return (data ?? []).map((p) => ({ id: p.id as string, texto: p.texto as string, enviarEn: p.enviar_en as string }));
+}
+
+export async function cancelarProgramado(id: string): Promise<Resultado> {
+  const yo = await quienSoy();
+  if (!yo || !UUID.test(id)) return { ok: false, error: "No se ha podido cancelar." };
+  const { error } = await createAdminClient().from("chat_programados").update({ estado: "cancelado" }).eq("id", id).eq("autor_id", yo).eq("estado", "pendiente");
+  return { ok: !error, error: error ? "No se ha podido cancelar." : undefined };
 }
 
 // Cambia el texto de un mensaje propio (se marca como «editado»).
