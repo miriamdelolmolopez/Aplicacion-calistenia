@@ -92,7 +92,10 @@ export async function obtenerSeriesBento(): Promise<SeriesBento> {
 
   // Visitas y formularios de cada web conectada, mes a mes (los 12 últimos meses).
   const { data: conexDatos } = await admin.from("leads_conexiones").select("id, nombre").eq("entrenador_id", user.id).order("creado_en");
-  const webs = ((conexDatos ?? []) as { id: string; nombre: string }[]).map((c) => ({ id: c.id, nombre: c.nombre }));
+  // Una web puede tener varias conexiones (una por formulario): se agrupan por lo que va antes de « - » en su nombre (ej. «miriamdelolmo.com - Pino…»).
+  const conexiones = (conexDatos ?? []) as { id: string; nombre: string }[];
+  const webDe = new Map(conexiones.map((c) => [c.id, c.nombre.split(" - ")[0].trim() || c.nombre]));
+  const webs = [...new Set(webDe.values())].map((n) => ({ id: n, nombre: n }));
   const inicios = Array.from({ length: 13 }, (_, k) => inicioMes(año, mes - 11 + k).getTime());
   const rangosMeses = Array.from({ length: 12 }, (_, k) => rangoDeMes(año, mes - (11 - k)));
   const porWeb: SeriesBento["porWeb"] = { todas: { formularios: Array(12).fill(0), visitas: Array(12).fill(0) } };
@@ -102,14 +105,15 @@ export async function obtenerSeriesBento(): Promise<SeriesBento> {
     const k = inicios.findIndex((x, i) => i < 12 && t >= x && t < inicios[i + 1]);
     if (k < 0) continue;
     porWeb.todas.formularios[k] += 1;
-    if (l.conexion_id && porWeb[l.conexion_id]) porWeb[l.conexion_id].formularios[k] += 1;
+    const w = l.conexion_id ? webDe.get(l.conexion_id) : undefined;
+    if (w && porWeb[w]) porWeb[w].formularios[k] += 1;
   }
   if (webs.length > 0) {
     for (let desdeFila = 0; ; desdeFila += 1000) {
       const { data: vis } = await admin
         .from("leads_visitas")
         .select("conexion_id, dia, visitas")
-        .in("conexion_id", webs.map((w) => w.id))
+        .in("conexion_id", conexiones.map((c) => c.id))
         .gte("dia", rangosMeses[0].desde)
         .range(desdeFila, desdeFila + 999);
       const filas = (vis ?? []) as { conexion_id: string; dia: string; visitas: number }[];
@@ -117,7 +121,8 @@ export async function obtenerSeriesBento(): Promise<SeriesBento> {
         const k = rangosMeses.findIndex((r) => v.dia >= r.desde && v.dia <= r.hasta);
         if (k < 0) continue;
         porWeb.todas.visitas[k] += v.visitas;
-        if (porWeb[v.conexion_id]) porWeb[v.conexion_id].visitas[k] += v.visitas;
+        const w = webDe.get(v.conexion_id);
+        if (w && porWeb[w]) porWeb[w].visitas[k] += v.visitas;
       }
       if (filas.length < 1000) break;
     }
