@@ -23,6 +23,7 @@ export type MensajeFila = {
   texto: string;
   creadoEn: string;
   mio: boolean;
+  estado?: "enviado" | "entregado" | "leido"; // solo en los mensajes propios: ✓ enviado, ✓✓ entregado, ✓✓ azul leído
   adjunto?: Adjunto;
   respuesta?: { id: string; autor: string; texto: string; mio: boolean; borrado: boolean }; // el mensaje al que responde
 };

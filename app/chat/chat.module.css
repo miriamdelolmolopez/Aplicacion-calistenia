@@ -1011,7 +1011,7 @@
 
 .audioWa {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -1019,6 +1019,7 @@
   position: relative;
   display: inline-flex;
   flex: none;
+  margin-top: -5px; /* el centro de la foto queda a la altura de la onda */
 }
 
 .audioMic {
@@ -1036,7 +1037,7 @@
   flex: none;
   place-items: center;
   width: 34px;
-  height: 34px;
+  height: 30px; /* misma altura que la onda, para que play y onda queden alineados */
   padding: 0;
   color: inherit;
   background: none;
@@ -1077,7 +1078,6 @@
   background: currentColor;
   border-radius: 2px;
   opacity: 0.4;
-  transition: opacity 0.11s;
 }
 
 .audioBarras i.audioHecha {
@@ -1270,4 +1270,25 @@
   color: #fff;
   background: #b3261e;
   border-color: #b3261e;
+}
+
+/* ---- Marcas de enviado / entregado / leído ---- */
+.ticks {
+  display: inline-flex;
+  margin-left: 4px;
+  vertical-align: middle;
+  opacity: 0.85;
+}
+
+.ticksLeido {
+  color: #8de1ff;
+  opacity: 1;
+}
+
+.burbuja.sinFondo .ticks {
+  color: var(--secundario);
+}
+
+.burbuja.sinFondo .ticksLeido {
+  color: #2563eb;
 }

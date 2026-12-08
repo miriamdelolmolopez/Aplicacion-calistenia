@@ -19,6 +19,19 @@ const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700
 const REFRESCO_LISTA = 8000;
 const REFRESCO_MENSAJES = 4000;
 
+// ✓ enviado · ✓✓ entregado · ✓✓ azul leído
+function Ticks({ estado }: { estado: "enviado" | "entregado" | "leido" }) {
+  const etiqueta = estado === "leido" ? "Leído" : estado === "entregado" ? "Entregado" : "Enviado";
+  return (
+    <span className={`${styles.ticks} ${estado === "leido" ? styles.ticksLeido : ""}`} role="img" aria-label={etiqueta} title={etiqueta}>
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M1.5 6.5 4.5 9.5 10.5 2.5" />
+        {estado !== "enviado" && <path d="M7 9.5 8 10.5 14.5 2.5" />}
+      </svg>
+    </span>
+  );
+}
+
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" });
 const dia = (iso: string) => {
   const f = new Date(iso);
@@ -162,6 +175,34 @@ function AudioMensaje({ url, avatar }: { url: string; avatar?: string | null }) 
   const barras = useMemo(() => alturas(url.split("?")[0]), [url]);
   const hay = Number.isFinite(total) && total > 0;
   const avance = hay ? Math.min(1, actual / total) : 0;
+  // Mientras suena, la barra se mueve en cada imagen (no solo 4 veces por segundo, que es lo que avisa el audio).
+  useEffect(() => {
+    if (!suena) return;
+    let vivo = true;
+    let id = 0;
+    const paso = () => {
+      if (!vivo) return;
+      const a = audio.current;
+      if (a) setActual(a.currentTime);
+      id = requestAnimationFrame(paso);
+    };
+    id = requestAnimationFrame(paso);
+    return () => {
+      vivo = false;
+      cancelAnimationFrame(id);
+    };
+  }, [suena]);
+  // Los audios grabados en el navegador no traen la duración: se averigua para que la barra pueda avanzar.
+  const averiguarDuracion = (a: HTMLAudioElement) => {
+    if (Number.isFinite(a.duration)) return setTotal(a.duration);
+    const volver = () => {
+      a.removeEventListener("timeupdate", volver);
+      a.currentTime = 0;
+      setTotal(a.duration);
+    };
+    a.addEventListener("timeupdate", volver);
+    a.currentTime = 1e101;
+  };
   const saltar = (e: React.PointerEvent<HTMLDivElement>) => {
     const a = audio.current;
     if (!a || !hay) return;
@@ -174,8 +215,8 @@ function AudioMensaje({ url, avatar }: { url: string; avatar?: string | null }) 
         ref={audio}
         src={url}
         preload="metadata"
-        onLoadedMetadata={(e) => setTotal(e.currentTarget.duration)}
-        onDurationChange={(e) => setTotal(e.currentTarget.duration)}
+        onLoadedMetadata={(e) => averiguarDuracion(e.currentTarget)}
+        onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setTotal(e.currentTarget.duration)}
         onTimeUpdate={(e) => setActual(e.currentTarget.currentTime)}
         onPlay={() => setSuena(true)}
         onPause={() => setSuena(false)}
@@ -669,7 +710,10 @@ export default function Chat({ esEntrenador, pestanaInicial = "todos", convInici
                             <ConEmojis texto={m.texto} />
                           </p>
                         )}
-                        <small>{hora(m.creadoEn)}</small>
+                        <small>
+                          {hora(m.creadoEn)}
+                          {m.mio && m.estado && <Ticks estado={m.estado} />}
+                        </small>
                       </div>
                       {detalle.puedeEscribir && (
                         <button

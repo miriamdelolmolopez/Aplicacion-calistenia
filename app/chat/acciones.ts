@@ -113,7 +113,7 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
   const [{ data: conv }, todos, { data: parts }] = await Promise.all([
     admin.from("chat_conversaciones").select("id, tipo, nombre, entrenador_id, alumno_id").eq("id", convId).maybeSingle(),
     leerMensajes(convId),
-    admin.from("chat_participantes").select("user_id, silenciado").eq("conversacion_id", convId),
+    admin.from("chat_participantes").select("user_id, silenciado, leido_hasta").eq("conversacion_id", convId),
   ]);
   if (!conv) return null;
 
@@ -141,6 +141,19 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
     for (const f of firmadas ?? []) if (f.path && f.signedUrl) enlaces.set(f.path, f.signedUrl);
   }
 
+  // Estado de mis mensajes: leído (la otra persona abrió el chat), entregado (la otra persona ha abierto la app después) o solo enviado.
+  const otrosIds = (parts ?? []).map((p) => p.user_id as string).filter((id) => id !== yo);
+  const { data: vistosOtros } = otrosIds.length ? await admin.from("profiles").select("id, visto_en").in("id", otrosIds) : { data: [] };
+  const vistoDe = new Map((vistosOtros ?? []).map((p) => [p.id as string, p.visto_en ? Date.parse(p.visto_en as string) : 0]));
+  const leidoDe = new Map((parts ?? []).map((p) => [p.user_id as string, p.leido_hasta ? Date.parse(p.leido_hasta as string) : 0]));
+  const estadoDe = (creado: string): "enviado" | "entregado" | "leido" => {
+    const t = Date.parse(creado);
+    if (otrosIds.length === 0) return "enviado";
+    if (otrosIds.every((id) => (leidoDe.get(id) ?? 0) >= t)) return "leido";
+    if (otrosIds.every((id) => (leidoDe.get(id) ?? 0) >= t || (vistoDe.get(id) ?? 0) >= t)) return "entregado";
+    return "enviado";
+  };
+
   const otra = conv.entrenador_id === yo ? (conv.alumno_id as string) : (conv.entrenador_id as string);
   const { data: vistoD } = conv.tipo === "privada" ? await admin.from("profiles").select("visto_en").eq("id", otra).maybeSingle() : { data: null };
   return {
@@ -156,6 +169,7 @@ export async function obtenerConversacion(convId: string): Promise<DetalleConver
       .map((m) => ({ id: m.id as string, autorId: m.autor_id as string | null, autor: nombres.get(m.autor_id as string) ?? "Alguien", texto: m.texto as string,
         creadoEn: m.creado_en as string,
         mio: m.autor_id === yo,
+        estado: m.autor_id === yo ? estadoDe(m.creado_en as string) : undefined,
         respuesta: citaDe(m.respuesta_a, referidos, nombres, yo),
         adjunto: m.gif_url ? { tipo: m.adjunto_tipo as TipoAdjunto, nombre: m.adjunto_tipo === "sticker" ? "Sticker" : "GIF", bytes: 0, url: m.gif_url as string } : m.adjunto_ruta && enlaces.get(m.adjunto_ruta as string) ? { tipo: m.adjunto_tipo as TipoAdjunto, nombre: (m.adjunto_nombre as string) ?? "archivo", bytes: (m.adjunto_bytes as number) ?? 0, url: enlaces.get(m.adjunto_ruta as string)! } : undefined,
       })),
