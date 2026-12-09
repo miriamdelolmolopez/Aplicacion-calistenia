@@ -5,6 +5,7 @@ import type { Estado } from "../acciones";
 import styles from "../admin.module.css";
 import AyudaI from "../comunes/AyudaI";
 import { useEnvio } from "../useEnvio";
+import SelectorDias from "../comunes/SelectorDias";
 import { anadirClaseSuelta } from "./acciones";
 import estilos from "./horario.module.css";
 import type { TipoOpcion } from "./Controles";
@@ -58,6 +59,10 @@ export default function AnadirClaseGeneral({ fecha, tipos, coaches }: { fecha: s
               <div className={styles.campo}>
                 <label htmlFor="ag-f">Día <AyudaI texto="El día en que se da la clase." /></label>
                 <input id="ag-f" name="fecha" type="date" required defaultValue={fecha} />
+              </div>
+              <div className={styles.campo}>
+                <label>Repetir también en <AyudaI texto="Opcional. Marca otros días de esa misma semana para crear la misma clase en todos, por ejemplo lunes y miércoles. El día elegido arriba siempre se crea." /></label>
+                <SelectorDias nombre="dias" marcados={[]} />
               </div>
               <div className={styles.campo}>
                 <label htmlFor="ag-h">Hora <AyudaI texto="La hora a la que empieza." /></label>

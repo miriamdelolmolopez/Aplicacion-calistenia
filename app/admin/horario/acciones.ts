@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
-import { instanteMadrid } from "@/lib/fechas";
+import { instanteMadrid, lunesDe, sumarDias } from "@/lib/fechas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Estado } from "../acciones";
 
@@ -45,15 +45,28 @@ export async function anadirClaseSuelta(_previo: Estado, formData: FormData): Pr
 
   if (!texto(formData, "coach")) return { error: "Elige quién da la clase." };
 
-  const { error } = await admin
-    .from("sesiones_clase")
-    .insert({ tipo_id: tipoId, empieza_en: inicio.toISOString(), plazas, plazas_prueba: prueba, coach_id: texto(formData, "coach") || null });
-  if (error) {
-    return { error: error.code === "23505" ? "Ya hay una clase de ese tipo a esa hora." : "No se ha podido añadir la clase." };
+  // Días de esa misma semana (1 = lunes … 7 = domingo) en los que también se crea; el día elegido siempre cuenta.
+  const fecha = texto(formData, "fecha");
+  const lunes = lunesDe(fecha);
+  const dias = new Set<string>([fecha]);
+  for (const d of formData.getAll("dias").map(Number)) if (Number.isInteger(d) && d >= 1 && d <= 7) dias.add(sumarDias(lunes, d - 1));
+
+  let creadas = 0;
+  let repetidas = 0;
+  for (const dia of [...dias].sort()) {
+    const empieza = instanteMadrid(dia, texto(formData, "hora"));
+    if (!empieza) return { error: "Elige el día y la hora." };
+    const { error } = await admin
+      .from("sesiones_clase")
+      .insert({ tipo_id: tipoId, empieza_en: empieza.toISOString(), plazas, plazas_prueba: prueba, coach_id: texto(formData, "coach") || null });
+    if (!error) creadas += 1;
+    else if (error.code === "23505") repetidas += 1;
+    else return { error: "No se ha podido añadir la clase." };
   }
+  if (creadas === 0) return { error: dias.size === 1 ? "Ya hay una clase de ese tipo a esa hora." : "Ya hay clases de ese tipo a esa hora en esos días." };
 
   refrescar();
-  return { mensaje: "Clase añadida." };
+  return { mensaje: creadas === 1 ? "Clase añadida." : `Se han añadido ${creadas} clases.` + (repetidas ? ` ${repetidas} ya existían.` : "") };
 }
 
 // Cambia el día y la hora de una clase. Las personas apuntadas la verán en su nueva hora.

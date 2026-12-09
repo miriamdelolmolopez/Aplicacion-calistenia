@@ -65,3 +65,25 @@
   color: #3a3a3c;
   border-color: #3a3a3c;
 }
+
+/* El texto de la clase es un botón que abre su edición */
+.claseTexto {
+  flex: 1;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.claseTexto:hover {
+  text-decoration: underline;
+}
+
+/* Casilla sobre la que se está arrastrando una clase */
+.soltar {
+  background: #e6edf9;
+  border-color: var(--carbon);
+}

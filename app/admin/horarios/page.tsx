@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/admin";
 import { colorDeTipo } from "@/lib/colores";
 import { claveDia, instanteMadrid, lunesDe, sumarDias, textoHora } from "@/lib/fechas";
 import styles from "../admin.module.css";
-import { Aplicar, BotonAnadirClase, QuitarCompacto } from "./Controles";
+import { Aplicar, BotonAnadirClase, CeldaSoltable, EditarClasePlantilla, QuitarCompacto } from "./Controles";
 import estiloCuadricula from "./cuadricula.module.css";
 import ListaPlantillas, { type ResumenPlantilla } from "./ListaPlantillas";
 import ResumenMes, { type ClaseDia } from "./ResumenMes";
@@ -108,7 +108,7 @@ export default async function Horarios() {
                     ...DIAS.map((_, i) => {
                       const celda = items.filter((c) => c.dia_semana === i + 1 && c.hora.slice(0, 5) === hora);
                       return (
-                        <div key={`${hora}-${i}`} className={estiloCuadricula.celda}>
+                        <CeldaSoltable key={`${hora}-${i}`} dia={i + 1} hora={hora}>
                           {celda.map((c) => {
                             const nombre = c.tipos_clase?.nombre ?? "?";
                             const plazas = c.plazas ?? c.tipos_clase?.plazas_max ?? "?";
@@ -118,15 +118,17 @@ export default async function Horarios() {
                                 className={estiloCuadricula.clase}
                                 style={{ borderLeftColor: colorDeTipo(c.tipos_clase?.color, nombre) }}
                               >
-                                <span>
-                                  {nombre} · {plazas}
-                                  {c.coach_id && nombreCoach.get(c.coach_id) ? ` · ${nombreCoach.get(c.coach_id)}` : ""}
-                                </span>
+                                <EditarClasePlantilla
+                                  clase={{ id: c.id, tipoId: c.tipo_id, dia: c.dia_semana, hora: c.hora.slice(0, 5), plazas: c.plazas, coachId: c.coach_id }}
+                                  titulo={`${nombre} · ${plazas}${c.coach_id && nombreCoach.get(c.coach_id) ? ` · ${nombreCoach.get(c.coach_id)}` : ""}`}
+                                  tipos={tipos}
+                                  coaches={coaches}
+                                />
                                 <QuitarCompacto id={c.id} texto={`${hora} ${nombre}`} />
                               </span>
                             );
                           })}
-                        </div>
+                        </CeldaSoltable>
                       );
                     }),
                   ])}

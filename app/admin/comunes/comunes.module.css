@@ -299,3 +299,49 @@
 .nuevo {
   border-radius: 999px;
 }
+
+/* Días de la semana para marcar varios a la vez */
+.selectorDias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diaCasilla {
+  position: relative;
+  cursor: pointer;
+}
+
+.diaCasilla input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.diaCasilla span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--carbon);
+  background: var(--blanco);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  transition: 0.15s;
+}
+
+.diaCasilla input:checked + span {
+  color: var(--blanco);
+  background: var(--carbon);
+  border-color: var(--carbon);
+}
+
+.diaCasilla input:focus-visible + span {
+  outline: 2px solid var(--oliva-oscuro);
+  outline-offset: 2px;
+}

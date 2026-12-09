@@ -51,9 +51,9 @@ const MENU_BASE: GrupoMenu[] = [
         texto: "Reservas",
         icono: "reservas",
         pestanas: [
+          { texto: "Reservas", icono: "reservas", href: "/admin/reservas" },
           { texto: "Horarios", icono: "cronometro", href: "/admin/horario" },
           { texto: "Plantillas de horarios", icono: "documento", href: "/admin/horarios" },
-          { texto: "Reservas", icono: "reservas", href: "/admin/reservas" },
           { texto: "Tipos de entrenamiento", icono: "etiqueta", href: "/admin/clases" },
         ],
       },
