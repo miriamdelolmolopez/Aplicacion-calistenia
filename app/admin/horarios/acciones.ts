@@ -90,7 +90,7 @@ export async function duplicarPlantilla(_previo: Estado, formData: FormData): Pr
 
   const { data: clases } = await admin
     .from("plantilla_clases")
-    .select("tipo_id, dia_semana, hora, plazas, coach_id")
+    .select("tipo_id, dia_semana, hora, plazas, plazas_prueba, coach_id")
     .eq("plantilla_id", id);
   if (clases && clases.length > 0) {
     const { error: falloClases } = await admin
@@ -133,6 +133,14 @@ export async function borrarPlantilla(_previo: Estado, formData: FormData): Prom
   return { mensaje: "Plantilla borrada. Las clases que ya se crearon con ella no cambian." };
 }
 
+// Plazas para invitados/as: vacío = las del tipo de clase (null); si no, un número de 0 a 100.
+function plazasInvitados(formData: FormData): number | null | "mal" {
+  const t = String(formData.get("plazas_prueba") ?? "").trim();
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : "mal";
+}
+
 // Los días de la semana marcados (1 = lunes … 7 = domingo), sin repetir.
 function diasMarcados(formData: FormData): number[] {
   return [...new Set(formData.getAll("dia").map(Number))].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b);
@@ -151,6 +159,9 @@ export async function anadirClase(_previo: Estado, formData: FormData): Promise<
     return { error: "Las plazas van de 1 a 100 (o déjalo vacío para usar las del tipo de clase)." };
   }
 
+  const invitados = plazasInvitados(formData);
+  if (invitados === "mal") return { error: "Las plazas para invitados/as van de 0 a 100 (o déjalo vacío)." };
+  if (invitados !== null && plazas !== null && invitados > plazas) return { error: "Las plazas para invitados/as no pueden ser más que las plazas." };
   if (!String(formData.get("coach") ?? "")) return { error: "Elige quién da la clase." };
 
   const admin = createAdminClient();
@@ -164,6 +175,7 @@ export async function anadirClase(_previo: Estado, formData: FormData): Promise<
       dia_semana: dia,
       hora,
       plazas,
+      plazas_prueba: invitados,
       coach_id: String(formData.get("coach") ?? "") || null,
     });
     if (!error) anadidas += 1;
@@ -197,6 +209,9 @@ export async function editarClasePlantilla(_previo: Estado, formData: FormData):
   if (dias.length === 0) return { error: "Marca al menos un día." };
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return { error: "Escribe la hora, por ejemplo 18:35." };
   if (plazas !== null && (!Number.isInteger(plazas) || plazas < 1 || plazas > 100)) return { error: "Las plazas van de 1 a 100 (o déjalo vacío para usar las del tipo de clase)." };
+  const invitados = plazasInvitados(formData);
+  if (invitados === "mal") return { error: "Las plazas para invitados/as van de 0 a 100 (o déjalo vacío)." };
+  if (invitados !== null && plazas !== null && invitados > plazas) return { error: "Las plazas para invitados/as no pueden ser más que las plazas." };
   const coach = String(formData.get("coach") ?? "");
   if (!coach) return { error: "Elige quién da la clase." };
   const tipo = String(formData.get("tipo") ?? "");
@@ -209,7 +224,7 @@ export async function editarClasePlantilla(_previo: Estado, formData: FormData):
   if (formData.get("copiar") === "on") {
     let copiadas = 0;
     for (const dia of dias) {
-      const { error } = await admin.from("plantilla_clases").insert({ plantilla_id: actual.plantilla_id, tipo_id: tipo, dia_semana: dia, hora, plazas, coach_id: coach });
+      const { error } = await admin.from("plantilla_clases").insert({ plantilla_id: actual.plantilla_id, tipo_id: tipo, dia_semana: dia, hora, plazas, plazas_prueba: invitados, coach_id: coach });
       if (!error) copiadas += 1;
       else if (error.code !== "23505") return { error: "No se ha podido duplicar." };
     }
@@ -218,10 +233,10 @@ export async function editarClasePlantilla(_previo: Estado, formData: FormData):
     return { mensaje: copiadas === 1 ? "Clase duplicada." : `Se han creado ${copiadas} copias.` };
   }
 
-  const { error } = await admin.from("plantilla_clases").update({ tipo_id: tipo, dia_semana: dias[0], hora, plazas, coach_id: coach }).eq("id", id);
+  const { error } = await admin.from("plantilla_clases").update({ tipo_id: tipo, dia_semana: dias[0], hora, plazas, plazas_prueba: invitados, coach_id: coach }).eq("id", id);
   if (error) return { error: error.code === "23505" ? "Ya hay esa clase en la plantilla a esa hora." : "No se ha podido guardar." };
   for (const dia of dias.slice(1)) {
-    await admin.from("plantilla_clases").insert({ plantilla_id: actual.plantilla_id, tipo_id: tipo, dia_semana: dia, hora, plazas, coach_id: coach });
+    await admin.from("plantilla_clases").insert({ plantilla_id: actual.plantilla_id, tipo_id: tipo, dia_semana: dia, hora, plazas, plazas_prueba: invitados, coach_id: coach });
   }
   refrescar();
   return { mensaje: "Guardado." };

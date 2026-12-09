@@ -21,13 +21,12 @@ function Tarjeta({ plantilla, contenido }: { plantilla: ResumenPlantilla; conten
   const [aviso, setAviso] = useState<Estado>({});
   const [pendiente, empezar] = useTransition();
   const [nombre, setNombre] = useState(plantilla.nombre);
-  const [orden, setOrden] = useState(String(plantilla.orden));
   const [activa, setActiva] = useState(plantilla.activa);
-  const cambiado = nombre !== plantilla.nombre || Number(orden) !== plantilla.orden || activa !== plantilla.activa;
+  const cambiado = nombre !== plantilla.nombre || activa !== plantilla.activa;
 
   function guardar() {
     empezar(async () => {
-      const r = await guardarPlantilla(plantilla.id, { nombre, orden: Number(orden), activa });
+      const r = await guardarPlantilla(plantilla.id, { nombre, orden: plantilla.orden, activa });
       setAviso(r);
       if (!r.error) router.refresh();
     });
@@ -35,7 +34,6 @@ function Tarjeta({ plantilla, contenido }: { plantilla: ResumenPlantilla; conten
 
   function descartar() {
     setNombre(plantilla.nombre);
-    setOrden(String(plantilla.orden));
     setActiva(plantilla.activa);
     setAviso({});
   }
@@ -87,10 +85,6 @@ function Tarjeta({ plantilla, contenido }: { plantilla: ResumenPlantilla; conten
       {abierta && (
         <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
           <div className={styles.formularioInterno}>
-            <div className={styles.campo}>
-              <label htmlFor={`orden-${plantilla.id}`}>Orden de aparición</label>
-              <input id={`orden-${plantilla.id}`} type="number" min={0} max={9999} value={orden} onChange={(e) => setOrden(e.target.value)} />
-            </div>
             <label className={styles.casilla}>
               <input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} />
               Activa (si la desactivas, queda guardada pero no sale al elegir plantilla para publicar)

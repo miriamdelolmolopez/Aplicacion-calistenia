@@ -20,6 +20,7 @@ type Item = {
   dia_semana: number;
   hora: string;
   plazas: number | null;
+  plazas_prueba: number | null;
   coach_id: string | null;
   tipos_clase: { nombre: string; plazas_max: number; color: string | null } | null;
 };
@@ -28,7 +29,7 @@ type Plantilla = { id: string; nombre: string; principal: boolean; orden?: numbe
 export default async function Horarios() {
   const { supabase } = await requireAdmin("presenciales");
 
-  const columnasClases = "plantilla_clases(id, tipo_id, dia_semana, hora, plazas, coach_id, tipos_clase(nombre, plazas_max, color))";
+  const columnasClases = "plantilla_clases(id, tipo_id, dia_semana, hora, plazas, plazas_prueba, coach_id, tipos_clase(nombre, plazas_max, color))";
   // Orden y «activa» necesitan el archivo 068 en Supabase; si todavía no está, la pantalla funciona igual sin ellos.
   const conNuevos = await supabase.from("plantillas_horario").select(`id, nombre, principal, orden, activa, ${columnasClases}`).order("orden").order("nombre");
   const data = conNuevos.error
@@ -119,7 +120,7 @@ export default async function Horarios() {
                                 style={{ borderLeftColor: colorDeTipo(c.tipos_clase?.color, nombre) }}
                               >
                                 <EditarClasePlantilla
-                                  clase={{ id: c.id, tipoId: c.tipo_id, dia: c.dia_semana, hora: c.hora.slice(0, 5), plazas: c.plazas, coachId: c.coach_id }}
+                                  clase={{ id: c.id, tipoId: c.tipo_id, dia: c.dia_semana, hora: c.hora.slice(0, 5), plazas: c.plazas, plazasPrueba: c.plazas_prueba, coachId: c.coach_id }}
                                   titulo={`${nombre} · ${plazas}${c.coach_id && nombreCoach.get(c.coach_id) ? ` · ${nombreCoach.get(c.coach_id)}` : ""}`}
                                   tipos={tipos}
                                   coaches={coaches}

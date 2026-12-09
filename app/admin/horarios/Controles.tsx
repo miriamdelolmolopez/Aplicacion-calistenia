@@ -184,6 +184,10 @@ export function AnadirClase({ plantillaId, tipos, coaches, alTerminar }: { plant
         <label htmlFor={`ac-pl-${plantillaId}`}>Plazas <AyudaI texto="Cuántas personas caben en esta clase. Si lo dejas vacío, se usan las plazas del tipo de clase." /></label>
         <input id={`ac-pl-${plantillaId}`} name="plazas" type="number" min={1} max={100} />
       </div>
+      <div className={styles.campo}>
+        <label htmlFor={`ac-inv-${plantillaId}`}>Plazas para invitados/as <AyudaI texto="De las plazas totales, cuántas se reservan para personas que vienen a su clase de prueba gratuita. Si lo dejas vacío, se usan las del tipo de clase." /></label>
+        <input id={`ac-inv-${plantillaId}`} name="plazas_prueba" type="number" min={0} max={100} />
+      </div>
       <button className={styles.boton} type="submit" disabled={pendiente}>
         Añadir
       </button>
@@ -192,7 +196,7 @@ export function AnadirClase({ plantillaId, tipos, coaches, alTerminar }: { plant
   );
 }
 
-type DatosClase = { id: string; tipoId: string; dia: number; hora: string; plazas: number | null; coachId: string | null };
+type DatosClase = { id: string; tipoId: string; dia: number; hora: string; plazas: number | null; plazasPrueba: number | null; coachId: string | null };
 
 // La clase de la cuadrícula: al pulsarla se abre para cambiar su día, hora, tipo, coach o plazas.
 export function EditarClasePlantilla({ clase, titulo, tipos, coaches }: { clase: DatosClase; titulo: string; tipos: { id: string; nombre: string }[]; coaches: { id: string; nombre: string }[] }) {
@@ -299,6 +303,10 @@ function FormularioEditarClase({ clase, tipos, coaches, copiar, alTerminar }: { 
       <div className={styles.campo}>
         <label htmlFor={`ec-pl-${clase.id}`}>Plazas</label>
         <input id={`ec-pl-${clase.id}`} name="plazas" type="number" min={1} max={100} defaultValue={clase.plazas ?? ""} />
+      </div>
+      <div className={styles.campo}>
+        <label htmlFor={`ec-inv-${clase.id}`}>Plazas para invitados/as <AyudaI texto="De las plazas totales, cuántas se reservan para personas que vienen a su clase de prueba gratuita. Si lo dejas vacío, se usan las del tipo de clase." /></label>
+        <input id={`ec-inv-${clase.id}`} name="plazas_prueba" type="number" min={0} max={100} defaultValue={clase.plazasPrueba ?? ""} />
       </div>
       <button className={styles.boton} type="submit" disabled={pendiente}>
         {copiar ? "Crear copia" : "Guardar"}
