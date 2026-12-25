@@ -199,7 +199,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
       </details>
       <Ordenable>
         {((data ?? []) as unknown as { id: string; importe_centimos: number; metodo: string; estado: string; creado_en: string; pagado_en: string | null; cuota_n: number | null; cuotas_total: number | null; vence_en: string | null; es_matricula: boolean; nota: string | null; bonos: { tipos_bono: { nombre: string } | null } | null }[]).map((x) => (
-          <div className="fila pulsable" key={x.id}>
+          <div className="fila pulsable cobro" key={x.id}>
             <a className="cubre" href={`/admin/pagos/${x.id}?de=ficha`} aria-label="Editar el pago" />
             <div><b>{x.es_matricula ? `${x.nota ?? "Matrícula"} · ` : ""}{x.bonos?.tipos_bono?.nombre ?? "Pago"} · {euro(x.importe_centimos)}{x.cuotas_total && x.cuotas_total > 1 ? ` · cuota ${x.cuota_n} de ${x.cuotas_total}` : ""}</b><small>{x.estado === "pagado" ? `Pagado el ${fecha(x.pagado_en ?? x.creado_en)} · ${x.metodo}` : x.vence_en ? `Vence el ${fecha(x.vence_en)}` : `Pendiente desde el ${fecha(x.creado_en)}`}</small></div>
             <span className="acc">
