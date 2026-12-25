@@ -131,7 +131,7 @@ export async function pedirBorradoCuenta(): Promise<Resultado> {
     administradoras("admin_avisa_borrado"),
   ]);
   const nombre = [yo?.nombre, yo?.apellidos].filter(Boolean).join(" ") || "(sin nombre)";
-  await notificarApp(admins.map((a) => a.id), { tipo: "admin_borrado", titulo: `Petición de borrado de cuenta: ${nombre}`, cuerpo: yo?.email ?? "", enlace: "/admin" });
+  await notificarApp(admins.map((a) => a.id), { tipo: "admin_borrado", titulo: `Petición de borrado de cuenta: ${nombre}`, cuerpo: yo?.email ?? "", enlace: "/admin/ajustes/borrados" });
   for (const a of admins) {
     await enviarCorreo(correoSolicitudBorrado({ para: a.email, nombre, correo: yo?.email ?? "" }));
   }

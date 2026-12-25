@@ -2,54 +2,28 @@ import { NextResponse } from "next/server";
 import { avisarMinimos } from "@/lib/avisos";
 import { descongelarVencidos } from "@/lib/congelados";
 import { avisarDiaDeEntreno } from "@/lib/diasEntreno";
-import { avisarCuotas } from "@/lib/cuotas";
-import { ejecutarReglas } from "@/lib/reglas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { aniversarioAlumna, bienvenidaAlumna, bonoAgotado, bonoPorCaducar, echamosMenos, felicitarCumpleanos, avisarAdminBonosPorCaducar, mensajeTrasPrueba, recordatorioClase, recordatorioPrueba } from "@/lib/automatizaciones";
+import { avisarAdminBonosPorCaducar, bonoAgotado, bonoPorCaducar, recordatorioClase } from "@/lib/automatizaciones";
 
-// Lo llama una vez al día el planificador de Vercel (ver vercel.json), que envía
-// "Authorization: Bearer <CRON_SECRET>". Sin esa clave no hace nada.
+// Una vez al día (ver vercel.json). Sin "Authorization: Bearer <CRON_SECRET>" no hace nada.
+// Solo manda los avisos que se pueden ver y apagar en Notificaciones.
 export async function GET(request: Request) {
   const secreto = process.env.CRON_SECRET;
   if (!secreto || request.headers.get("authorization") !== `Bearer ${secreto}`) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
-
-  // Se ponen al día los bonos que han caducado o se han agotado.
-  await createAdminClient().rpc("refrescar_bonos");
-
-  const propias = await ejecutarReglas();
-  const diasEntreno = await avisarDiaDeEntreno().catch(() => 0);
-  const descongelados = await descongelarVencidos().catch(() => 0);
-  const cuotas = await avisarCuotas().catch(() => ({ alumnos: 0, admin: 0, pausadas: 0 }));
-  const [minimos, bonos, recordatorios, tras, cumples, menos, bienvenidas, recordatoriosClase, agotados, aniversarios, avisosCaducanAdmin] = await Promise.all([
+  const db = createAdminClient();
+  await db.rpc("refrescar_bonos");
+  await db.rpc("renovar_suscripciones"); // suscripciones mensuales que ya tocan
+  await db.rpc("reservar_fijas"); // sin el paso 124 da error y no pasa nada
+  const [descongelados, diaDeEntreno, minimos, porCaducar, agotados, recordatorios, caducanAdmin] = await Promise.all([
+    descongelarVencidos().catch(() => 0),
+    avisarDiaDeEntreno().catch(() => 0),
     avisarMinimos(),
     bonoPorCaducar(),
-    recordatorioPrueba(),
-    mensajeTrasPrueba(),
-    felicitarCumpleanos(),
-    echamosMenos(),
-    bienvenidaAlumna(),
-    recordatorioClase(),
     bonoAgotado(),
-    aniversarioAlumna(),
+    recordatorioClase(),
     avisarAdminBonosPorCaducar(),
   ]);
-  return NextResponse.json({
-    minimoNoAlcanzado: minimos,
-    bonosPorCaducar: bonos,
-    recordatoriosPrueba: recordatorios,
-    mensajesTrasPrueba: tras,
-    cumpleanos: cumples,
-    echamosDeMenos: menos,
-    bienvenidas,
-    recordatoriosClase,
-    bonosAgotados: agotados,
-    aniversarios,
-    avisosCaducanAdmin,
-    automatizacionesPropias: propias,
-    avisosDiaDeEntreno: diasEntreno,
-    descongelados,
-    cuotas,
-  });
+  return NextResponse.json({ descongelados, diaDeEntreno, minimos, porCaducar, agotados, recordatorios, caducanAdmin });
 }

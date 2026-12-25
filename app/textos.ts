@@ -62,7 +62,7 @@ export const textos = {
 
     // Crear contraseña
     contrasenaTitulo: "Elige tu contraseña",
-    contrasenaIntro: "Con ella entrarás a la app a partir de ahora.",
+    contrasenaIntro: "Con ella entrarás a CalisCoach a partir de ahora.",
     contrasenaBoton: "Guardar contraseña",
     errorContrasenaCorta: "La contraseña debe tener al menos 8 caracteres.",
     errorContrasenaIgual: "Las contraseñas no coinciden.",
@@ -183,7 +183,7 @@ export const textos = {
     segundosLabel: "Segundos",
     distanciaLabel: "Distancia (m)",
     err_planInactivo: "Tu plan online no está activo.",
-    err_soloLectura: "Estás viendo la app como otra persona: solo se puede mirar, no empezar ni cambiar nada. Pulsa «Volver a mi vista» arriba.",
+    err_soloLectura: "Estás viendo CalisCoach como otra persona: solo se puede mirar, no empezar ni cambiar nada. Pulsa «Volver a mi vista» arriba.",
     err_yaEnCurso: "Ya tienes un entreno en curso.",
     err_noPublicada: "Solo puedes entrenar sesiones de tu rutina actual.",
     err_sinSeries: "Marca al menos una serie como hecha antes de finalizar.",
@@ -499,7 +499,7 @@ export const textos = {
     err_yaCancelada: "La reserva ya estaba cancelada.",
     err_sesion: "Tu sesión ha caducado. Vuelve a entrar.",
     err_general: "No se ha podido completar. Inténtalo de nuevo.",
-    err_version: "La app se ha actualizado. La recargamos y vuelves a intentarlo.",
+    err_version: "CalisCoach se ha actualizado. La recargamos y vuelves a intentarlo.",
     volverCuenta: "Mi cuenta",
     proximamente: "Muy pronto podrás reservar clases aquí.",
     rol_invitado: "Invitado/a (clase de prueba)",
@@ -511,7 +511,7 @@ export const textos = {
 
     // Legal
     legalPendiente:
-      "Texto pendiente. Miriam aportará el texto legal definitivo antes de abrir la app a alumnos/as.",
+      "Texto pendiente. Miriam aportará el texto legal definitivo antes de abrir CalisCoach a alumnos/as.",
   },
   en: {
     lema: "Calisthenics & handstand",
@@ -680,7 +680,7 @@ export const textos = {
     segundosLabel: "Seconds",
     distanciaLabel: "Distance (m)",
     err_planInactivo: "Your online plan is not active.",
-    err_soloLectura: "You are viewing the app as someone else: you can only look, not start or change anything. Tap “Volver a mi vista” at the top.",
+    err_soloLectura: "You are viewing CalisCoach as someone else: you can only look, not start or change anything. Tap “Volver a mi vista” at the top.",
     err_yaEnCurso: "You already have a workout in progress.",
     err_noPublicada: "You can only train sessions from your current routine.",
     err_sinSeries: "Mark at least one set as done before finishing.",
@@ -996,7 +996,7 @@ export const textos = {
     err_yaCancelada: "The booking was already cancelled.",
     err_sesion: "Your session has expired. Please log in again.",
     err_general: "Something went wrong. Please try again.",
-    err_version: "The app has been updated. We are reloading it; please try again.",
+    err_version: "CalisCoach has been updated. We are reloading it; please try again.",
     volverCuenta: "My account",
     proximamente: "Soon you'll be able to book classes here.",
     rol_invitado: "Guest (trial class)",
@@ -1007,7 +1007,7 @@ export const textos = {
     servicio_online: "Online training",
 
     legalPendiente:
-      "Text pending. Miriam will provide the final legal text before the app is opened to students.",
+      "Text pending. Miriam will provide the final legal text before CalisCoach is opened to students.",
   },
 } satisfies Record<Idioma, Record<string, string>>;
 

@@ -41,14 +41,14 @@ export const PLANTILLAS: PlantillaAuto[] = [
     titulo: "Bienvenida",
     cuando: "Cuando una persona se da de alta como alumno/a (cuenta creada desde que añades esta plantilla), en la revisión de la mañana.",
     aQuien: "A cada nuevo/a alumno/a, una sola vez.",
-    queHace: "Le da la bienvenida a CalisCoach y le cuenta qué puede hacer en la app.",
+    queHace: "Le da la bienvenida a CalisCoach y le cuenta qué puede hacer allí.",
     variables: "{nombre}",
     asunto_es: "Te damos la bienvenida a CalisCoach, {nombre}",
     mensaje_es:
-      "Hola {nombre},\n\nYa formas parte de CalisCoach. Desde la app puedes reservar tus clases, ver tu bono y seguir tu progreso.\n\nSi tienes cualquier duda, respóndeme a este correo. ¡Nos vemos en clase!",
+      "Hola {nombre},\n\nYa formas parte de CalisCoach. Desde allí puedes reservar tus clases, ver tu bono y seguir tu progreso.\n\nSi tienes cualquier duda, respóndeme a este correo. ¡Nos vemos en clase!",
     asunto_en: "Welcome to CalisCoach, {nombre}",
     mensaje_en:
-      "Hi {nombre},\n\nYou are now part of CalisCoach. In the app you can book your classes, check your pass and follow your progress.\n\nIf you have any questions, just reply to this email. See you in class!",
+      "Hi {nombre},\n\nYou are now part of CalisCoach. There you can book your classes, check your pass and follow your progress.\n\nIf you have any questions, just reply to this email. See you in class!",
   },
   {
     clave: "recordatorio_clase",
@@ -59,9 +59,9 @@ export const PLANTILLAS: PlantillaAuto[] = [
     queHace: "Le recuerda el día y la hora de su clase y le pide que cancele con tiempo si no puede ir. Una vez por reserva.",
     variables: "{nombre}, {clase}, {fecha}",
     asunto_es: "Mañana tienes clase: {clase}",
-    mensaje_es: "Hola {nombre},\n\nTe recordamos que mañana tienes {clase} el {fecha}.\n\nSi no puedes venir, cancélala con tiempo desde la app para que otra persona pueda usar tu plaza.",
+    mensaje_es: "Hola {nombre},\n\nTe recordamos que mañana tienes {clase} el {fecha}.\n\nSi no puedes venir, cancélala con tiempo desde CalisCoach para que otra persona pueda usar tu plaza.",
     asunto_en: "Tomorrow you have a class: {clase}",
-    mensaje_en: "Hi {nombre},\n\nJust a reminder that tomorrow you have {clase} on {fecha}.\n\nIf you cannot make it, please cancel in the app in good time so someone else can use your spot.",
+    mensaje_en: "Hi {nombre},\n\nJust a reminder that tomorrow you have {clase} on {fecha}.\n\nIf you cannot make it, please cancel in CalisCoach in good time so someone else can use your spot.",
   },
   {
     clave: "bono_agotado",

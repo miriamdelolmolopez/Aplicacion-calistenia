@@ -1,0 +1,34 @@
+import { notFound } from "next/navigation";
+import { admin } from "@/lib/yo";
+import { Atras, Campo } from "../../../../ui";
+import { Boton } from "../../../../Cliente";
+import { guardarRol } from "../../acciones";
+import Matriz from "../../Matriz";
+import { esFijo, limpiarPermisos } from "../../permisos";
+
+export default async function Rol({ params }: { params: Promise<{ id: string }> }) {
+  const { db, duenaId: yo } = await admin("Equipo");
+  const { id } = await params;
+  const nuevo = id === "nuevo";
+  const { data: r } = nuevo ? { data: null } : await db.from("equipo_roles").select("*").eq("id", id).eq("creado_por", yo).maybeSingle();
+  if (!nuevo && !r) notFound();
+  const fijo = esFijo(r?.permisos);
+  const p = limpiarPermisos(r?.permisos);
+  return (
+    <>
+      <Atras href="/admin/equipo/roles" t="Roles y permisos" />
+      <h1>{(r?.nombre as string) ?? "Rol nuevo"}</h1>
+      {fijo && <p className="gris">El rol Superadmin tiene acceso a todo, lo tiene una sola persona y no se puede cambiar.</p>}
+      <form action={guardarRol} className="tarifa-form">
+        {r && <input type="hidden" name="id" value={r.id as string} />}
+        <fieldset disabled={fijo} style={{ border: 0, padding: 0, display: "grid", gap: 10 }}>
+          <Campo n="nombre" t="Nombre del rol" v={r?.nombre as string} req />
+          <Campo n="descripcion" t="Descripción corta" v={r?.descripcion as string} />
+          <label className="onoff"><input type="checkbox" name="solo_asignados" defaultChecked={p._clientes === "asignados"} /><i /> Solo puede ver y gestionar los clientes que tenga asignados</label>
+          <Matriz valores={p} />
+        </fieldset>
+        {!fijo && <Boton clase="b ancho">{r ? "Guardar" : "Crear"}</Boton>}
+      </form>
+    </>
+  );
+}

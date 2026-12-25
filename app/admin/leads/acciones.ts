@@ -1,12 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { requireLeads } from "./acceso";
-import { enviarCorreo } from "@/lib/email";
-import { correoInvitacion } from "@/lib/plantillas-email";
-import { invitar } from "@/lib/registro";
-import { formaActiva, formasActivas } from "@/lib/formasPago";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailValido } from "@/lib/validaciones";
 import type { Estado } from "../acciones";
@@ -70,7 +65,9 @@ export async function crearLead(_previo: Estado, formData: FormData): Promise<Es
   const { duenoId } = await requireLeads();
   const campos = await leerCampos(formData, duenoId);
   if ("error" in campos) return { error: campos.error };
-  const destino = String(formData.get("destino") ?? "").trim().slice(0, 120) || "Manual";
+  const origen = String(formData.get("origen") ?? "");
+  const { data: elegido } = UUID.test(origen) ? await createAdminClient().from("leads_origenes").select("nombre").eq("id", origen).eq("entrenador_id", duenoId).maybeSingle() : { data: null };
+  const destino = (elegido?.nombre as string | undefined) ?? "Manual";
   const estados = await estadosDe(duenoId);
   if (estados.length === 0) return { error: "No hay estados. Añade al menos uno con el lápiz." };
 
@@ -175,94 +172,6 @@ export async function guardarEstados(
   }
   revalidatePath("/admin/leads");
   return { ok: true };
-}
-
-const NOMBRE_SERVICIO: Record<string, string> = { online: "Entrenamiento online", grupal: "Clases grupales", individual: "Entrenamiento individual" };
-
-export type Contrato = { servicio: string; tarifaId: string; pagado: boolean };
-
-// Convierte un lead «ganado» en cliente: crea su cuenta de alumno/a con lo que ha contratado (servicio y tarifa, pagada o pendiente)
-// y le manda el correo para elegir su contraseña. Se puede convertir sin contratos y asignarle la tarifa después desde su ficha.
-export async function convertirEnCliente(leadId: string, contratos: Contrato[], metodo: string): Promise<Estado> {
-  const { user, duenoId } = await requireLeads();
-  if (!UUID.test(leadId)) return { error: "No se ha encontrado el lead." };
-  const validos = ["online", "grupal", "individual"];
-  if (contratos.some((c) => !validos.includes(c.servicio))) return { error: "Uno de los servicios no es válido." };
-  if (new Set(contratos.map((c) => c.servicio)).size !== contratos.length) return { error: "Cada servicio solo puede aparecer una vez." };
-
-  const admin = createAdminClient();
-  const { data: lead } = await admin.from("leads").select("nombre, apellidos, email, idioma, cliente_id, leads_estados(es_ganado)").eq("id", leadId).eq("entrenador_id", duenoId).maybeSingle();
-  if (!lead) return { error: "No se ha encontrado el lead." };
-  if (lead.cliente_id) return { error: "Este lead ya es cliente." };
-  if (!(lead.leads_estados as unknown as { es_ganado: boolean } | null)?.es_ganado) return { error: "Para convertirlo en cliente, primero ponlo en el estado «Ganado»." };
-  const correo = String(lead.email).toLowerCase();
-  if (!emailValido(correo)) return { error: "El lead no tiene un correo válido." };
-  const idioma = lead.idioma === "en" ? "en" : "es";
-
-  // Se comprueba todo antes de crear la cuenta.
-  for (const c of contratos) {
-    if (!c.tarifaId) continue;
-    const { data: t } = await admin.from("tipos_bono").select("servicio").eq("id", c.tarifaId).eq("activo", true).maybeSingle();
-    if (!t || t.servicio !== c.servicio) return { error: "Una de las tarifas no es válida para su servicio." };
-  }
-  const hayPagados = contratos.some((c) => c.tarifaId && c.pagado);
-  if (hayPagados && !(await formaActiva(metodo))) return { error: "Elige cómo ha pagado." };
-  const metodoPorDefecto = (await formasActivas())[0]?.clave ?? "";
-
-  const { data: existente } = await admin.from("profiles").select("id").ilike("email", correo).maybeSingle();
-  if (existente) return { error: "Ese correo ya tiene cuenta. Búscalo en Clientes." };
-
-  const { data, error } = await invitar(correo);
-  if (error || !data.user) return { error: "No se ha podido crear la cuenta. Inténtalo de nuevo." };
-  const clienteId = data.user.id;
-  const { error: falloPerfil } = await admin.from("profiles").update({ rol: "alumno", fue_alumno: true, idioma, nombre: lead.nombre, apellidos: lead.apellidos }).eq("id", clienteId);
-  if (falloPerfil) return { error: "La cuenta se creó, pero no se pudo asignar el tipo. Mira Clientes." };
-  await admin.from("perfil_servicios").delete().eq("user_id", clienteId);
-  if (contratos.length > 0) await admin.from("perfil_servicios").insert(contratos.map((c) => ({ user_id: clienteId, servicio: c.servicio })));
-
-  // Su tipo de lead según lo contratado: solo online, solo presencial (grupal o individual) o los dos (híbrido).
-  const online = contratos.some((c) => c.servicio === "online");
-  const presencial = contratos.some((c) => c.servicio !== "online");
-  const tipo = online && presencial ? "hibrido" : online ? "online" : presencial ? "presencial" : null;
-
-  const avisos: string[] = [];
-  for (const c of contratos) {
-    if (!c.tarifaId) {
-      avisos.push(`${NOMBRE_SERVICIO[c.servicio]}: sin tarifa por ahora.`);
-      continue;
-    }
-    const { data: bono, error: falloBono } = await admin.rpc("crear_bono", {
-      p_user: clienteId,
-      p_tipo: c.tarifaId,
-      p_metodo: c.pagado ? metodo : metodoPorDefecto,
-      p_pagado: c.pagado,
-      p_nota: "",
-      p_admin: user.id,
-      p_descuento: null,
-    });
-    avisos.push(falloBono || !bono ? `${NOMBRE_SERVICIO[c.servicio]}: no se pudo registrar la tarifa, hazlo en su ficha.` : c.pagado ? `${NOMBRE_SERVICIO[c.servicio]}: tarifa registrada y cobrada.` : `${NOMBRE_SERVICIO[c.servicio]}: tarifa registrada, pago pendiente de cobrar.`);
-  }
-  const nombreTipo = tipo === "hibrido" ? "híbrido" : tipo;
-  const { data: tiposDelEntrenador } = tipo ? await admin.from("leads_tipos").select("id, nombre").eq("entrenador_id", duenoId) : { data: [] };
-  const tipoLista = ((tiposDelEntrenador ?? []) as { id: string; nombre: string }[]).find((t) => t.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === (nombreTipo ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
-  await admin
-    .from("leads")
-    .update({ cliente_id: clienteId, ...(tipoLista ? { tipo_id: tipoLista.id } : {}), actualizado_en: new Date().toISOString() })
-    .eq("id", leadId)
-    .eq("entrenador_id", duenoId);
-
-  const ruta = `/auth/confirmar?token_hash=${data.properties.hashed_token}&type=invite`;
-  const enviado = await enviarCorreo(correoInvitacion({ para: correo, alumno: true, ruta, idioma }));
-  revalidatePath("/admin/leads");
-  revalidatePath(`/admin/leads/${leadId}`);
-  revalidatePath("/admin/usuarios");
-  const h = await headers();
-  const host = h.get("host") ?? "localhost:3000";
-  const protocolo = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return {
-    mensaje: `${lead.nombre} ya es cliente (${correo}). ${avisos.join(" ")} ${enviado ? "Le hemos enviado el correo para elegir su contraseña." : "No se pudo enviar el correo: mándale este enlace por WhatsApp (no lo abras tú):"}`.replace(/\s+/g, " ").trim(),
-    enlace: enviado ? undefined : `${protocolo}://${host}${ruta}`,
-  };
 }
 
 // Elimina un lead para siempre (sus notas se van con él). Si ya se había convertido en cliente, la cuenta del cliente no se toca.

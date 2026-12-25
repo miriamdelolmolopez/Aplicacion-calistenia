@@ -1,0 +1,1 @@
+export const RANGOS: [string, string][] = [["7d", "Últimos 7 días"], ["30d", "Últimos 30 días"], ["mes", "Este mes"], ["mes_ant", "Mes anterior"], ["3m", "Últimos 3 meses"], ["anio", "Este año"], ["anio_ant", "Año anterior"], ["custom", "Elegir fechas"]];

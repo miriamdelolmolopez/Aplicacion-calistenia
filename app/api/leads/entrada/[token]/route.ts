@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardarOrigen } from "@/lib/leadsOrigen";
 import { catalogosDe, duenoDeLeads, estadosDe } from "@/app/admin/leads/datos";
 import { camposDe, huella, leadDe, LIMITE_POR_MINUTO, MAX_BYTES, tipoYEtiquetasDeLead } from "@/lib/leadsEntrada";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -95,7 +96,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       tipo_id: tipoId,
       etiqueta_ids: etiquetaIds,
       info: lead.info,
-      destino: conexion.nombre,
+      destino: await guardarOrigen(entrenadorId, conexion.nombre),
       manual: false,
       conexion_id: conexion.id,
     });

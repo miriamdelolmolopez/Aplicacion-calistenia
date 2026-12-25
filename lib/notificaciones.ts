@@ -24,6 +24,7 @@ export type TipoNotificacion =
   | "mensaje"
   | "clase_cancelada"
   | "plaza_liberada"
+  | "admin_pago"
   | "aniversario"
   | "admin_reserva"
   | "admin_cancelacion"
@@ -81,7 +82,7 @@ export async function notificarApp(destinos: string | string[], n: Notificacion)
 
     if (!configurarPush()) return;
     const { data: subs } = await admin.from("push_suscripciones").select("id, endpoint, p256dh, auth").in("user_id", permitidos);
-    const carga = JSON.stringify({ title: n.titulo, body: n.cuerpo ?? "", url: n.enlace ?? "/notificaciones" });
+    const carga = JSON.stringify({ title: n.titulo, body: n.cuerpo ?? "", url: n.enlace ?? "/avisos" });
     await Promise.all(
       (subs ?? []).map(async (s) => {
         try {

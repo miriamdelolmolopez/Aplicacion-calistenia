@@ -25,3 +25,17 @@
   stroke: #1a1a1a;
   stroke-width: 0.4;
 }
+
+/* Versión de la ficha del ejercicio: fondo claro y contorno fino. */
+.oscuro {
+  max-width: 460px;
+}
+
+.oscuro .vista {
+  color: var(--secundario);
+}
+
+.oscuro .vista :global(.rbh) polygon {
+  stroke: #2b2b2a;
+  stroke-width: 0.35;
+}

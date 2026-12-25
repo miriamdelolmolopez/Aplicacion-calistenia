@@ -1,9 +1,12 @@
 import "server-only";
-import { requireAdmin } from "@/lib/admin";
+import { admin } from "@/lib/yo";
+import { createClient } from "@/lib/supabase/server";
 import { duenoDeLeads } from "./datos";
 
-// Comprueba que quien entra es administradora (con la sección Leads permitida) y devuelve también de quién son los leads (la entrenadora principal).
+// Solo entra la cuenta Superadmin (Miriam). Devuelve también de quién son los leads (la entrenadora principal).
 export async function requireLeads() {
-  const acceso = await requireAdmin("leads");
-  return { ...acceso, duenoId: await duenoDeLeads() };
+  const q = await admin();
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return { supabase, user: { id: q.id, email: (data?.claims?.email as string | undefined) ?? null }, duenoId: await duenoDeLeads() };
 }

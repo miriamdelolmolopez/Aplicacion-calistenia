@@ -71,7 +71,7 @@ ${parrafosHtml}${botonHtml}
   return { html, texto };
 }
 
-const abrir = (idioma: Idioma) => (idioma === "en" ? "Open the app" : "Abrir la app");
+const abrir = (idioma: Idioma) => (idioma === "en" ? "Open CalisCoach" : "Abrir CalisCoach");
 
 export type ClaseInfo = { nombre: string; empieza_en: string };
 
@@ -85,8 +85,8 @@ export function correoReserva(p: { para: string; idioma: Idioma; nombrePersona: 
     titulo,
     parrafos:
       idioma === "en"
-        ? [`Hi ${nombre}, you are booked into <strong>${escapar(clase.nombre)}</strong>.`, `<strong>${cuando}</strong>`, "If you cannot make it, cancel from the app in time so someone else can take your spot."]
-        : [`Hola ${nombre}, ya tienes plaza en <strong>${escapar(clase.nombre)}</strong>.`, `<strong>${cuando}</strong>`, "Si no puedes venir, cancela desde la app a tiempo para que otra persona pueda coger tu plaza."],
+        ? [`Hi ${nombre}, you are booked into <strong>${escapar(clase.nombre)}</strong>.`, `<strong>${cuando}</strong>`, "If you cannot make it, cancel in CalisCoach in time so someone else can take your spot."]
+        : [`Hola ${nombre}, ya tienes plaza en <strong>${escapar(clase.nombre)}</strong>.`, `<strong>${cuando}</strong>`, "Si no puedes venir, cancela desde CalisCoach a tiempo para que otra persona pueda coger tu plaza."],
     boton: { texto: abrir(idioma), ruta: "/clases" },
   });
   return { para: p.para, asunto: `${titulo} · ${clase.nombre}`, ...m };
@@ -125,8 +125,8 @@ export function correoPlazaLiberada(p: { para: string; idioma: Idioma; nombrePer
     titulo,
     parrafos:
       idioma === "en"
-        ? [`Hi ${nombre}, a spot has opened in <strong>${escapar(clase.nombre)}</strong>, which you are waiting for.`, `<strong>${cuando}</strong>`, `People on the waiting list have priority for the first ${p.horasPrioridad} hours. Book it in the app before someone else does.`]
-        : [`Hola ${nombre}, se ha liberado una plaza en <strong>${escapar(clase.nombre)}</strong>, que tenías en lista de espera.`, `<strong>${cuando}</strong>`, `Las personas en lista de espera tienen prioridad durante las primeras ${p.horasPrioridad} horas. Resérvala en la app antes de que lo haga otra persona.`],
+        ? [`Hi ${nombre}, a spot has opened in <strong>${escapar(clase.nombre)}</strong>, which you are waiting for.`, `<strong>${cuando}</strong>`, `People on the waiting list have priority for the first ${p.horasPrioridad} hours. Book it in CalisCoach before someone else does.`]
+        : [`Hola ${nombre}, se ha liberado una plaza en <strong>${escapar(clase.nombre)}</strong>, que tenías en lista de espera.`, `<strong>${cuando}</strong>`, `Las personas en lista de espera tienen prioridad durante las primeras ${p.horasPrioridad} horas. Resérvala en CalisCoach antes de que lo haga otra persona.`],
     boton: { texto: abrir(idioma), ruta: "/clases" },
   });
   return { para: p.para, asunto: `${titulo} · ${clase.nombre}`, ...m };

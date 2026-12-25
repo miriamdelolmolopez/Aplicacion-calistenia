@@ -18,43 +18,10 @@ export const nombreCategoria = (valor: string) =>
 export type Campo = "reps" | "segundos" | "peso" | "distancia";
 
 export const TIPOS = [
-  { valor: "duracion", es: "Duración", en: "Duration", campos: ["segundos"], peso: null },
   { valor: "repeticiones", es: "Repeticiones (peso corporal)", en: "Reps (bodyweight)", campos: ["reps"], peso: null },
-  {
-    valor: "peso_corporal_lastre",
-    es: "Peso corporal con peso añadido",
-    en: "Bodyweight with added weight",
-    campos: ["reps", "peso"],
-    peso: { es: "Peso añadido (kg)", en: "Added weight (kg)" },
-  },
-  {
-    valor: "repeticiones_peso",
-    es: "Repeticiones con peso",
-    en: "Weighted reps",
-    campos: ["reps", "peso"],
-    peso: { es: "Peso (kg)", en: "Weight (kg)" },
-  },
-  {
-    valor: "peso_corporal_asistido",
-    es: "Peso corporal asistido",
-    en: "Assisted bodyweight",
-    campos: ["reps", "peso"],
-    peso: { es: "Ayuda (kg o banda)", en: "Assistance (kg or band)" },
-  },
-  {
-    valor: "distancia_duracion",
-    es: "Distancia y duración",
-    en: "Distance and duration",
-    campos: ["distancia", "segundos"],
-    peso: null,
-  },
-  {
-    valor: "peso_distancia",
-    es: "Peso y distancia",
-    en: "Weight and distance",
-    campos: ["peso", "distancia"],
-    peso: { es: "Peso (kg)", en: "Weight (kg)" },
-  },
+  { valor: "duracion", es: "Duración", en: "Duration", campos: ["segundos"], peso: null },
+  { valor: "repeticiones_peso", es: "Repeticiones con peso", en: "Weighted reps", campos: ["reps", "peso"], peso: { es: "Peso (kg)", en: "Weight (kg)" } },
+  { valor: "peso_corporal_asistido", es: "Peso corporal asistido", en: "Assisted bodyweight", campos: ["reps", "peso"], peso: { es: "Ayuda (kg o banda)", en: "Assistance (kg or band)" } },
 ] as const satisfies readonly {
   valor: string;
   es: string;
@@ -95,10 +62,17 @@ export type MusculoDeEjercicio = { musculo: string; rol: string };
 
 export const nombreMusculo = (valor: string) => MUSCULOS.find((m) => m.valor === valor)?.es ?? valor;
 
+// Un solo músculo principal (el primero) y como mucho 3 secundarios, aunque el ejercicio tenga guardados más.
+export function unPrincipal<T extends MusculoDeEjercicio>(musculos: T[]): T[] {
+  return [...musculos.filter((m) => m.rol === "principal"), ...musculos.filter((m) => m.rol !== "principal")]
+    .slice(0, 4)
+    .map((m, i) => ({ ...m, rol: i === 0 && m.rol === "principal" ? "principal" : "secundario" }));
+}
+
 // Intensidad (1 a 5) de cada músculo en UN ejercicio: el principal se ve fuerte y el secundario suave.
 export function intensidadesDeEjercicio(musculos: MusculoDeEjercicio[]): Record<string, number> {
   const resultado: Record<string, number> = {};
-  for (const m of musculos) resultado[m.musculo] = m.rol === "principal" ? 5 : 2;
+  for (const m of unPrincipal(musculos)) resultado[m.musculo] = m.rol === "principal" ? 5 : 2;
   return resultado;
 }
 
@@ -109,7 +83,7 @@ export function intensidadesAgregadas(
 ): Record<string, number> {
   const suma: Record<string, number> = {};
   for (const item of items) {
-    for (const m of item.musculos) {
+    for (const m of unPrincipal(item.musculos)) {
       suma[m.musculo] = (suma[m.musculo] ?? 0) + item.series * (m.rol === "principal" ? 3 : 1);
     }
   }

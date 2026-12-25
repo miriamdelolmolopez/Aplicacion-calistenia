@@ -48,16 +48,3 @@ export function analizarTexto(texto: string): { intro: Bloque[]; secciones: Secc
   cerrar();
   return { intro, secciones };
 }
-
-export const DOCUMENTOS = ["terminos", "privacidad", "aviso-legal", "cookies"] as const;
-export type Documento = (typeof DOCUMENTOS)[number];
-
-export const TITULO_DOCUMENTO: Record<Documento, string> = {
-  terminos: "Términos y condiciones",
-  privacidad: "Política de privacidad",
-  "aviso-legal": "Aviso legal",
-  cookies: "Política de cookies",
-};
-
-// Los dos textos que cada persona tiene que aceptar (si cambian de forma importante, se vuelven a pedir).
-export const DOCUMENTOS_CON_ACEPTACION: Documento[] = ["privacidad", "terminos"];

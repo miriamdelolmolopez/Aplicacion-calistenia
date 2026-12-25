@@ -3,13 +3,6 @@ import VolverAtras from "../VolverAtras";
 import type { Bloque, SeccionLegal } from "@/lib/legalTexto";
 import estilos from "./legal.module.css";
 
-const ENLACES = [
-  { href: "/legal/terminos", texto: "Términos y condiciones" },
-  { href: "/legal/privacidad", texto: "Política de privacidad" },
-  { href: "/legal/aviso-legal", texto: "Aviso legal" },
-  { href: "/legal/cookies", texto: "Cookies" },
-];
-
 export function Bloques({ bloques }: { bloques: Bloque[] }) {
   return (
     <>
@@ -30,12 +23,14 @@ export function Bloques({ bloques }: { bloques: Bloque[] }) {
 }
 
 export default function PaginaLegal({
+  enlaces,
   titulo,
   version,
   fecha,
   intro = [],
   secciones,
 }: {
+  enlaces: { href: string; texto: string }[];
   titulo: string;
   version?: string;
   fecha?: string;
@@ -46,7 +41,7 @@ export default function PaginaLegal({
     <main className={estilos.pagina}>
       <VolverAtras />
       <nav className={estilos.enlaces} aria-label="Textos legales">
-        {ENLACES.map((e) => (
+        {enlaces.map((e) => (
           <Link key={e.href} href={e.href}>
             {e.texto}
           </Link>

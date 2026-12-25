@@ -1950,3 +1950,20 @@ tr:hover .asaFila,
   border: 1px solid var(--linea-fuerte);
   border-radius: 6px;
 }
+
+/* La hoja general de la versión sencilla centra las celdas: aquí van a la izquierda, como en la versión actual. */
+.tabla td {
+  text-align: left;
+}
+
+/* En ordenador, la tabla cabe entera sin tener que desplazarla de lado */
+@media (min-width: 1100px) {
+  .tabla th,
+  .tabla td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .celdaCasilla {
+    width: 44px;
+  }
+}

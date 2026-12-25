@@ -15,14 +15,14 @@ self.addEventListener("push", (event) => {
       body: datos.body || "",
       icon: "/icon-192.png",
       badge: "/icon-192.png",
-      data: { url: datos.url || "/notificaciones" },
+      data: { url: datos.url || "/avisos" },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const destino = (event.notification.data && event.notification.data.url) || "/notificaciones";
+  const destino = (event.notification.data && event.notification.data.url) || "/avisos";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
       for (const v of ventanas) {

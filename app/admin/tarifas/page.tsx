@@ -1,48 +1,41 @@
+import { admin } from "@/lib/yo";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/admin";
-import styles from "../admin.module.css";
-import type { TipoBono } from "./FormularioTarifa";
-import ListaTarifas from "./ListaTarifas";
-import CabeceraAdmin from "../CabeceraAdmin";
+import { euro } from "@/lib/dia";
+import { Fila, Lista, Tarjeta } from "../../ui";
+import { Boton } from "../../Cliente";
+import { borrarTarifa } from "./borrar";
+import Ordenable from "../../Ordenar";
+import CabTarifas from "./Cab";
 
-export const metadata = { title: "Servicios · Administración" };
-
-export default async function Tarifas() {
-  const { supabase } = await requireAdmin("tarifas");
-
-  const columnas = "id, nombre, nombre_en, servicio, clases, precio_centimos, validez_dias, orden, activo, requiere_pago, servicio2, clases2, iva_porcentaje, validez_dias2";
-  const pedir = (cols: string) =>
-    supabase
-      .from("tipos_bono")
-      .select(cols)
-      .not("nombre", "like", "Prueba gratuita · %") // las pruebas de invitados son internas
-      .order("orden")
-      .order("servicio")
-      .order("precio_centimos");
-  // Si todavía no se ha ejecutado el SQL 099 («bono por tipo de clase»), se lee sin esa columna y no sale la opción.
-  const completa = await pedir(columnas + ", tipos_clase_permitidos");
-  const conClases = !completa.error;
-  const { data } = conClases ? completa : await pedir(columnas);
-  const { data: clasesGrupales } = conClases
-    ? await supabase.from("tipos_clase").select("id, nombre").eq("servicio", "grupal").eq("activo", true).order("nombre")
-    : { data: [] };
-
+// Clases sueltas y bonos mensuales, cada uno con lo que da.
+export default async function Servicios() {
+  const { db } = await admin("Tarifas");
+  const [{ data }, { data: cred }, { data: discs }] = await Promise.all([
+    db.from("tipos_bono").select("id, nombre, validez_dias, precio_centimos, activo, servicio, servicio2, bloque").eq("activo", true).neq("requiere_pago", false).order("orden").order("precio_centimos"),
+    db.from("tarifa_creditos").select("tarifa_id, disciplina_id, creditos"),
+    db.from("disciplinas").select("id, nombre"),
+  ]);
+  const nombre = new Map((discs ?? []).map((d) => [d.id as string, d.nombre as string]));
+  const resumen = (id: string) => (cred ?? []).filter((c) => c.tarifa_id === id).map((c) => `${c.creditos} ${c.disciplina_id ? nombre.get(c.disciplina_id) : "libres"}`).join(" + ");
+  const { data: apagadas } = await db.from("tipos_bono").select("id, nombre").eq("activo", false).neq("requiere_pago", false).order("nombre");
+  const fila = (s: NonNullable<typeof data>[number]) => (
+    <Tarjeta key={s.id} href={`/admin/tarifas/${s.id}`} t={s.nombre} s={`${euro(s.precio_centimos)} · ${s.servicio === "online" ? "Sin reservas" : (resumen(s.id) || "Sin créditos puestos") + (s.servicio2 === "online" ? " + plan online" : "")}`}>
+      <Link href={`/admin/tarifas/${s.id}`}>Editar</Link>
+      <form action={borrarTarifa}><input type="hidden" name="id" value={s.id} /><Boton clase="" confirma={`¿Eliminar «${s.nombre}»?`}>Eliminar</Boton></form>
+    </Tarjeta>
+  );
+  const grupo = (t: string, f: (s: NonNullable<typeof data>[number]) => boolean) => {
+    const l = (data ?? []).filter(f);
+    return l.length ? <Ordenable antes={<h2>{t}</h2>} clase="" nombres={["Orden normal", "Orden inverso"]}>{l.map(fila)}</Ordenable> : null;
+  };
   return (
-    <main className={styles.pagina}>
-      <CabeceraAdmin>
-        <h1>Servicios</h1>
-        <Link href="/admin" className={styles.enlaceBarra}>
-          ← Volver
-        </Link>
-      </CabeceraAdmin>
-
-      <section className={styles.tarjeta}>
-        <p className={styles.ayuda}>
-          Aquí decides qué se vende, a qué precio, con qué IVA, cuántas clases (créditos) incluye y cuándo caduca. Cambiar una tarifa no afecta a
-          lo que ya has vendido. Si no quieres vender una, desactívala en vez de eliminarla.
-        </p>
-        <ListaTarifas tarifas={(data ?? []) as unknown as TipoBono[]} clasesGrupales={(clasesGrupales ?? []) as { id: string; nombre: string }[]} conClases={conClases} />
-      </section>
-    </main>
+    <>
+      <CabTarifas actual="tarifas" />
+      <Link className="b" href="/admin/tarifas/nuevo" style={{ display: "inline-block", marginBottom: 12 }}>+ Tarifa nueva</Link>
+      {grupo("Clases sueltas", (s) => s.servicio !== "online" && s.bloque === "suelta")}
+      {grupo("Bonos mensuales", (s) => s.servicio !== "online" && s.bloque !== "suelta")}
+      {grupo("Sin reservas", (s) => s.servicio === "online")}
+      {!!apagadas?.length && <details className="capsula"><summary>Apagados · {apagadas.length}</summary><Lista>{apagadas.map((s) => <Fila key={s.id} href={`/admin/tarifas/${s.id}`} t={s.nombre} />)}</Lista></details>}
+    </>
   );
 }

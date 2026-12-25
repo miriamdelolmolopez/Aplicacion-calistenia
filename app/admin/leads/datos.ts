@@ -26,7 +26,7 @@ export async function estadosDe(entrenadorId: string): Promise<EstadoLead[]> {
 }
 
 // Sus etiquetas y sus tipos de lead. La primera vez se le crean unos de ejemplo; después son suyos (si los quita todos, no vuelven a salir).
-export async function catalogosDe(entrenadorId: string): Promise<{ etiquetas: ItemColor[]; tipos: ItemColor[] }> {
+export async function catalogosDe(entrenadorId: string): Promise<{ etiquetas: ItemColor[]; tipos: ItemColor[]; origenes: ItemColor[] }> {
   const admin = createAdminClient();
   const { data: perfil } = await admin.from("profiles").select("leads_catalogos_iniciados").eq("id", entrenadorId).maybeSingle();
   if (perfil && !perfil.leads_catalogos_iniciados) {
@@ -40,9 +40,10 @@ export async function catalogosDe(entrenadorId: string): Promise<{ etiquetas: It
     );
     await admin.from("profiles").update({ leads_catalogos_iniciados: true }).eq("id", entrenadorId);
   }
-  const [{ data: etiquetas }, { data: tipos }] = await Promise.all([
+  const [{ data: etiquetas }, { data: tipos }, { data: origenes }] = await Promise.all([
     admin.from("leads_etiquetas").select("id, nombre, color, orden").eq("entrenador_id", entrenadorId).order("orden"),
     admin.from("leads_tipos").select("id, nombre, color, orden").eq("entrenador_id", entrenadorId).order("orden"),
+    admin.from("leads_origenes").select("id, nombre, color, orden").eq("entrenador_id", entrenadorId).order("orden"),
   ]);
-  return { etiquetas: (etiquetas ?? []) as ItemColor[], tipos: (tipos ?? []) as ItemColor[] };
+  return { etiquetas: (etiquetas ?? []) as ItemColor[], tipos: (tipos ?? []) as ItemColor[], origenes: (origenes ?? []) as ItemColor[] };
 }

@@ -131,6 +131,9 @@ export default function SelectorOpciones({
                 <button type="button" className={estilos.tresPuntos} aria-label={`Editar ${o.nombre}`} onClick={(e) => setMenu({ id: o.id, ancla: e.currentTarget })}>
                   ···
                 </button>
+                <button type="button" className={estilos.tresPuntos} aria-label={`Eliminar ${o.nombre}`} title="Eliminar" onClick={async () => { if (window.confirm(`¿Eliminar «${o.nombre}» de la lista?`) && (await op.eliminar(o.id)) && sel.includes(o.id)) poner(sel.filter((x) => x !== o.id)); }}>
+                  ×
+                </button>
               </li>
             ))}
             {texto.trim() && !hayExacta && (

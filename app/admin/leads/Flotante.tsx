@@ -23,13 +23,19 @@ export default function Flotante({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const dentro = useRef(false);
-  const calcular = () => {
+  const calcular = (): { izquierda: number; arriba?: number; abajo?: number; alto: number } => {
     const r = ancla?.getBoundingClientRect();
-    if (!r) return { arriba: 80, izquierda: 80 };
+    if (!r) return { arriba: 80, izquierda: 80, alto: 420 };
     const izquierdaBase = lado === "derecha" ? r.right + 6 : r.left;
     const izquierda = Math.max(8, Math.min(izquierdaBase, window.innerWidth - ancho - 8));
-    const arriba = lado === "derecha" ? Math.max(8, Math.min(r.top, window.innerHeight - 320)) : Math.min(r.bottom + 6, window.innerHeight - 200);
-    return { arriba, izquierda };
+    if (lado === "derecha") {
+      const arriba = Math.max(8, Math.min(r.top, window.innerHeight - 320));
+      return { arriba, izquierda, alto: window.innerHeight - arriba - 8 };
+    }
+    // Si debajo del botón no cabe, se abre hacia arriba: así nunca se corta.
+    const debajo = window.innerHeight - r.bottom - 14;
+    const encima = r.top - 14;
+    return debajo < 320 && encima > debajo ? { abajo: window.innerHeight - r.top + 6, izquierda, alto: encima } : { arriba: r.bottom + 6, izquierda, alto: debajo };
   };
   const [posicion, setPosicion] = useState(calcular);
 
@@ -67,7 +73,7 @@ export default function Flotante({
     <div
       ref={panel}
       className={estilos.flotante}
-      style={{ top: posicion.arriba, left: posicion.izquierda, width: ancho }}
+      style={{ top: posicion.arriba, bottom: posicion.abajo, left: posicion.izquierda, width: ancho, maxHeight: Math.min(520, posicion.alto) }}
       role="dialog"
       aria-label={etiqueta}
       onMouseDown={() => {

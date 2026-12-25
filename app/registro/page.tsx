@@ -1,5 +1,6 @@
 "use client";
 
+import TextosAlta from "./TextosAlta";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -74,8 +75,8 @@ export default function Registro() {
         <section className={styles.tarjeta}>
           <p>
             {idioma === "en"
-              ? "Sign-up is closed: this app is only for Miriam’s students. If you would like to train with her, message her on WhatsApp."
-              : "El registro está cerrado: esta app es solo para los/las alumnos/as de Miriam. Si quieres entrenar con ella, escríbele por WhatsApp."}
+              ? "Sign-up is closed: CalisCoach is only for Miriam’s students. If you would like to train with her, message her on WhatsApp."
+              : "El registro está cerrado: CalisCoach es solo para los/las alumnos/as de Miriam. Si quieres entrenar con ella, escríbele por WhatsApp."}
           </p>
           <a className={styles.boton} href="https://wa.me/34644184762" target="_blank" rel="noopener noreferrer">
             WhatsApp
@@ -114,17 +115,7 @@ export default function Registro() {
                 : "Autorizo el uso de fotos y vídeos en los que aparezca en redes sociales y canales profesionales. Puedo retirarlo cuando quiera."}
             </span>
           </label>
-          <p className={styles.ayuda}>
-            {idioma === "en" ? "By creating an account you accept the " : "Al crear tu cuenta aceptas los "}
-            <Link href="/legal/terminos" target="_blank">
-              {idioma === "en" ? "terms and conditions" : "términos y condiciones"}
-            </Link>
-            {idioma === "en" ? " and the " : " y la "}
-            <Link href="/legal/privacidad" target="_blank">
-              {idioma === "en" ? "privacy policy" : "política de privacidad"}
-            </Link>
-            .
-          </p>
+          <TextosAlta en={idioma === "en"} />
           {error && (
             <p className={styles.error} role="alert">
               {error}

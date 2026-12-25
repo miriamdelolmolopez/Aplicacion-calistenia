@@ -12,8 +12,9 @@ import { Flecha } from "./FiltroColumna";
 import MenuColumna, { type FiltroOpciones, type Sentido } from "./MenuColumna";
 import MenuFila from "./MenuFila";
 import NuevoLead from "./NuevoLead";
+import EnviarOferta from "./EnviarOferta";
 import estilos from "./leads.module.css";
-import { colorDe, type EstadoLead, type ItemColor, type Lead } from "./tipos";
+import { colorDe, type EstadoLead, type ItemColor, type Lead, type TarifaLead } from "./tipos";
 import Asa from "./Asa";
 import { moverElemento, useArrastre } from "./useArrastre";
 import { useOrdenFilas } from "./useOrdenFilas";
@@ -38,7 +39,7 @@ const META: Record<ColId, { titulo: string; descripcion: string; filtro: "opcion
 };
 
 // Lista de leads: buscador arriba y, en cada columna, un menú (como en Notion) para ver qué es, editar sus opciones, filtrar y ordenar.
-export default function ListaLeads({ leads, estados, etiquetas, tipos }: { leads: Lead[]; estados: EstadoLead[]; etiquetas: ItemColor[]; tipos: ItemColor[] }) {
+export default function ListaLeads({ leads, estados, etiquetas, tipos, origenes, tarifas }: { leads: Lead[]; estados: EstadoLead[]; etiquetas: ItemColor[]; tipos: ItemColor[]; origenes: ItemColor[]; tarifas: TarifaLead[] }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtros, setFiltros] = useState<Partial<Record<ColId, FiltroOpciones>>>({});
   const [textos, setTextos] = useState<{ nombre: string; telefono: string }>({ nombre: "", telefono: "" });
@@ -46,6 +47,7 @@ export default function ListaLeads({ leads, estados, etiquetas, tipos }: { leads
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [creando, setCreando] = useState(false);
+  const [ofertando, setOfertando] = useState(false);
   const [menuCol, setMenuCol] = useState<{ id: ColId; ancla: HTMLElement } | null>(null);
 
   const nombreEstado = useMemo(() => new Map(estados.map((e) => [e.id, e.nombre])), [estados]);
@@ -175,18 +177,19 @@ export default function ListaLeads({ leads, estados, etiquetas, tipos }: { leads
           <Icono nombre="lupa" tamano={18} />
           <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por nombre o teléfono…" aria-label="Buscar leads" />
         </div>
-        <button type="button" className={`${styles.boton} ${styles.botonSecundario}`} onClick={() => setCreando((c) => !c)} aria-expanded={creando}>
-          Crear lead
+        <button type="button" className={styles.boton} onClick={() => setCreando((c) => !c)} aria-expanded={creando}>
+          + Crear lead
         </button>
         <Link href="/admin/leads/conexiones" className={`${styles.boton} ${styles.botonSecundario}`}>
           Conectar formularios
         </Link>
-        <button type="button" className={`${styles.boton} ${styles.botonOscuro}`} disabled title="Próximamente: se activará con los pagos">
-          Enviar oferta <small className={estilos.proximamente}>Próximamente</small>
+        <button type="button" className={`${styles.boton} ${styles.botonOscuro}`} onClick={() => setOfertando(true)}>
+          Enviar oferta
         </button>
       </div>
 
-      {creando && <NuevoLead etiquetas={etiquetas} tipos={tipos} destinos={destinos} alCerrar={() => setCreando(false)} />}
+      {ofertando && <EnviarOferta leads={leads.filter((l) => !l.cliente_id).map((l) => ({ id: l.id, nombre: `${l.nombre} ${l.apellidos}`.trim() }))} inicial={idsMarcados.length === 1 ? idsMarcados[0] : ""} tarifas={tarifas} cerrar={() => setOfertando(false)} />}
+      {creando && <NuevoLead etiquetas={etiquetas} tipos={tipos} origenes={origenes} alCerrar={() => setCreando(false)} />}
 
       {idsMarcados.length > 0 && (
         <BarraSeleccion

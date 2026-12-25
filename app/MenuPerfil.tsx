@@ -1,0 +1,39 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { cerrarSesion } from "./perfil/salir";
+
+// Foto de perfil flotante arriba a la derecha: modo claro u oscuro, editar perfil y cerrar sesión.
+export default function MenuPerfil({ foto, inicial, editar, oscuro }: { foto: string | null; inicial: string; editar: string; oscuro: boolean }) {
+  const [abierto, setAbierto] = useState(false);
+  const [modoOscuro, setModoOscuro] = useState(oscuro);
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: MouseEvent) => { if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false); };
+    document.addEventListener("mousedown", fuera);
+    return () => document.removeEventListener("mousedown", fuera);
+  }, [abierto]);
+  function cambiar() {
+    const nuevo = !modoOscuro;
+    setModoOscuro(nuevo);
+    document.documentElement.dataset.tema = nuevo ? "oscuro" : "claro";
+    document.cookie = `tema=${nuevo ? "oscuro" : "claro"};path=/;max-age=31536000;samesite=lax`;
+  }
+  return (
+    <div className="mperfil" ref={caja}>
+      <button type="button" className="mperfil-foto" aria-label="Mi perfil" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {foto ? <img src={foto} alt="" /> : inicial}
+      </button>
+      {abierto && (
+        <div className="mperfil-menu" role="menu">
+          <button type="button" role="menuitem" onClick={cambiar}>{modoOscuro ? "☀ Modo claro" : "☾ Modo oscuro"}</button>
+          <Link href={editar} role="menuitem" onClick={() => setAbierto(false)}>Editar perfil</Link>
+          <form action={cerrarSesion}><button role="menuitem">Cerrar sesión</button></form>
+        </div>
+      )}
+    </div>
+  );
+}

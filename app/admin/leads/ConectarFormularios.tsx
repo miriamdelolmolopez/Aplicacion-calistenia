@@ -95,6 +95,7 @@ export default function ConectarFormularios({ conexiones, tipos = [], etiquetas 
         Cada conexión te da una dirección secreta. Pégala en tu herramienta de formularios (Tally, tu landing, Zapier…) y cada persona que rellene el formulario aparecerá como un lead nuevo, con el nombre de la conexión como «origen».
       </p>
 
+      <details className="capsula"><summary>+ Conexión nueva</summary>
       <div className={estilos.nuevaNota}>
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre de la conexión (ej. Landing Online)" maxLength={120} aria-label="Nombre de la conexión" />
         <button type="button" className={styles.boton} onClick={crear} disabled={pendiente || !nombre.trim()}>
@@ -112,6 +113,7 @@ export default function ConectarFormularios({ conexiones, tipos = [], etiquetas 
         </div>
       </div>
       <p className={styles.ayuda}>Los leads que lleguen por esta conexión se crearán con este tipo y estas etiquetas (opcional).</p>
+      </details>
       {error && <p className={styles.error}>{error}</p>}
 
       {direccion && (

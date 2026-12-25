@@ -8,25 +8,22 @@ import styles from "../admin.module.css";
 import { useEnvio } from "../useEnvio";
 import SelectorOpciones from "./SelectorOpciones";
 import estilos from "./leads.module.css";
-import { anadirNotaVenta, cambiarEstadoLead, convertirEnCliente, guardarLead } from "./acciones";
+import { anadirNotaVenta, cambiarEstadoLead, guardarLead } from "./acciones";
 import SelectorEtiquetas from "./SelectorEtiquetas";
 import SelectorTipo from "./SelectorTipo";
-import { SERVICIOS_CONTRATO, type EstadoLead, type InfoLead, type ItemColor, type Lead, type NotaVenta, type TarifaLead } from "./tipos";
+import EnviarOferta from "./EnviarOferta";
+import { type EstadoLead, type InfoLead, type ItemColor, type Lead, type NotaVenta, type TarifaLead } from "./tipos";
 
 const fechaHora = (iso: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
 // Ficha de un lead: el estado arriba (con su flechita para cambiarlo), sus datos, las notas de venta y la información del formulario.
-type FilaContrato = { clave: number; servicio: string; tarifaId: string; pagado: boolean };
-const euros = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(c / 100);
-
-export default function FichaLead({ lead, estados, etiquetas, tipos, notas, tarifas, formas }: { lead: Lead; estados: EstadoLead[]; etiquetas: ItemColor[]; tipos: ItemColor[]; notas: NotaVenta[]; tarifas: TarifaLead[]; formas: { clave: string; nombre: string }[] }) {
+export default function FichaLead({ lead, estados, etiquetas, tipos, notas, tarifas }: { lead: Lead; estados: EstadoLead[]; etiquetas: ItemColor[]; tipos: ItemColor[]; notas: NotaVenta[]; tarifas: TarifaLead[] }) {
   const router = useRouter();
   const [estadoId, setEstadoId] = useState(lead.estado_id);
   const [errorEstado, setErrorEstado] = useState("");
   const [, empezar] = useTransition();
   const cajaHistorial = useRef<HTMLDivElement>(null);
   const [verHistorial, setVerHistorial] = useState(false);
-  const actual = estados.find((e) => e.id === estadoId);
 
   const [estadoGuardado, accionGuardar, guardando] = useActionState(guardarLead, {});
   const { ref, alEnviar } = useEnvio(accionGuardar, estadoGuardado, false);
@@ -36,16 +33,7 @@ export default function FichaLead({ lead, estados, etiquetas, tipos, notas, tari
   const [errorNota, setErrorNota] = useState("");
   const [anadiendo, empezarNota] = useTransition();
 
-  const [eligiendoTipo, setEligiendoTipo] = useState(false);
-  // Lo que ha contratado: cada fila es un servicio con su tarifa (o ninguna por ahora) y si ya ha pagado.
-  const [contratos, setContratos] = useState<FilaContrato[]>(() => {
-    const nombreTipo = (tipos.find((t) => t.id === lead.tipo_id)?.nombre ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const inicial = nombreTipo === "presencial" ? ["grupal"] : nombreTipo === "hibrido" ? ["online", "grupal"] : ["online"];
-    return inicial.map((servicio, i) => ({ clave: i, servicio, tarifaId: "", pagado: false }));
-  });
-  const [metodo, setMetodo] = useState(formas[0]?.clave ?? "");
-  const [resultado, setResultado] = useState<{ error?: string; mensaje?: string; enlace?: string } | null>(null);
-  const [convirtiendo, empezarConvertir] = useTransition();
+  const [ofertando, setOfertando] = useState(false);
 
   useEffect(() => {
     if (!verHistorial) return;
@@ -90,27 +78,9 @@ export default function FichaLead({ lead, estados, etiquetas, tipos, notas, tari
     });
   }
 
-  function convertir() {
-    setResultado(null);
-    empezarConvertir(async () => {
-      const r = await convertirEnCliente(
-        lead.id,
-        contratos.map((c) => ({ servicio: c.servicio, tarifaId: c.tarifaId, pagado: c.pagado })),
-        metodo,
-      );
-      setResultado(r);
-      if (!r.error) {
-        setEligiendoTipo(false);
-        router.refresh();
-      }
-    });
-  }
-
   const esCambio = (n: NotaVenta) => n.texto.startsWith("Estado:");
   const comentarios = notas.filter((n) => !esCambio(n));
   const cambios = notas.filter(esCambio);
-
-  const puedeConvertir = !!actual?.es_ganado && !lead.cliente_id;
 
   return (
     <div className={estilos.ficha}>
@@ -149,90 +119,18 @@ export default function FichaLead({ lead, estados, etiquetas, tipos, notas, tari
           <div className={estilos.convertir}>
             {lead.cliente_id ? (
               <p className={styles.aviso}>
-                Ya es cliente. <Link href={`/admin/usuarios/${lead.cliente_id}`}>Ver su ficha</Link>
+                Ya es cliente. <Link href={`/admin/clientes/${lead.cliente_id}`}>Ver su ficha</Link>
               </p>
             ) : (
               <>
-                <button type="button" className={`${styles.boton} ${styles.botonOscuro}`} disabled={!puedeConvertir} onClick={() => setEligiendoTipo((v) => !v)} title={puedeConvertir ? "" : "Se activa cuando el lead está en el estado «Ganado»"}>
-                  Convertir en cliente
+                <button type="button" className={`${styles.boton} ${styles.botonOscuro}`} onClick={() => setOfertando(true)}>
+                  Enviar oferta
                 </button>
-                {!puedeConvertir && <small className={estilos.ayudaConvertir}>Se activa con el estado «Ganado».</small>}
+                <small className={estilos.ayudaConvertir}>Pasará a Clientes cuando la acepte.</small>
               </>
             )}
           </div>
-          {eligiendoTipo && puedeConvertir && (
-            <div className={estilos.elegirTipo}>
-              <div className={estilos.contratos}>
-                <strong>¿Qué ha contratado?</strong>
-                {contratos.map((c, i) => {
-                  const delServicio = tarifas.filter((t) => t.servicio === c.servicio);
-                  const usados = contratos.filter((_, n) => n !== i).map((x) => x.servicio);
-                  return (
-                    <div key={c.clave} className={estilos.filaContrato}>
-                      <select value={c.servicio} onChange={(e) => setContratos((l) => l.map((x, n) => (n === i ? { ...x, servicio: e.target.value, tarifaId: "" } : x)))} aria-label="Servicio">
-                        {SERVICIOS_CONTRATO.filter((s) => s.valor === c.servicio || !usados.includes(s.valor)).map((s) => (
-                          <option key={s.valor} value={s.valor}>
-                            {s.texto}
-                          </option>
-                        ))}
-                      </select>
-                      <select value={c.tarifaId} onChange={(e) => setContratos((l) => l.map((x, n) => (n === i ? { ...x, tarifaId: e.target.value, pagado: e.target.value ? x.pagado : false } : x)))} aria-label="Tarifa">
-                        <option value="">Sin tarifa por ahora</option>
-                        {delServicio.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.nombre} · {euros(t.precio_centimos)}
-                          </option>
-                        ))}
-                      </select>
-                      <label className={estilos.marcaGanado}>
-                        <input type="checkbox" checked={c.pagado} disabled={!c.tarifaId} onChange={(e) => setContratos((l) => l.map((x, n) => (n === i ? { ...x, pagado: e.target.checked } : x)))} />
-                        Ya ha pagado
-                      </label>
-                      <button type="button" className={estilos.iconoBoton} onClick={() => setContratos((l) => l.filter((_, n) => n !== i))} aria-label="Quitar este servicio">
-                        ×
-                      </button>
-                    </div>
-                  );
-                })}
-                {contratos.length < SERVICIOS_CONTRATO.length && (
-                  <button
-                    type="button"
-                    className={`${styles.boton} ${styles.botonSecundario}`}
-                    onClick={() =>
-                      setContratos((l) => {
-                        const libre = SERVICIOS_CONTRATO.find((s) => !l.some((x) => x.servicio === s.valor));
-                        return libre ? [...l, { clave: Date.now(), servicio: libre.valor, tarifaId: "", pagado: false }] : l;
-                      })
-                    }
-                  >
-                    + Añadir servicio
-                  </button>
-                )}
-                {contratos.some((c) => c.pagado) && (
-                  <div className={styles.campo}>
-                    <label htmlFor="metodo-pago">¿Cómo ha pagado?</label>
-                    <select id="metodo-pago" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
-                      {formas.map((f) => (
-                        <option key={f.clave} value={f.clave}>
-                          {f.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                {contratos.length === 0 && <small className={estilos.ayudaConvertir}>Sin servicios por ahora: se crea la cuenta y le das la tarifa después desde su ficha.</small>}
-              </div>
-              <button type="button" className={styles.boton} onClick={convertir} disabled={convirtiendo}>
-                {convirtiendo ? "Creando cuenta…" : "Crear cliente"}
-              </button>
-            </div>
-          )}
-          {resultado?.error && <p className={styles.error}>{resultado.error}</p>}
-          {resultado?.mensaje && (
-            <p className={styles.aviso}>
-              {resultado.mensaje} {resultado.enlace && <code className={estilos.enlace}>{resultado.enlace}</code>}
-            </p>
-          )}
+          {ofertando && <EnviarOferta leads={[{ id: lead.id, nombre: `${lead.nombre} ${lead.apellidos}`.trim() }]} inicial={lead.id} tarifas={tarifas} cerrar={() => setOfertando(false)} />}
         </section>
 
         <section className={`${styles.tarjeta} ${estilos.seccionDatos}`}>

@@ -1,589 +1,316 @@
-import { Figtree } from "next/font/google";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { requireAdmin } from "@/lib/admin";
-import { claveDia, fechaCorta } from "@/lib/fechas";
-import { nombresFormas } from "@/lib/formasPago";
-import { cumpleanos, informeAtletas, ingresosPorMesYServicio, todosCumpleanos } from "@/lib/informes";
-import { PERIODOS, rangoDe, type Periodo } from "@/lib/periodos";
-import { calcularConversion } from "@/lib/informesLeads";
-import { leerDatosLeads } from "@/lib/informesLeadsDatos";
-import { duenoDeLeads } from "../leads/datos";
-import { calcularRetencion } from "@/lib/informesRetencion";
-import { leerDatosRetencion } from "@/lib/informesRetencionDatos";
-import { leerFiltroServicios, SERVICIOS_INFORME, textoFiltroServicios, type Servicio } from "@/lib/serviciosFiltro";
-import b from "../../inicio/bento.module.css";
-import { obtenerSeriesBento, type SeriesBento } from "../../inicio/accionesBento";
-import IconoBento, { type NombreIconoBento } from "../../inicio/IconoBento";
-import styles from "../admin.module.css";
-import i from "./bentoInformes.module.css";
-import CumpleanosCalendario from "./CumpleanosCalendario";
-import DescargarDatos from "./DescargarDatos";
-import ConversionInforme from "./ConversionInforme";
-import FiltrosInforme from "./FiltrosInforme";
-import RetencionInforme from "./RetencionInforme";
-import EntrenadoresInforme from "./EntrenadoresInforme";
-import { datosEntrenadores } from "@/lib/liquidacion";
-import { Delta, Eti, FilasBarra, frenteAlMes, eur, iniciales, ListaPersonas, mesTxt, personas, TarjetaLista } from "./ayudas";
-import { Aro, TarjetaGrafica, TarjetaKpi, type SerieKpi } from "./piezas";
-import SelectorPeriodo from "./SelectorPeriodo";
-import Segmentado from "./Segmentado";
+import { euro, fecha } from "@/lib/dia";
+import { Pestanas } from "../../ui";
+import Anillo, { type Parte } from "./Anillo";
+import Fechas from "./Fechas";
+import Ventana, { type LineaV } from "./Ventana";
+import { AltasBajas, Barras, Mapa } from "./Graficos";
+import { cargar, TABS, type Datos } from "./datos";
+import { colorServicio, nombreServicio, whatsapp } from "./servicios";
 
-// Letra elegida para el estilo de la app (solo en esta pantalla por ahora).
-const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const PALETA = ["#2563eb", "#7c3aed", "#0d9488", "#eda100", "#e34948", "#4a3aa7"];
+const COLOR_RIESGO = "#e34948";
 
-export const metadata = { title: "Informes · Administración" };
+function Tarjeta({ id, titulo, sub, children }: { id?: string; titulo: string; sub?: string; children: React.ReactNode }) {
+  return <section id={id} className="tarj inf-tarj"><h3>{titulo}</h3>{sub && <p className="sub">{sub}</p>}{children}</section>;
+}
+function Cmp(ahoraV: number, antes: number, texto = "frente al periodo anterior"): { pie: string; tono?: "sube" | "baja" } {
+  if (!antes) return { pie: ahoraV ? "Antes: 0" : "Igual que antes" };
+  const p = Math.round(((ahoraV - antes) / Math.abs(antes)) * 100);
+  return { pie: `${p > 0 ? "▲" : p < 0 ? "▼" : "="} ${Math.abs(p)} % ${texto}`, tono: p > 0 ? "sube" : p < 0 ? "baja" : undefined };
+}
+const Pct = (v: number, t: number) => (t ? `${Math.round((v / t) * 100)} %` : "—");
+const linPago = (d: Datos) => (p: Datos["pagos"]["cobros"][number]): LineaV => ({ t: (p.user_id && d.nombre.get(p.user_id)) || p.persona_nombre || "Cliente borrado/a", s: `${fecha(p.pagado_en ?? p.creado_en)} · ${d.pagos.tarifaDe(p)}`, d: euro(p.importe_centimos), href: p.user_id ? d.ficha(p.user_id) : undefined });
+const primerNombre = (n: string) => n.split(" ")[0];
 
-type Informe = {
-  personas: { total: number; alumnas: number; invitadas: number; activas: number };
-  por_servicio: { grupal: number; individual: number; online: number; sin_servicio: number };
-  por_sexo: { mujer: number; hombre: number; otro: number; sin_dato: number };
-  por_edad: Record<string, number>;
-  altas_mensuales: { mes: string; altas: number }[];
-  tarifas: { nombre: string; servicio: string; contratadas: number; ingresos: number }[];
-  ingresos: {
-    total_periodo: number;
-    total_periodo_anterior: number;
-    total_mismo_periodo_ano_anterior: number;
-    descuentos_periodo: number;
-    pendiente_cobro: number;
-    pagos_periodo: number;
-    por_metodo: { metodo: string; total: number }[];
-    por_servicio: { servicio: string; total: number }[];
-    mensual: { mes: string; total: number; ano_anterior: number }[];
-    anual: { este_ano: number; ano_anterior: number };
-  };
-  conversion: { pruebas: number; convertidas: number };
-};
-
-type Pestana = "ingresos" | "conversion" | "retencion" | "entrenadores";
-type Vista = "atletas" | "pagos" | "cumpleanos";
-
-const PESTANAS: { id: Pestana; texto: string; ico: NombreIconoBento; pronto?: boolean }[] = [
-  { id: "ingresos", texto: "Ingresos y Márgenes", ico: "columnas" },
-  { id: "conversion", texto: "Conversión (Leads a Clientes)", ico: "diana" },
-  { id: "retencion", texto: "Retención y Asistencia", ico: "corazon" },
-  { id: "entrenadores", texto: "Entrenadores", ico: "grupo" },
-];
-const VISTAS: { id: Vista; texto: string; ico: NombreIconoBento }[] = [
-  { id: "atletas", texto: "Atletas", ico: "grupo" },
-  { id: "pagos", texto: "Pagos", ico: "euro" },
-  { id: "cumpleanos", texto: "Cumpleaños", ico: "regalo" },
-];
-const SERVICIO_TXT: Record<string, string> = { grupal: "Clases grupales", individual: "Individual", online: "Online", otros: "Otros" };
-const EDADES: [string, string][] = [
-  ["menos_18", "Menos de 18"],
-  ["de_18_a_25", "18 a 25"],
-  ["de_26_a_35", "26 a 35"],
-  ["de_36_a_45", "36 a 45"],
-  ["de_46_a_55", "46 a 55"],
-  ["mas_55", "Más de 55"],
-  ["sin_dato", "Sin fecha de nacimiento"],
-];
-export default async function Informes({
-  searchParams,
-}: {
-  searchParams: Promise<{ pestana?: string; vista?: string; periodo?: string; desde?: string; hasta?: string; modo?: string; servicios?: string }>;
-}) {
-  const { pestana: pe, vista: v, periodo: p, desde: d, hasta: h, modo: m, servicios: sv } = await searchParams;
-  const { supabase, user } = await requireAdmin("informes");
-  const METODOS = await nombresFormas();
-
-  // Servicios que ofrece: los de sus tarifas activas. El filtro solo deja elegir entre esos.
-  const { data: tarifasActivas } = await supabase.from("tipos_bono").select("servicio").eq("activo", true);
-  const ofrecidosIds = SERVICIOS_INFORME.map((s) => s.id).filter((id) => (tarifasActivas ?? []).some((t) => t.servicio === id));
-  const ofrecidos = SERVICIOS_INFORME.filter((s) => ofrecidosIds.includes(s.id));
-  const filtro = leerFiltroServicios(sv, ofrecidosIds);
-  const elegidos: Servicio[] = filtro ?? ofrecidosIds;
-  const verServicio = (s: Servicio) => filtro === null || filtro.includes(s);
-  const parametroServicios = textoFiltroServicios(filtro);
-
-  const pestana: Pestana = pe === "conversion" || pe === "retencion" || pe === "entrenadores" ? pe : "ingresos";
-  const vista: Vista = v === "pagos" || v === "cumpleanos" ? v : "atletas";
-  const periodo: Periodo = PERIODOS.some((x) => x.id === p) ? (p as Periodo) : "mes";
-  const hoy = claveDia(new Date().toISOString());
-  const rango = rangoDe(periodo, hoy, d, h);
-  const sufijo = `${fechaCorta(`${rango.desde}T12:00:00Z`)} – ${fechaCorta(`${rango.hasta}T12:00:00Z`)}`;
-
-  const modoCumples: "calendario" | "lista" = m === "lista" ? "lista" : "calendario";
-  const enIngresos = pestana === "ingresos";
-  const verCalendario = enIngresos && vista === "cumpleanos" && modoCumples === "calendario";
-  const necesitaStats = enIngresos && vista !== "cumpleanos";
-  const enConversion = pestana === "conversion";
-  const enRetencion = pestana === "retencion";
-  const enEntrenadores = pestana === "entrenadores";
-
-  const [{ data }, atletas, meses, cumples, todosCumples, series, conv, ret, ent] = await Promise.all([
-    // El filtro solo se manda a la base de datos cuando hay uno elegido: así sin filtro funciona igual que siempre.
-    necesitaStats || enConversion
-      ? supabase.rpc("estadisticas", filtro === null ? { p_desde: rango.desde, p_hasta: rango.hasta } : { p_desde: rango.desde, p_hasta: rango.hasta, p_servicios: filtro })
-      : Promise.resolve({ data: null }),
-    necesitaStats ? informeAtletas(rango, filtro) : Promise.resolve(null),
-    necesitaStats && vista === "pagos" ? ingresosPorMesYServicio(rango.hasta, filtro) : Promise.resolve(null),
-    enIngresos && vista === "cumpleanos" && modoCumples === "lista" ? cumpleanos(rango, filtro) : Promise.resolve(null),
-    verCalendario ? todosCumpleanos(filtro) : Promise.resolve(null),
-    // Las gráficas mes a mes de las tarjetas no se filtran por servicio: con filtro no se muestran.
-    (necesitaStats || enRetencion) && filtro === null ? obtenerSeriesBento().catch((): SeriesBento | null => null) : Promise.resolve(null),
-    enConversion ? duenoDeLeads().then(leerDatosLeads).then((d) => calcularConversion(d, rango, hoy, filtro)).catch(() => null) : Promise.resolve(null),
-    enRetencion ? leerDatosRetencion().then((d) => calcularRetencion(d, rango, hoy, filtro)).catch(() => null) : Promise.resolve(null),
-    enEntrenadores ? datosEntrenadores(rango.desde, rango.hasta).catch(() => null) : Promise.resolve(null),
-  ]);
-  const inf = data as Informe | null;
-
-  const enlace = (cambios: { pestana?: Pestana; vista?: Vista; modo?: string } = {}) => {
-    const q = new URLSearchParams();
-    q.set("pestana", cambios.pestana ?? pestana);
-    q.set("vista", cambios.vista ?? vista);
-    if (cambios.modo ?? (vista === "cumpleanos" ? modoCumples : "")) q.set("modo", cambios.modo ?? modoCumples);
-    q.set("periodo", periodo);
-    if (periodo === "personalizado") {
-      q.set("desde", rango.desde);
-      q.set("hasta", rango.hasta);
-    }
-    return `/admin/informes?${q.toString()}${parametroServicios}`;
-  };
-
-  const kpiSerie = (s: { d: number[]; p?: number[] } | undefined): SerieKpi | undefined => (series && s ? { meses: series.meses, d: s.d, p: s.p } : undefined);
-  const filtros = ofrecidos.length > 1 ? <FiltrosInforme ofrecidos={ofrecidos} elegidos={elegidos} /> : null;
-
-  const selectorCumples = (
-    <Segmentado
-      etiqueta="Cómo ver los cumpleaños"
-      activo={modoCumples}
-      opciones={[
-        { id: "calendario", texto: "Calendario", icono: "cal", href: enlace({ modo: "calendario" }) },
-        { id: "lista", texto: "Lista", icono: "lista", href: enlace({ modo: "lista" }) },
-      ]}
-    />
-  );
-
-
+export default async function Informes({ searchParams }: PageProps<"/admin/informes">) {
+  const d = await cargar(await searchParams);
+  const { tab, r, serv, desde, hasta } = d;
+  const q = (o: Record<string, string>) => `/admin/informes?${new URLSearchParams({ t: tab, r, ...(serv ? { s: serv } : {}), ...(r === "custom" ? { d: desde, h: hasta } : {}), ...o }).toString()}`;
+  const fmt = (x: string) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(x + "T12:00:00Z"));
   return (
-    <main className={`${styles.pagina} ${figtree.className}`}>
-
-
-      <div className={`${b.raiz} ${i.estilo}`}>
-        <header className={b.titulo}>
-          <div className="tx" style={{ flex: 1, minWidth: 220 }}>
-            <h1 className={i.tituloMovil}>Informes</h1>
-            <small>Periodo mostrado</small>
-            <p>{sufijo}</p>
-          </div>
-          <DescargarDatos />
-        </header>
-
-        <nav className={i.tabs} aria-label="Informes">
-          {PESTANAS.map((t) => (
-            <Link key={t.id} href={enlace({ pestana: t.id })} className={i.tab} aria-current={t.id === pestana ? "page" : undefined}>
-              <IconoBento n={t.ico} s={16} />
-              {t.texto}
-            </Link>
-          ))}
-        </nav>
-
-        {enConversion && (
-          <>
-            <div className={i.controles}>
-              <span />
-              <div className={i.derecha}>
-                {filtros}
-                <SelectorPeriodo periodo={periodo} desde={rango.desde} hasta={rango.hasta} />
-              </div>
-            </div>
-            {filtro !== null && filtro.length === 0 && <p className={i.lineaGris}>No hay ningún servicio marcado. Marca alguno en Filtros para ver datos.</p>}
-            {conv ? (
-              <ConversionInforme c={conv} prueba={inf?.conversion ?? null} filtrado={filtro !== null} />
-            ) : (
-              <p className={i.error}>No se han podido calcular los datos de conversión.</p>
-            )}
-          </>
-        )}
-
-        {enRetencion && (
-          <>
-            <div className={i.controles}>
-              <span />
-              <div className={i.derecha}>
-                {filtros}
-                <SelectorPeriodo periodo={periodo} desde={rango.desde} hasta={rango.hasta} />
-              </div>
-            </div>
-            {filtro !== null && filtro.length === 0 && <p className={i.lineaGris}>No hay ningún servicio marcado. Marca alguno en Filtros para ver datos.</p>}
-            {ret ? (
-              <RetencionInforme r={ret} serieRet={series ? { meses: series.meses, d: series.retencion.d, p: series.retencion.p } : undefined} filtrado={filtro !== null} />
-            ) : (
-              <p className={i.error}>No se han podido calcular los datos de retención y asistencia.</p>
-            )}
-          </>
-        )}
-
-        {enEntrenadores && (
-          <>
-            <div className={i.controles}>
-              <span />
-              <div className={i.derecha}>
-                <SelectorPeriodo periodo={periodo} desde={rango.desde} hasta={rango.hasta} />
-              </div>
-            </div>
-            {ent ? <EntrenadoresInforme datos={ent} /> : <p className={i.error}>No se han podido calcular los datos de los entrenadores.</p>}
-          </>
-        )}
-
-        {enIngresos && (
-          <>
-            <div className={i.controles}>
-              <Segmentado etiqueta="Qué informe ver" acento activo={vista} opciones={VISTAS.map((x) => ({ id: x.id, texto: x.texto, icono: x.ico, href: enlace({ vista: x.id }) }))} />
-              {!verCalendario && (
-                <div className={i.derecha}>
-                  {filtros}
-                  <SelectorPeriodo periodo={periodo} desde={rango.desde} hasta={rango.hasta} />
-                </div>
-              )}
-              {verCalendario && filtros && <div className={i.derecha}>{filtros}</div>}
-            </div>
-
-            {filtro !== null && filtro.length === 0 && <p className={i.lineaGris}>No hay ningún servicio marcado. Marca alguno en Filtros para ver datos.</p>}
-            {necesitaStats && (!inf || !atletas) && (
-              <p className={i.error}>
-                {filtro !== null
-                  ? "No se han podido calcular los informes con ese filtro. Si es la primera vez que lo usas, falta actualizar la base de datos (migración 135)."
-                  : "No se han podido calcular los informes."}
-              </p>
-            )}
-
-            {vista === "atletas" && inf && atletas && (
-              <div className={b.bento}>
-                <TarjetaKpi
-                  titulo="Activas"
-                  icono="grupo"
-                  valor={inf.personas.activas}
-                  formato="ent"
-                  exp={`«Activa» = con un bono o plan en vigor, o que ha venido a clase o entrenado en los últimos 30 días. Hay ${inf.personas.alumnas} alumnos/as${filtro === null ? ` y ${inf.personas.invitadas} invitados/as` : ""}.`}
-                  notas={<span className={b.peq}>{inf.personas.alumnas} alumnos/as{filtro === null ? ` · ${inf.personas.invitadas} invitados/as` : ""}</span>}
-                />
-                <TarjetaKpi
-                  titulo="Nuevas en el periodo"
-                  icono="altas"
-                  valor={atletas.nuevos.length}
-                  formato="ent"
-                  serie={kpiSerie(series?.altas)}
-                  exp="Personas cuyo primer bono es de este periodo."
-                  notas={
-                    <>
-                      <span className={b.peq}>{atletas.pruebas} han probado una clase</span>
-                      {frenteAlMes(series?.altas)}
-                    </>
-                  }
-                />
-                <TarjetaKpi
-                  titulo="Perdidas"
-                  icono="perdidas"
-                  valor={atletas.perdidas.length}
-                  formato="ent"
-                  serie={kpiSerie(series?.perdidas)}
-                  exp="«Perdida» = se le acabó o caducó el bono y han pasado más de 7 días sin que contrate nada. No renovaron su bono."
-                  notas={
-                    <>
-                      <span className={b.peq}>No renovaron su bono</span>
-                      {frenteAlMes(series?.perdidas, false)}
-                    </>
-                  }
-                />
-                <TarjetaKpi
-                  titulo="Retención"
-                  icono="corazon"
-                  valor={atletas.retencion ? Math.round((atletas.retencion.siguen / atletas.retencion.base) * 100) : 0}
-                  textoValor={atletas.retencion ? undefined : "—"}
-                  formato="pct"
-                  serie={kpiSerie(series?.retencion)}
-                  exp="De las personas que tenían un bono en vigor al empezar el periodo, cuántas lo siguen teniendo al final."
-                  notas={
-                    <>
-                      <span className={b.peq}>{atletas.retencion ? `${atletas.retencion.siguen} de ${atletas.retencion.base} siguen` : "Sin alumnos/as al empezar el periodo"}</span>
-                      {frenteAlMes(series?.retencion)}
-                    </>
-                  }
-                />
-                <TarjetaKpi
-                  titulo="Ausencias"
-                  icono="ausencias"
-                  valor={atletas.totalAusencias}
-                  formato="ent"
-                  exp="Veces que alguien reservó una clase y no se presentó."
-                  notas={<span className={b.peq}>No se presentaron a su clase</span>}
-                />
-                <section className={b.t} style={{ gridColumn: "span 3" }}>
-                  <Eti ico="doc">Lista de atletas</Eti>
-                  <p className={i.parrafo}>Descarga una fila por persona en Excel: DNI, nombre, apellidos, correo, teléfono, cumpleaños, fecha de alta, tarifa actual, descuentos, dinero gastado, pagado hasta, sexo, días sin entrenar y días desde el alta.</p>
-                  <div style={{ marginTop: "auto" }}>
-                    <a className={i.btnNegro} href="/admin/exportar/atletas" download>
-                      Descargar la lista de atletas (Excel)
-                    </a>
-                  </div>
-                </section>
-
-                <section className={`${b.t} ${b.s2}`}>
-                  <Eti ico="grupo">Alumnos/as por tipo de servicio</Eti>
-                  <p className={b.peq}>Un/a alumno/a con varios servicios cuenta en cada uno.</p>
-                  <Aro
-                    centro={String(
-                      (verServicio("grupal") ? inf.por_servicio.grupal : 0) + (verServicio("individual") ? inf.por_servicio.individual : 0) + (verServicio("online") ? inf.por_servicio.online : 0),
-                    )}
-                    sub="servicios"
-                    items={[
-                      ...(verServicio("grupal") ? [{ n: "Clases grupales", v: inf.por_servicio.grupal }] : []),
-                      ...(verServicio("individual") ? [{ n: "Individuales", v: inf.por_servicio.individual }] : []),
-                      ...(verServicio("online") ? [{ n: "Online", v: inf.por_servicio.online }] : []),
-                      ...(filtro === null ? [{ n: "Sin servicio asignado", v: inf.por_servicio.sin_servicio }] : []),
-                    ]}
-                  />
-                </section>
-                <section className={`${b.t} ${b.s2}`}>
-                  <Eti ico="grupo">Alumnos/as por sexo</Eti>
-                  <Aro
-                    centro={String(inf.por_sexo.mujer + inf.por_sexo.hombre + inf.por_sexo.otro + inf.por_sexo.sin_dato)}
-                    sub="personas"
-                    items={[
-                      { n: "Mujeres", v: inf.por_sexo.mujer },
-                      { n: "Hombres", v: inf.por_sexo.hombre },
-                      { n: "Otro", v: inf.por_sexo.otro },
-                      { n: "Sin indicar", v: inf.por_sexo.sin_dato },
-                    ]}
-                  />
-                </section>
-
-                <section className={`${b.t} ${b.s2}`}>
-                  <Eti ico="grupo">Alumnos/as por edad</Eti>
-                  <FilasBarra filas={EDADES.map(([k, texto]) => ({ texto, valor: inf.por_edad[k] ?? 0 }))} />
-                </section>
-                <TarjetaGrafica
-                  titulo="Nuevos alumnos/as por mes"
-                  icono="altas"
-                  ancho="s2"
-                  formato="ent"
-                  meses={inf.altas_mensuales.map((x) => mesTxt(x.mes))}
-                  series={[{ n: "Nuevos alumnos/as", d: inf.altas_mensuales.map((x) => x.altas), c: "var(--acento)" }]}
-                />
-
-                <section className={`${b.t} ${b.s2}`}>
-                  <Eti ico="diana">Ocupación de cada clase</Eti>
-                  <p className={b.peq}>Porcentaje medio de plazas ocupadas en las clases del periodo que ya han pasado.</p>
-                  {atletas.ocupacion.length === 0 ? <p className={i.vacio}>Sin clases en este periodo.</p> : <FilasBarra formato={(n) => `${n} %`} filas={atletas.ocupacion.map((f) => ({ texto: f.texto, valor: f.valor }))} />}
-                </section>
-                <section className={`${b.t} ${b.s2}`}>
-                  <Eti ico="tarjeta">Tarifas más contratadas</Eti>
-                  {inf.tarifas.length === 0 ? (
-                    <p className={i.vacio}>Todavía no hay datos.</p>
-                  ) : (
-                    <FilasBarra formato={(n) => `${n} ${n === 1 ? "vez" : "veces"}`} filas={inf.tarifas.map((t) => ({ texto: t.nombre, valor: t.contratadas }))} />
-                  )}
-                </section>
-
-                <TarjetaLista titulo="Nuevas en el periodo" ico="altas" n={atletas.nuevos.length} ancho="s2">
-                  <ListaPersonas filas={personas(atletas.nuevos)} vacio="Nadie ha empezado en este periodo." />
-                </TarjetaLista>
-                <TarjetaLista titulo="Perdidas" ico="perdidas" n={atletas.perdidas.length} ancho="s2">
-                  <ListaPersonas filas={personas(atletas.perdidas)} vacio="Nadie ha dejado de renovar en este periodo." />
-                </TarjetaLista>
-                <TarjetaLista titulo="Ausencias" ico="ausencias" n={atletas.totalAusencias} ancho="s4">
-                  <ListaPersonas
-                    filas={atletas.ausencias.map((a) => ({ id: a.id, nombre: a.nombre, detalle: "No se presentó a su clase", pill: `${a.veces} ${a.veces === 1 ? "vez" : "veces"}`, urgente: a.veces >= 3 }))}
-                    vacio="Nadie ha faltado sin avisar en este periodo."
-                  />
-                </TarjetaLista>
-              </div>
-            )}
-
-            {vista === "pagos" && inf && atletas && meses && (
-              <div className={b.bento}>
-                <TarjetaKpi
-                  titulo="Cobrado en el periodo"
-                  icono="euro"
-                  valor={inf.ingresos.total_periodo / 100}
-                  formato="eur"
-                  serie={kpiSerie(series?.cobrado)}
-                  exp={`El dinero que ha entrado en el periodo por los pagos de tus alumnos/as (${inf.ingresos.pagos_periodo} pagos).`}
-                  notas={
-                    <>
-                      <span className={b.peq}>{inf.ingresos.pagos_periodo} pagos</span>
-                      <Delta actual={inf.ingresos.total_periodo} antes={inf.ingresos.total_periodo_anterior} etiqueta="vs periodo anterior" />
-                      <Delta actual={inf.ingresos.total_periodo} antes={inf.ingresos.total_mismo_periodo_ano_anterior} etiqueta="vs el año pasado" />
-                    </>
-                  }
-                />
-                <TarjetaKpi
-                  titulo="Pendiente de cobro"
-                  icono="reloj"
-                  valor={inf.ingresos.pendiente_cobro / 100}
-                  formato="eur"
-                  exp={`Dinero que te deben todavía. Descuentos concedidos en el periodo: ${eur(inf.ingresos.descuentos_periodo)}. Cuanto menos pendiente, mejor.`}
-                  notas={<span className={b.peq}>Descuentos concedidos: {eur(inf.ingresos.descuentos_periodo)}</span>}
-                />
-                <TarjetaKpi
-                  titulo="Este año"
-                  icono="cal"
-                  valor={inf.ingresos.anual.este_ano / 100}
-                  formato="eur"
-                  exp={`Todo lo cobrado desde el 1 de enero. Se compara con el año pasado completo (${eur(inf.ingresos.anual.ano_anterior)}).`}
-                  notas={<Delta actual={inf.ingresos.anual.este_ano} antes={inf.ingresos.anual.ano_anterior} etiqueta="vs el año pasado (completo)" />}
-                />
-                <TarjetaKpi
-                  titulo="Pago medio"
-                  icono="receipt"
-                  valor={inf.ingresos.pagos_periodo > 0 ? Math.round(inf.ingresos.total_periodo / inf.ingresos.pagos_periodo) / 100 : 0}
-                  formato="eur"
-                  serie={kpiSerie(series?.medio)}
-                  exp="Lo que paga de media cada persona cada vez que paga: el dinero cobrado dividido entre el número de pagos."
-                  notas={
-                    <>
-                      <span className={b.peq}>Importe medio de cada pago cobrado</span>
-                      {frenteAlMes(series?.medio)}
-                    </>
-                  }
-                />
-
-                <TarjetaGrafica
-                  titulo="Ingresos mes a mes"
-                  icono="euro"
-                  formato="eur"
-                  meses={inf.ingresos.mensual.map((x) => mesTxt(x.mes))}
-                  leyenda={[
-                    { n: "Últimos 12 meses", c: "var(--acento)" },
-                    { n: "Mismo mes del año anterior", c: "var(--sec)" },
-                  ]}
-                  series={[
-                    { n: "Últimos 12 meses", d: inf.ingresos.mensual.map((x) => x.total / 100), c: "var(--acento)" },
-                    { n: "Mismo mes del año anterior", d: inf.ingresos.mensual.map((x) => x.ano_anterior / 100), c: "var(--sec)", dash: true },
-                  ]}
-                />
-
-                <section className={`${b.t} ${b.s2}`}>
-                  <Eti ico="grupo">Por tipo de servicio</Eti>
-                  {inf.ingresos.por_servicio.length === 0 ? (
-                    <p className={i.vacio}>No hay cobros en este periodo.</p>
-                  ) : (
-                    <Aro formato="eur" centro={eur(inf.ingresos.total_periodo)} sub="cobrado" items={inf.ingresos.por_servicio.map((x) => ({ n: SERVICIO_TXT[x.servicio] ?? x.servicio, v: x.total / 100 }))} />
-                  )}
-                </section>
-                <section className={`${b.t} ${b.s2}`}>
-                  <Eti ico="tarjeta">Por método de pago</Eti>
-                  {inf.ingresos.por_metodo.length === 0 ? (
-                    <p className={i.vacio}>No hay cobros en este periodo.</p>
-                  ) : (
-                    <FilasBarra formato={(n) => eur(n * 100)} filas={inf.ingresos.por_metodo.map((x) => ({ texto: METODOS[x.metodo] ?? x.metodo, valor: x.total / 100 }))} />
-                  )}
-                </section>
-
-                <TarjetaGraficaServicios
-                  meses={meses}
-                  verServicio={verServicio}
-                  sinFiltro={filtro === null}
-                  pie={
-                    <details className={i.det}>
-                          <summary>
-                            Ver la tabla con los importes de cada mes <IconoBento n="abajo" s={16} />
-                          </summary>
-                          <div className={i.tablaCaja}>
-                            <table className={i.tabla}>
-                              <thead>
-                                <tr>
-                                  <th>Mes</th>
-                                  {verServicio("grupal") && <th>Grupales</th>}
-                                  {verServicio("individual") && <th>Individuales</th>}
-                                  {verServicio("online") && <th>Online</th>}
-                                  {filtro === null && <th>Otros</th>}
-                                  <th>Total</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {[...meses].reverse().map((x) => (
-                                  <tr key={x.mes}>
-                                    <td>{mesTxt(x.mes)}</td>
-                                    {verServicio("grupal") && <td>{eur(x.grupal)}</td>}
-                                    {verServicio("individual") && <td>{eur(x.individual)}</td>}
-                                    {verServicio("online") && <td>{eur(x.online)}</td>}
-                                    {filtro === null && <td>{eur(x.otros)}</td>}
-                                    <td>
-                                      <strong>{eur(x.total)}</strong>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </details>
-                  }
-                />
-              </div>
-            )}
-
-            {verCalendario && todosCumples && (
-              <div className={b.bento}>
-                <CumpleanosCalendario personas={todosCumples} hoy={hoy} selector={selectorCumples} />
-              </div>
-            )}
-            {enIngresos && vista === "cumpleanos" && modoCumples === "lista" && cumples && (
-              <div className={b.bento}>
-                <section className={`${b.t} ${b.s4}`}>
-                  <div className={b.cabG}>
-                    <Eti ico="regalo" n={cumples.length}>
-                      Cumpleaños del periodo
-                    </Eti>
-                    {selectorCumples}
-                  </div>
-                  {cumples.length === 0 ? (
-                    <p className={i.vacio}>No hay cumpleaños en este periodo.</p>
-                  ) : (
-                    <div className={`${i.lista} ${i.dosCol}`}>
-                      {cumples.map((c, n) => (
-                        <Link key={`${c.id}-${n}`} href={`/admin/usuarios/${c.id}`} className={i.fila}>
-                          <span className={b.circ} style={{ width: 38, height: 38, fontSize: 14 }}>
-                            {iniciales(c.nombre)}
-                          </span>
-                          <span className="tx" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                            <b style={{ fontWeight: 600 }}>{c.nombre}</b>
-                            <small>
-                              {fechaCorta(`${c.fecha}T12:00:00Z`)} · cumple {c.edad}
-                            </small>
-                          </span>
-                          {c.fecha === hoy && (
-                            <span className={b.dias} style={{ color: "var(--acento)", borderColor: "var(--acento)" }}>
-                              Hoy
-                            </span>
-                          )}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-            )}
-          </>
-        )}
+    <>
+      <div className="inf-cab">
+        <h1>Informes</h1>
+        <Fechas r={r} d={desde} h={hasta} t={tab} s={serv} />
       </div>
-    </main>
+      <Pestanas actual={tab} items={TABS.map(([k, x]) => [k, x, q({ t: k })] as [string, string, string])} />
+      <p className="inf-periodo">{fmt(desde)} – {fmt(hasta)}{serv ? ` · ${nombreServicio(serv)}` : ""}</p>
+      {tab === "resumen" && <Resumen d={d} q={q} />}
+      {tab === "clientes" && <Clientes d={d} />}
+      {tab === "ingresos" && <Ingresos d={d} />}
+      {tab === "reservas" && <Reservas d={d} />}
+      {tab === "entreno" && <Entreno d={d} />}
+    </>
   );
 }
 
-// Gráfica de importes por mes con una serie por servicio (solo los servicios que se están viendo).
-function TarjetaGraficaServicios({ meses, verServicio, sinFiltro, pie }: { meses: { mes: string; grupal: number; individual: number; online: number; otros: number }[]; verServicio: (s: Servicio) => boolean; sinFiltro: boolean; pie: ReactNode }) {
-  const defs: { clave: "grupal" | "individual" | "online" | "otros"; n: string; c: string; ver: boolean }[] = [
-    { clave: "grupal", n: "Grupales", c: "var(--acento)", ver: verServicio("grupal") },
-    { clave: "individual", n: "Individuales", c: "var(--c2)", ver: verServicio("individual") },
-    { clave: "online", n: "Online", c: "var(--c3)", ver: verServicio("online") },
-    { clave: "otros", n: "Otros", c: "var(--sec)", ver: sinFiltro },
-  ];
-  const activas = defs.filter((x) => x.ver);
+// ───────── Resumen ─────────
+function Resumen({ d, q }: { d: Datos; q: (o: Record<string, string>) => string }) {
+  const { pagos, clientes: c, reservas: rs, entreno: en, nombre, ficha } = d;
+  const cn = Cmp(pagos.neto, pagos.netoPrev);
+  const ca = Cmp(c.activos.length, c.activosPrev);
+  const cab = Cmp(c.altas.length, c.altasPrev, "altas frente al periodo anterior");
+  const revisar = [
+    { t: "Pagos pendientes de cobrar", s: (() => { const n = new Set(pagos.pendientes.map((p) => p.user_id)).size; return `${n} ${n === 1 ? "persona" : "personas"} con un pago sin cobrar`; })(), v: euro(pagos.pendientes.reduce((x, p) => x + p.importe_centimos, 0)), color: "#e34948", href: q({ t: "ingresos" }) + "#movimientos", n: pagos.pendientes.length },
+    { t: "Sin venir ni entrenar", s: `${c.riesgo.length} ${c.riesgo.length === 1 ? "alumno/a" : "alumnos/as"} con señales de abandono`, v: String(c.riesgo.length), color: "#eda100", href: q({ t: "clientes" }) + "#riesgo", n: c.riesgo.length },
+    { t: "Bonos que caducan en 7 días", s: "Momento de proponer la renovación", v: String(rs.caducan7.length), color: "#7c3aed", href: q({ t: "reservas" }) + "#quedauna", n: rs.caducan7.length },
+    { t: "Les queda 1 clase", s: "El mejor momento para renovar", v: String(rs.quedaUna.length), color: "#2563eb", href: q({ t: "reservas" }) + "#quedauna", n: rs.quedaUna.length },
+    { t: "Sin entrenar en 7 días (online)", s: "Escríbeles antes de que se enfríen", v: String(en.sinEntrenar.length), color: "#0d9488", href: q({ t: "entreno" }) + "#sinentrenar", n: en.sinEntrenar.length },
+    { t: "Clases con lista de espera", s: "Hay demanda que no ha entrado", v: String(rs.conEspera.length), color: "#4a3aa7", href: q({ t: "reservas" }) + "#espera", n: rs.conEspera.length },
+  ].filter((x) => x.n > 0);
+
+  // Informe escrito con lo que dicen los datos
+  const frases: string[] = [];
+  if (pagos.neto || pagos.netoPrev) frases.push(`Has ingresado ${euro(pagos.neto)} netos${pagos.netoPrev ? `, un ${Math.abs(Math.round(((pagos.neto - pagos.netoPrev) / Math.abs(pagos.netoPrev)) * 100))} % ${pagos.neto >= pagos.netoPrev ? "más" : "menos"} que en el periodo anterior` : ""}.`);
+  const porServ = new Map<string, number>();
+  for (const p of pagos.cobros) porServ.set(pagos.servicioDeP(p), (porServ.get(pagos.servicioDeP(p)) ?? 0) + p.importe_centimos);
+  const mejor = [...porServ.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (mejor && pagos.bruto) frases.push(`El servicio que más aporta es ${nombreServicio(mejor[0])}: ${euro(mejor[1])} (${Math.round((mejor[1] / pagos.bruto) * 100)} % de lo cobrado).`);
+  frases.push(`Hay ${c.activos.length} ${c.activos.length === 1 ? "cliente activo" : "clientes activos"}: ${c.altas.length} ${c.altas.length === 1 ? "alta" : "altas"} y ${c.bajas.length} ${c.bajas.length === 1 ? "baja" : "bajas"} en el periodo${c.altas.length > c.bajas.length ? " (entran más de los que se van)" : c.bajas.length > c.altas.length ? " (se van más de los que entran: conviene revisar)" : ""}.`);
+  if (rs.llenas.length) {
+    const nom = (k: string) => { const [dd, h] = k.split(" "); return `${["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][+dd]} a las ${h}`; };
+    const top = rs.llenas[0], bajo = rs.llenas[rs.llenas.length - 1];
+    frases.push(`La clase más llena es la del ${nom(top.k)} (${top.v} %)${rs.llenas.length > 1 ? ` y la más vacía la del ${nom(bajo.k)} (${bajo.v} %)` : ""}.`);
+  }
+  if (rs.rankingFaltas[0]) frases.push(`Quien más plazas deja vacías: ${nombre.get(rs.rankingFaltas[0].u) ?? "—"} (${rs.rankingFaltas[0].total} ${rs.rankingFaltas[0].total === 1 ? "vez" : "veces"}).`);
+  if (en.periodo.length) frases.push(`Se han hecho ${en.periodo.length} entrenos online; ${Pct(en.hechos.length, en.periodo.length)} se terminaron.`);
+  if (c.riesgo.length) frases.push(`${c.riesgo.length === 1 ? "1 persona está" : `${c.riesgo.length} personas están`} en riesgo de irse; la más urgente es ${nombre.get(c.riesgo[0].id)} (${c.riesgo[0].motivo.toLowerCase()}).`);
+
+  const linPagos: LineaV[] = pagos.cobros.map((p) => ({ t: (p.user_id && nombre.get(p.user_id)) || p.persona_nombre || "Cliente borrado/a", s: `${fecha(p.pagado_en)} · ${pagos.tarifaDe(p)}`, d: euro(p.importe_centimos), href: p.user_id ? ficha(p.user_id) : undefined }));
+  const linAct: LineaV[] = c.activos.map((x) => ({ t: x.nombreCompleto, s: x.plan, href: ficha(x.id) }));
+  const linAB: LineaV[] = [...c.altas.map((x) => ({ t: x.nombreCompleto, s: "Alta · primera compra", d: "+1", href: ficha(x.id) })), ...c.bajas.map((x) => ({ t: x.nombreCompleto, s: "Baja · no renovó", d: "−1", href: ficha(x.id) }))];
   return (
-    <TarjetaGrafica
-      titulo="Por mes y tipo de servicio"
-      icono="columnas"
-      formato="eur"
-      ancho="s4"
-      pie={pie}
-      meses={meses.map((x) => mesTxt(x.mes))}
-      leyenda={activas.map((x) => ({ n: x.n, c: x.c }))}
-      series={activas.map((x) => ({ n: x.n, d: meses.map((m) => m[x.clave] / 100), c: x.c }))}
-    />
+    <>
+      <div className="stats">
+        <Ventana titulo="Ingresos netos" valor={euro(pagos.neto)} pie={cn.pie} tono={cn.tono} lineas={linPagos} />
+        <Ventana titulo="Clientes activos" valor={String(c.activos.length)} pie={ca.pie} tono={ca.tono} lineas={linAct} />
+        <Ventana titulo="Altas y bajas" valor={`+${c.altas.length} / −${c.bajas.length}`} pie={cab.pie} tono={cab.tono} lineas={linAB} />
+      </div>
+      <Tarjeta titulo="Para revisar" sub="Lo urgente, sin buscarlo en cada pestaña">
+        <div className="revisar">
+          {revisar.map((x) => <Link key={x.t} href={x.href} className="fila"><i style={{ background: x.color }} /><span><b>{x.t}</b><small>{x.s}</small></span><b className="v">{x.v}</b><span className="gris">›</span></Link>)}
+          {!revisar.length && <small className="gris">Nada urgente. Todo en orden.</small>}
+        </div>
+      </Tarjeta>
+      <Tarjeta titulo="Lo que dicen los datos" sub="Resumen escrito del periodo elegido">
+        <ul className="frases">{frases.map((f) => <li key={f}>{f}</li>)}</ul>
+      </Tarjeta>
+    </>
+  );
+}
+
+// ───────── Clientes ─────────
+function Clientes({ d }: { d: Datos }) {
+  const { clientes: c, ficha } = d;
+  const servParts: Parte[] = [...c.porServicioCli.entries()].map(([k, s]) => ({ t: nombreServicio(k), color: colorServicio(k), v: s.size }));
+  const tarifas = [...c.porTarifaCli.entries()].sort((a, b) => b[1].size - a[1].size);
+  const n = c.activos.length;
+  const permLin: LineaV[] = [...c.activos].sort((a, b) => (c.mesesDe.get(b.id) ?? 0) - (c.mesesDe.get(a.id) ?? 0)).map((x) => ({ t: x.nombreCompleto, s: x.plan, d: `${(c.mesesDe.get(x.id) ?? 0).toFixed(1)} meses`, href: ficha(x.id) }));
+  const msg = (nom: string, tipo: "venir" | "entrenar") => `Hola ${primerNombre(nom)}, ¡te echamos de menos! Hace tiempo que no te vemos ${tipo === "venir" ? "por clase" : "entrenar"}. ¿Cómo estás? Cuando quieras, te ayudo a retomar. 💪`;
+  return (
+    <>
+      <div className="stats">
+        <Ventana titulo="Activos" valor={String(n)} pie="únicos, sin duplicar" lineas={c.activos.map((x) => ({ t: x.nombreCompleto, s: x.plan, href: ficha(x.id) }))} />
+        <Ventana titulo="Nuevos" valor={`+${c.altas.length}`} pie="primera compra" tono="sube" lineas={c.altas.map((x) => ({ t: x.nombreCompleto, s: x.plan, href: ficha(x.id) }))} />
+        <Ventana titulo="Bajas" valor={`−${c.bajas.length}`} pie="no renovaron" tono="baja" lineas={c.bajas.map((x) => ({ t: x.nombreCompleto, s: x.email ?? "", href: ficha(x.id) }))} />
+      </div>
+      <div className="graficos">
+        <Anillo titulo="Clientes por tipo" centro={String(c.porTipo.reduce((x, p) => x + p.v, 0))} partes={c.porTipo} />
+        <Anillo titulo="Clientes por servicio" centro={String(n)} partes={servParts} />
+      </div>
+      <Tarjeta titulo="Altas y bajas" sub={`Cada ${c.paso === "dia" ? "día" : c.paso === "semana" ? "semana" : "mes"} del periodo elegido: en verde las altas, en rojo las bajas`}>
+        <AltasBajas serie={c.serie} />
+      </Tarjeta>
+      <div className="graficos">
+        <Tarjeta titulo="Permanencia" sub="Cuánto llevan contigo los clientes activos">
+          <div className="stats"><Ventana titulo="Media" valor={`${c.permanencia.media.toFixed(1).replace(".", ",")} meses`} pie="desde la primera compra" lineas={permLin} /><Ventana titulo="Más de 6 meses" valor={`${c.permanencia.mas6} %`} pie="de los activos" lineas={permLin.filter((l) => parseFloat(l.d ?? "0") >= 6)} /></div>
+          <Barras filas={c.permanencia.tramos.map((t, i) => ({ t: t.t, p: t.p, color: ["#a5bdf6", "#6f95ea", "#3b6ee0", "#1d4cb8"][i] }))} />
+        </Tarjeta>
+        <Tarjeta titulo="Tarifas contratadas" sub="% de clientes activos en cada tarifa">
+          <Barras filas={tarifas.map(([t, s], i) => ({ t, p: Math.round((s.size / Math.max(1, n)) * 100), color: PALETA[i % PALETA.length] }))} />
+        </Tarjeta>
+      </div>
+      <Tarjeta titulo="Renovación por servicio" sub="De los bonos que terminaron en el periodo, cuántos clientes volvieron a comprar">
+        <Barras filas={[...c.renov.entries()].map(([k, e]) => ({ t: nombreServicio(k), p: e.fin ? Math.round((e.vuelven / e.fin) * 100) : 0, color: colorServicio(k), extra: `${e.vuelven} de ${e.fin}` }))} />
+      </Tarjeta>
+      <Tarjeta id="riesgo" titulo="En riesgo de irse" sub="Ordenados por urgencia: un mensaje a tiempo suele salvar la renovación">
+        <div className="rank">
+          {c.riesgo.slice(0, 8).map((x) => {
+            const nom = d.nombre.get(x.id) ?? "";
+            const online = x.etiqueta.includes("entrenar");
+            const wa = whatsapp(d.cli.get(x.id)?.telefono, msg(nom, online ? "entrenar" : "venir"));
+            return (
+              <div className="fila" key={x.id}>
+                <Link href={ficha(x.id)}><b>{nom}</b><small>{x.motivo}</small></Link>
+                <b style={{ color: COLOR_RIESGO }}>{x.etiqueta}</b>
+                {wa ? <a className="b s" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : <small className="gris">Sin teléfono</small>}
+              </div>
+            );
+          })}
+          {!c.riesgo.length && <small className="gris">Nadie en riesgo ahora mismo</small>}
+        </div>
+      </Tarjeta>
+      <Tarjeta titulo="Perfil" sub={`Solo para conocer a tu clientela${c.perfil.faltan > 0 ? ` · ${c.perfil.faltan} sin algún dato` : ""}`}>
+        <div className="perfil">
+          {([["Edad", c.perfil.edad], ["Sexo", c.perfil.sexo], ["País", c.perfil.pais]] as const).map(([t, l]) => <div key={t}><h4>{t}</h4>{l.map((x) => <p key={x.t}><span>{x.t}</span><b>{x.p} %</b></p>)}{!l.length && <small className="gris">Sin datos</small>}</div>)}
+        </div>
+      </Tarjeta>
+    </>
+  );
+}
+
+// ───────── Ingresos ─────────
+function Ingresos({ d }: { d: Datos }) {
+  const { pagos, clientes: c, nombre, ficha } = d;
+  const lp = linPago(d);
+  const din = (t: string, color: string, v: number): Parte => ({ t, color, v, txt: euro(v) });
+  const sumaPor = (f: (p: (typeof pagos.cobros)[number]) => string) => { const m = new Map<string, number>(); for (const p of pagos.cobros) m.set(f(p), (m.get(f(p)) ?? 0) + p.importe_centimos); return m; };
+  const porServ: Parte[] = [...sumaPor(pagos.servicioDeP).entries()].map(([k, v]) => din(nombreServicio(k), colorServicio(k), v)).filter((p) => p.v > 0);
+  const porTarifa: Parte[] = [...sumaPor(pagos.tarifaDe).entries()].map(([k, v], i) => din(k, PALETA[i % PALETA.length], v)).filter((p) => p.v > 0);
+  return (
+    <>
+      <Tarjeta titulo="Ingresos del periodo" sub="Cobrado, no facturado ni prometido">
+        <div className="stats">
+          <Ventana titulo="Bruto cobrado" valor={euro(pagos.bruto)} pie="antes de devoluciones" lineas={pagos.cobros.map(lp)} />
+          <Ventana titulo="Devoluciones" valor={pagos.devol ? `−${euro(pagos.devol)}` : "0 €"} pie={pagos.bruto ? `${((pagos.devol / pagos.bruto) * 100).toFixed(1).replace(".", ",")} % del bruto` : ""} tono="baja" lineas={pagos.devueltos.map(lp)} />
+          <Ventana titulo="Neto" valor={euro(pagos.neto)} pie="lo que se queda" lineas={pagos.cobros.map(lp)} />
+          <Ventana titulo="Ingreso medio por cliente" valor={euro(pagos.medio)} pie={`neto ÷ ${c.activos.length} activos`} lineas={c.activos.map((x) => ({ t: x.nombreCompleto, s: x.plan, href: ficha(x.id) }))} />
+          <Ventana titulo="Pendiente de cobro" valor={euro(pagos.pendientes.reduce((x, p) => x + p.importe_centimos, 0))} pie="pagos sin cobrar" lineas={pagos.pendientes.map(lp)} />
+        </div>
+      </Tarjeta>
+      <Tarjeta titulo="Descuentos" sub="Lo que has descontado en los pagos cobrados del periodo">
+        <div className="stats">
+          <Ventana titulo="Total descontado" valor={euro(pagos.descuentoTotal)} pie={pagos.bruto + pagos.descuentoTotal ? `${((pagos.descuentoTotal / (pagos.bruto + pagos.descuentoTotal)) * 100).toFixed(1).replace(".", ",")} % del precio sin descuento` : ""} lineas={pagos.conDescuento.map((p) => ({ ...lp(p), d: `−${euro(p.descuento_centimos ?? 0)}`, s: `${p.descuentos?.nombre ?? "Descuento"} · ${fecha(p.pagado_en)}` }))} />
+          <Ventana titulo="Pagos con descuento" valor={String(pagos.conDescuento.length)} pie={Pct(pagos.conDescuento.length, pagos.cobros.length) + " de los pagos"} lineas={pagos.conDescuento.map(lp)} />
+        </div>
+      </Tarjeta>
+      <div className="graficos">
+        <Anillo titulo="Descuentos por tipo" centro={euro(pagos.descuentoTotal)} partes={[...pagos.porDescuento.entries()].map(([t, v], i) => din(t, PALETA[i % PALETA.length], v))} />
+        <Anillo titulo="Mezcla por servicio" centro={euro(pagos.neto)} partes={porServ} />
+        <Anillo titulo="Por tarifa" centro={euro(pagos.bruto)} partes={porTarifa} />
+      </div>
+      <Tarjeta id="movimientos" titulo="Últimos movimientos" sub="Todos los pagos del periodo">
+        <div className="tabla-mov">
+          <div className="cab"><span>Alumno/a</span><span>Concepto</span><span>Fecha</span><span>Importe</span><span>Estado</span><span>Factura</span></div>
+          {pagos.movimientos.map((p) => (
+            <div className="fil" key={p.id}>
+              <span>{p.user_id ? <Link href={ficha(p.user_id)}><b>{nombre.get(p.user_id) ?? p.persona_nombre ?? "—"}</b></Link> : <b>{p.persona_nombre ?? "Cliente borrado/a"}</b>}</span>
+              <span className="gris">{pagos.tarifaDe(p)}</span><span className="gris">{fecha(p.pagado_en ?? p.creado_en)}</span><b>{euro(p.importe_centimos)}</b>
+              <span><i className={`pill ${p.estado === "pagado" ? "bien" : p.estado === "anulado" ? "" : "mal"}`}>{p.estado === "pagado" ? "Pagado" : p.estado === "anulado" ? "Devuelto" : "Pendiente"}</i></span>
+              <span className="fact">{(() => { const f = pagos.facturas.get(p.id); if (p.estado === "pendiente") return <small className="gris">—</small>; return <>{p.estado === "anulado" && <a className="b s" href={`/pagos/recibo/${p.id}`} target="_blank" rel="noreferrer">Rectificativa {f?.rectificativa ?? ""}</a>}<a className="b s" href={p.estado === "anulado" ? `/pagos/recibo/${p.id}?tipo=original` : `/pagos/recibo/${p.id}`} target="_blank" rel="noreferrer">{p.estado === "anulado" ? "Original" : "Descargar"} {f?.original ?? ""}</a></>; })()}</span>
+            </div>
+          ))}
+          {!pagos.movimientos.length && <small className="gris">Sin pagos en este periodo</small>}
+        </div>
+      </Tarjeta>
+    </>
+  );
+}
+
+// ───────── Reservas ─────────
+function Reservas({ d }: { d: Datos }) {
+  const { reservas: rs, nombre, ficha } = d;
+  const tot = rs.rVen.length + rs.rFalta.length + rs.rTarde.length + rs.rTiempo.length;
+  const bloque = (t: string, v: number, color: string) => ({ t, p: tot ? Math.round((v / tot) * 100) : 0, color, extra: `${v} reservas` });
+  const msgRenov = (nom: string) => `Hola ${primerNombre(nom)}, te queda 1 clase en tu bono. ¿Quieres que te prepare la renovación para que no pierdas el ritmo? 😊`;
+  const cancelOtras = rs.canceladasMias.length - rs.cancMin.length - rs.cancLluvia.length;
+  return (
+    <>
+      <div className="inf-dos">
+        <Tarjeta titulo="Cuándo se llenan las clases" sub="Ocupación media de cada clase por día y hora. Cuanto más azul, más llena."><Mapa horas={rs.mapa.horas} filas={rs.mapa.filas} /></Tarjeta>
+        <Tarjeta titulo="Qué pasa con las reservas" sub="Cada reserva de las clases ya dadas en el periodo y cómo ha acabado">
+          <Barras filas={[bloque("Han venido", rs.rVen.length, "#2563eb"), bloque("Cancelaron a tiempo", rs.rTiempo.length, "#93b4f8"), bloque("Cancelaron tarde", rs.rTarde.length, "#a3a8b3"), bloque("No se presentaron", rs.rFalta.length, "#e34948")]} />
+          <p className="sub">Ocupación: {Pct(rs.ocupadas, rs.plazas)} · {rs.ocupadas} de {rs.plazas} plazas en {rs.dadas.length} clases</p>
+        </Tarjeta>
+      </div>
+      <div className="inf-tres">
+        <Tarjeta titulo="Clases canceladas por ti" sub={`De ${rs.dadas.length + rs.canceladasMias.length} programadas`}>
+          <div className="stats">
+            <Ventana titulo="Total" valor={String(rs.canceladasMias.length)} pie={Pct(rs.canceladasMias.length, rs.dadas.length + rs.canceladasMias.length)} lineas={rs.canceladasMias.map((s) => ({ t: s.tipos_clase?.nombre ?? "Clase", s: fecha(s.empieza_en), d: s.motivo_cancelacion ?? "Sin motivo" }))} />
+            <Ventana titulo="Por mínimo" valor={String(rs.cancMin.length)} pie="menos del mínimo" lineas={rs.cancMin.map((s) => ({ t: s.tipos_clase?.nombre ?? "Clase", s: fecha(s.empieza_en) }))} />
+            <Ventana titulo="Por lluvia" valor={String(rs.cancLluvia.length)} pie="sin sitio cubierto" lineas={rs.cancLluvia.map((s) => ({ t: s.tipos_clase?.nombre ?? "Clase", s: fecha(s.empieza_en) }))} />
+          </div>
+          {cancelOtras > 0 && <small className="gris">{cancelOtras} por otros motivos</small>}
+        </Tarjeta>
+        <Tarjeta id="espera" titulo="Lista de espera" sub="Demanda que no ha entrado">
+          <div className="stats">
+            <Ventana titulo="Entraron" valor={String(rs.entraron.length)} pie="desde la lista" lineas={rs.entraron.map((e) => ({ t: nombre.get(e.user_id) ?? "—", s: `${e.s.tipos_clase?.nombre ?? "Clase"} · ${fecha(e.s.empieza_en)}`, href: ficha(e.user_id) }))} />
+            <Ventana titulo="Se quedaron fuera" valor={String(rs.fuera.length)} pie="plazas perdidas" tono="baja" lineas={rs.fuera.map((e) => ({ t: nombre.get(e.user_id) ?? "—", s: `${e.s.tipos_clase?.nombre ?? "Clase"} · ${fecha(e.s.empieza_en)}`, href: ficha(e.user_id) }))} />
+            <Ventana titulo="Esperando ahora" valor={String(rs.conEspera.reduce((x, s) => x + s.lista_espera.length, 0))} pie={`en ${rs.conEspera.length} clases`} lineas={rs.conEspera.flatMap((s) => s.lista_espera.map((w) => ({ t: nombre.get(w.user_id) ?? "—", s: `${s.tipos_clase?.nombre ?? "Clase"} · ${fecha(s.empieza_en)}`, href: ficha(w.user_id) })))} />
+          </div>
+        </Tarjeta>
+        <Tarjeta titulo="Pruebas gratis" sub="Captación presencial">
+          <div className="stats">
+            <Ventana titulo="Vinieron a probar" valor={String(rs.pruebasPersonas.length)} pie="en el periodo" lineas={rs.pruebasPersonas.map((u) => ({ t: nombre.get(u) ?? "—", s: rs.pagaronDespues.includes(u) ? "Pagó después" : "Aún no ha pagado", href: ficha(u) }))} />
+            <Ventana titulo="Conversión" valor={Pct(rs.pagaronDespues.length, rs.pruebasPersonas.length)} pie={`${rs.pagaronDespues.length} de ${rs.pruebasPersonas.length} pagaron después`} lineas={rs.pagaronDespues.map((u) => ({ t: nombre.get(u) ?? "—", href: ficha(u) }))} />
+          </div>
+        </Tarjeta>
+      </div>
+      <div className="inf-dos">
+        <Tarjeta titulo="Cancelaciones tardías y no presentados" sub="Quién más plazas deja vacías sin tiempo de rellenarlas">
+          <div className="rank">
+            {rs.rankingFaltas.slice(0, 6).map((x, i) => <Link key={x.u} href={ficha(x.u)} className="fila"><i>{i + 1}</i><span><b>{nombre.get(x.u) ?? "—"}</b><small>{x.falta ? `${x.falta} no se presentó` : ""}{x.falta && x.tarde ? " · " : ""}{x.tarde ? `${x.tarde} canceló tarde` : ""}</small></span><b style={{ color: COLOR_RIESGO }}>{x.total} {x.total === 1 ? "vez" : "veces"}</b></Link>)}
+            {!rs.rankingFaltas.length && <small className="gris">Nadie en este periodo</small>}
+          </div>
+        </Tarjeta>
+        <Tarjeta id="quedauna" titulo="Les queda 1 clase" sub="El mejor momento para renovar: antes de que se queden sin bono">
+          <div className="rank">
+            {rs.quedaUna.map((b) => {
+              const nom = nombre.get(b.user_id) ?? "";
+              const wa = whatsapp(d.cli.get(b.user_id)?.telefono, msgRenov(nom));
+              return <div className="fila" key={b.id}><Link href={ficha(b.user_id)}><b>{nom}</b><small>{b.tipos_bono?.nombre}{b.caduca_en ? ` · caduca el ${fecha(b.caduca_en)}` : ""}</small></Link>{wa ? <a className="b s" href={wa} target="_blank" rel="noreferrer">Recordar renovación</a> : <small className="gris">Sin teléfono</small>}</div>;
+            })}
+            {!rs.quedaUna.length && <small className="gris">Nadie con una sola clase</small>}
+          </div>
+          {rs.caducan7.length > 0 && <p className="sub">{rs.caducan7.length} bonos caducan en los próximos 7 días</p>}
+        </Tarjeta>
+      </div>
+    </>
+  );
+}
+
+// ───────── Entrenamientos ─────────
+function Entreno({ d }: { d: Datos }) {
+  const { entreno: en, nombre, ficha, cli } = d;
+  const hechosPor = en.personas ? en.hechos.length / en.personas / en.semanas : 0;
+  const rel = (iso: string) => { const m = Math.round((Date.parse(d.ahora) - Date.parse(iso)) / 60000); return m < 60 ? `hace ${Math.max(1, m)} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : m < 2880 ? "ayer" : `hace ${Math.round(m / 1440)} días`; };
+  const recientes = en.periodo.slice(0, 8);
+  const cmp = Cmp(en.periodo.length, en.prev);
+  return (
+    <>
+      <Tarjeta titulo="Online: rutinas completadas" sub="Adherencia de los clientes online en el periodo">
+        <div className="stats">
+          <Ventana titulo="Completadas" valor={Pct(en.hechos.length, en.periodo.length)} pie={`${en.hechos.length} de ${en.periodo.length} rutinas`} lineas={en.periodo.map((e) => ({ t: nombre.get(e.user_id) ?? "—", s: `${e.nombre_rutina ?? "Rutina"}${e.nombre_sesion ? ` · ${e.nombre_sesion}` : ""} · ${fecha(e.creado_en)}`, d: e.estado === "terminado" ? "Terminada" : "Sin terminar", href: ficha(e.user_id) }))} />
+          <Ventana titulo="Por cliente" valor={hechosPor.toFixed(1).replace(".", ",")} pie="rutinas/semana" lineas={en.ids.map((u) => ({ t: nombre.get(u) ?? "—", d: `${en.hechos.filter((e) => e.user_id === u).length} rutinas`, href: ficha(u) }))} />
+          <Ventana titulo="Personas que entrenaron" valor={String(en.personas)} pie={cmp.pie} tono={cmp.tono} lineas={en.ids.map((u) => ({ t: nombre.get(u) ?? "—", href: ficha(u) }))} />
+        </div>
+      </Tarjeta>
+      <div className="inf-dos">
+        <Tarjeta id="sinentrenar" titulo="Sin entrenar en 7 días" sub="Escríbeles antes de que se enfríen">
+          <div className="rank">
+            {en.sinEntrenar.map((c) => {
+              const wa = whatsapp(c.telefono, `Hola ${primerNombre(c.nombreCompleto)}, ¿cómo vas con los entrenos? Hace unos días que no te veo por CalisCoach. Si necesitas que ajustemos algo, dime y lo vemos. 💪`);
+              return <div className="fila" key={c.id}><Link href={ficha(c.id)}><b>{c.nombreCompleto}</b><small>{c.plan}</small></Link>{wa ? <a className="b s" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : <small className="gris">Sin teléfono</small>}</div>;
+            })}
+            {!en.sinEntrenar.length && <small className="gris">Todos/as han entrenado esta semana</small>}
+          </div>
+        </Tarjeta>
+        <Tarjeta titulo="Personas más constantes" sub="Clases presenciales a las que han venido y rutinas online completadas">
+          <div className="rank">
+            {en.constantes.map((x, i) => <Link key={x.u} href={ficha(x.u)} className="fila"><i>{i + 1}</i><span><b>{nombre.get(x.u) ?? "—"}</b></span><b>{x.n} {x.tipo}</b></Link>)}
+            {!en.constantes.length && <small className="gris">Sin actividad en este periodo</small>}
+          </div>
+        </Tarjeta>
+      </div>
+      <Tarjeta titulo="Actividad reciente" sub="Lo último que han hecho tus alumnos/as">
+        <div className="rank">
+          {recientes.map((e) => (
+            <Link key={e.id} href={ficha(e.user_id)} className="fila"><span><b>{nombre.get(e.user_id) ?? cli.get(e.user_id)?.nombreCompleto ?? "—"}</b> {e.estado === "terminado" ? "completó" : "empezó"} «{e.nombre_rutina ?? "Rutina"}{e.nombre_sesion ? ` · ${e.nombre_sesion}` : ""}»{e.estado === "terminado" && e.resumen?.esfuerzo ? ` · esfuerzo ${e.resumen.esfuerzo}/10` : e.estado !== "terminado" ? " y no la terminó" : ""}</span><small>{rel(e.creado_en)}</small></Link>
+          ))}
+          {!recientes.length && <small className="gris">Sin actividad en este periodo</small>}
+        </div>
+      </Tarjeta>
+    </>
   );
 }

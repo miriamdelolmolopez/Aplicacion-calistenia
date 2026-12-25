@@ -1,6 +1,7 @@
 "use server";
 
 import { enSoloLectura } from "@/lib/como";
+import { VALORACIONES } from "@/lib/valoraciones";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -122,6 +123,21 @@ export async function finalizarEntreno(entrenoId: string, duracionSeg?: number):
     p_duracion_seg: duracionSeg && duracionSeg > 0 ? Math.round(duracionSeg) : null,
   });
   if (error) return { ok: false, codigo: codigoDe(error.message) };
+  return { ok: true };
+}
+
+// Guarda cómo le ha ido (dentro del resumen del entreno ya terminado).
+export async function valorarEntreno(entrenoId: string, valoracion: string, esfuerzo: number): Promise<Resultado> {
+  if (await enSoloLectura()) return { ok: false, codigo: "soloLectura" };
+  const user = await persona();
+  if (!user) return { ok: false, codigo: "sesion" };
+  if (!VALORACIONES.some((v) => v.valor === valoracion) || !Number.isInteger(esfuerzo) || esfuerzo < 1 || esfuerzo > 10) return { ok: false, codigo: "general" };
+
+  const db = createAdminClient();
+  const { data } = await db.from("entrenos").select("resumen").eq("id", entrenoId).eq("user_id", user.id).eq("estado", "terminado").maybeSingle();
+  if (!data) return { ok: false, codigo: "general" };
+  const { error } = await db.from("entrenos").update({ resumen: { ...((data.resumen as object | null) ?? {}), valoracion, esfuerzo } }).eq("id", entrenoId).eq("user_id", user.id);
+  if (error) return { ok: false, codigo: "general" };
   return { ok: true };
 }
 

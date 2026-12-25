@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardarOrigen } from "@/lib/leadsOrigen";
 import { SERVICIOS_INTERES } from "@/lib/leads";
 import { notificarApp } from "@/lib/notificaciones";
 import { duenoDeLeads, estadosDe } from "@/app/admin/leads/datos";
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
       nombre,
       email,
       telefono,
-      destino: "Formulario de la app",
+      destino: await guardarOrigen(entrenadorId, "Formulario de CalisCoach"),
       manual: false,
       info,
       llegada_en: new Date().toISOString(),

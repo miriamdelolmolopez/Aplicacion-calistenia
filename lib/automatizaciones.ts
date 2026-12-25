@@ -1,3 +1,4 @@
+import { porVenir } from "@/lib/porVenir";
 import "server-only";
 import { createHash } from "node:crypto";
 import { enviarCorreo } from "./email";
@@ -134,7 +135,8 @@ export async function bonoPorCaducar(): Promise<number> {
       }
       if (!p || !enviable(p.email) || !p.avisos_bono || a.canal_correo === false) continue;
       if (!(await reclamar("bono_caduca", b.id, p.id))) continue;
-      const n = b.clases_restantes;
+      // Las reservadas que aún no han llegado siguen siendo clases que le quedan.
+      const n = b.clases_restantes + ((await porVenir([b.id])).get(b.id) ?? 0);
       const en = p.idioma === "en";
       const clases =
         b.servicio === "online" ? "" : en ? `You have ${n} ${n === 1 ? "class" : "classes"} left.` : `Te quedan ${n} ${n === 1 ? "clase" : "clases"}.`;

@@ -16,7 +16,7 @@ export default async function Conexiones() {
   ]);
 
   return (
-    <main className={styles.pagina} style={{ maxWidth: 900, margin: "0 auto" }}>
+    <div className={styles.pagina} style={{ maxWidth: 900, margin: "0 auto" }}>
       <CabeceraAdmin>
         <h1>Conexiones de formularios</h1>
         <Link href="/admin/leads" className={styles.enlaceBarra}>
@@ -24,6 +24,6 @@ export default async function Conexiones() {
         </Link>
       </CabeceraAdmin>
       <ConectarFormularios conexiones={(data ?? []) as Conexion[]} tipos={tipos} etiquetas={etiquetas} />
-    </main>
+    </div>
   );
 }

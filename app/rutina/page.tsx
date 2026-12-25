@@ -1,226 +1,86 @@
-"use client";
-
+import { redirect } from "next/navigation";
+import { yo } from "@/lib/yo";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { descartarEntreno, iniciarEntreno } from "../entreno/acciones";
-import BarraSuperior from "../BarraSuperior";
-import styles from "../formularios.module.css";
-import Icono, { type NombreIcono } from "../Icono";
-import { textos } from "../textos";
-import { useIdioma } from "../useIdioma";
-import estilos from "./entrenamiento.module.css";
-import CalendarioEntreno from "./CalendarioEntreno";
-import DiasEntreno from "../ajustes/notificaciones/DiasEntreno";
-import { claveDia } from "@/lib/fechas";
-import { inicioSemanaDe, numeroSemana } from "@/lib/semanas";
-import { diaInicioSemana } from "@/lib/diaInicioSemana";
-import { createClient } from "@/lib/supabase/client";
-import { planOnlineComo } from "./planComo";
-import { leerComo } from "./useComo";
-import Cargando from "../Cargando";
+import { clave, diaLargo, hoy } from "@/lib/dia";
+import { VALORACIONES } from "@/lib/valoraciones";
+import { Fila, Lista, Pestanas } from "../ui";
 
-type Resumen = {
-  planActivo: boolean;
-  rutina: { nombre: string; fotoUrl: string | null; semana: number; objetivo: number; hechos: number; siguiente: { id: string; nombre: string } | null } | null;
-  enCurso: { id: string; nombre_sesion: string } | null;
-  diaInicio: number; // día en que empieza su semana de entreno (0 = lunes … 6 = domingo)
-  comoOtra: boolean; // Miriam mirando a otra persona: solo lectura
-};
+export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
+  const q = await yo();
+  const { t } = q;
+  const sp = await searchParams;
+  const historial = sp.v === "historial";
+  const calendario = historial && sp.ver === "calendario";
+  if (!q.online) redirect("/inicio");
+  const db = createAdminClient();
+  const [{ data: rutinas }, { data: entrenos }] = await Promise.all([
+    db.from("rutinas").select("id, nombre, rutina_sesiones(id, nombre, orden, archivada, rutina_items(id))").eq("user_id", q.id).eq("estado", "publicada").order("publicada_en", { ascending: false }),
+    db.from("entrenos").select("id, nombre_sesion, estado, empezado_en, terminado_en, duracion_seg, resumen").eq("user_id", q.id).in("estado", ["en_curso", "terminado"]).order("empezado_en", { ascending: false }).limit(100),
+  ]);
+  // Un entreno recién terminado hay que valorarlo antes de seguir.
+  // eslint-disable-next-line react-hooks/purity
+  const sinValorar = entrenos?.find((e) => e.estado === "terminado" && !(e.resumen as { valoracion?: string } | null)?.valoracion && Date.now() - Date.parse(e.terminado_en) < 864e5);
+  if (sinValorar) redirect(`/entreno/${sinValorar.id}`);
+  const abierto = entrenos?.find((e) => e.estado === "en_curso");
+  const hechos = (entrenos ?? []).filter((e) => e.estado === "terminado");
+  const fila = (e: (typeof hechos)[number]) => {
+    const r = (e.resumen ?? {}) as { valoracion?: string; esfuerzo?: number };
+    return <Fila key={e.id} href={`/entreno/${e.id}`} t={e.nombre_sesion} s={`${diaLargo(e.empezado_en, q.en)} · ${Math.round((e.duracion_seg ?? 0) / 60)} min`} d={<small>{VALORACIONES.find((v) => v.valor === r.valoracion)?.cara} {r.esfuerzo ? `${r.esfuerzo}/10` : ""}</small>} />;
+  };
 
-async function obtenerResumen(): Promise<Resumen> {
-  const supabase = createClient();
-  const como = leerComo(); // «ver como»: se lee lo de esa persona
-  const { data: plan } = como ? { data: await planOnlineComo(como) } : await supabase.rpc("mi_plan_online");
-  if (plan !== true) return { planActivo: false, rutina: null, enCurso: null, diaInicio: 0, comoOtra: !!como };  const { data: yo } = await supabase.auth.getUser();
-  const userId = como ?? yo.user?.id ?? "";
-  const diaInicio = await diaInicioSemana(supabase, userId);
-
-  const { data: curso } = await supabase
-    .from("entrenos")
-    .select("id, nombre_sesion")
-    .eq("user_id", userId)
-    .eq("estado", "en_curso")
-    .maybeSingle();
-
-  const { data } = await supabase
-    .from("rutinas")
-    .select("nombre, foto_url, entrenos_semana, publicada_en, rutina_sesiones(id, nombre, orden)")
-    .eq("rutina_sesiones.archivada", false)
-    .eq("user_id", userId)
-    .eq("estado", "publicada")
-    .order("publicada_en", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const r = data as {
-    nombre: string;
-    foto_url: string | null;
-    entrenos_semana: number | null;
-    publicada_en: string | null;
-    rutina_sesiones: { id: string; nombre: string; orden: number }[];
-  } | null;
-
-  let rutina: Resumen["rutina"] = null;
-  if (r) {
-    const hoy = claveDia(new Date().toISOString());
-    const lunes = inicioSemanaDe(hoy, diaInicio); // primer día de su semana de entreno
-    const { data: recientes } = await supabase
-      .from("entrenos")
-      .select("terminado_en")
-      .eq("user_id", userId)
-      .eq("estado", "terminado")
-      .gte("terminado_en", new Date(Date.now() - 8 * 86400000).toISOString());
-    const hechos = (recientes ?? []).filter((e) => e.terminado_en && claveDia(e.terminado_en) >= lunes).length;
-    rutina = {
-      nombre: r.nombre,
-      fotoUrl: r.foto_url,
-      semana: r.publicada_en ? numeroSemana(claveDia(r.publicada_en), hoy, diaInicio) : 1,
-      objetivo: r.entrenos_semana ?? Math.max(r.rutina_sesiones.length, 1),
-      hechos,
-      // La sesión que toca: se van haciendo en el orden de la rutina.
-      siguiente: (() => {
-        const lista = [...r.rutina_sesiones].sort((a, b) => a.orden - b.orden);
-        const s = lista.length > 0 ? lista[hechos % lista.length] : null;
-        return s ? { id: s.id, nombre: s.nombre } : null;
-      })(),
-    };
-  }
-  return { planActivo: true, rutina, enCurso: (curso as Resumen["enCurso"]) ?? null, diaInicio, comoOtra: !!como };
-}
-
-const OPCIONES: { href: string; icono: NombreIcono; texto: "opcionVerRutina" | "opcionHistorial" | "opcionMetricas" }[] = [
-  { href: "/rutina/ver", icono: "rutina", texto: "opcionVerRutina" },
-  { href: "/rutina/historial", icono: "historial", texto: "opcionHistorial" },
-  { href: "/progreso/estadisticas", icono: "metricas", texto: "opcionMetricas" },
-];
-
-// Entrenamiento online: pestaña «Mis rutinas» (resumen de la rutina actual y accesos).
-export default function Entrenamiento() {
-  const [idioma] = useIdioma();
-  const t = textos[idioma];
-  const router = useRouter();
-  const [datos, setDatos] = useState<Resumen | null>(null);
-  const [confirmando, setConfirmando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [iniciando, setIniciando] = useState(false);
-
-  useEffect(() => {
-    obtenerResumen().then(setDatos);
-  }, []);
-
-  async function descartar() {
-    if (!datos?.enCurso) return;
-    const r = await descartarEntreno(datos.enCurso.id);
-    setConfirmando(false);
-    if (!r.ok) {
-      setError(t.errorGeneral);
-      return;
-    }
-    setDatos(await obtenerResumen());
-  }
-
-  async function iniciar(sesionId: string) {
-    setError(null);
-    setIniciando(true);
-    const res = await iniciarEntreno(sesionId);
-    if (res.ok) return router.push(`/entreno/${res.id}`);
-    setIniciando(false);
-    setError(res.codigo === "soloLectura" ? t.err_soloLectura : t.errorGeneral);
-  }
-
-  const r = datos?.rutina;
-  const porcentaje = r ? Math.min(100, Math.round((r.hechos / r.objetivo) * 100)) : 0;
+  // Vista de calendario: los días con entreno salen marcados y al tocarlos se ven los de ese día.
+  const mes = typeof sp.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) ? sp.mes : hoy().slice(0, 7);
+  const dia = typeof sp.dia === "string" && sp.dia.startsWith(mes) ? sp.dia : "";
+  const delMes = hechos.filter((e) => clave(e.empezado_en).startsWith(mes));
+  const conEntreno = new Set(delMes.map((e) => clave(e.empezado_en)));
+  const [a, m] = mes.split("-").map(Number);
+  const hueco = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
+  const cal = "/rutina?v=historial&ver=calendario";
+  const otro = (n: number) => `${cal}&mes=${new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7)}`;
 
   return (
-    <main className={`${styles.pagina} ${styles.paginaAncha}`}>
-      <BarraSuperior izquierda={{ href: "/inicio", texto: "volver" }} />
-      <h1 className={estilos.titulo}>{t.entrenamientoTitulo}</h1>
-
-      {datos === null && <Cargando />}
-      {datos && !datos.planActivo && <p className={styles.aviso}>{t.planNoActivo}</p>}
-
-      {datos?.planActivo && (
-        <>
-          {datos.enCurso && (
-            <section className={estilos.curso}>
-              <strong>{t.entrenoEnCurso}</strong>
-              <div>{datos.enCurso.nombre_sesion}</div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button type="button" className={styles.boton} onClick={() => router.push(`/entreno/${datos.enCurso!.id}`)}>
-                  {t.continuarEntreno}
-                </button>
-                {!confirmando ? (
-                  <button type="button" className={styles.botonSecundario} onClick={() => setConfirmando(true)}>
-                    {t.descartarEntreno}
-                  </button>
-                ) : (
-                  <>
-                    <span className={styles.ayuda}>{t.confirmaDescartar}</span>
-                    <button type="button" className={styles.botonSecundario} onClick={descartar}>
-                      {t.siDescartar}
-                    </button>
-                    <button type="button" className={styles.botonSecundario} onClick={() => setConfirmando(false)}>
-                      {t.noDescartar}
-                    </button>
-                  </>
-                )}
-              </div>
-              {error && <p className={styles.error}>{error}</p>}
-            </section>
-          )}
-
-          {r ? (
-            <section className={estilos.resumen}>
-              <div className={estilos.resumenCuerpo}>
-                <h2>{r.nombre}</h2>
-                <p>
-                  {t.semanaNumero} {r.semana}
-                </p>
-                <p>
-                  {r.hechos} / {r.objetivo} {t.entrenamientosSemana}
-                </p>
-                <div className={estilos.barra} role="progressbar" aria-valuenow={porcentaje} aria-valuemin={0} aria-valuemax={100}>
-                  <div className={estilos.barraRelleno} style={{ width: `${porcentaje}%` }} />
-                </div>
-                {!datos.enCurso && r.siguiente && (
-                  <>
-                    <div className={estilos.accionEntreno}>
-                      <span className={estilos.siguienteEntreno}>{r.siguiente.nombre}</span>
-                      <button type="button" className={styles.boton} disabled={iniciando} onClick={() => iniciar(r.siguiente!.id)}>
-                        {idioma === "en" ? "Start workout" : "Iniciar entrenamiento"}
-                      </button>
-                    </div>
-                    {error && <p className={styles.error}>{error}</p>}
-                  </>
-                )}
-              </div>
-            </section>
-          ) : (
-            <p className={styles.aviso}>{t.preparandoRutina}</p>
-          )}
-
-          <ul className={estilos.opciones}>
-            {OPCIONES.map((o) => (
-              <li key={o.href}>
-                <Link href={o.href}>
-                  <span>
-                    <Icono nombre={o.icono} tamano={20} />
-                  </span>
-                  {t[o.texto]}
-                  <span aria-hidden="true">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <div style={{ marginTop: 14 }}>
-            <CalendarioEntreno alCambiarInicio={() => obtenerResumen().then(setDatos)} />
-          </div>
-
-          <DiasEntreno en={idioma === "en"} />
-
-        </>
+    <>
+      <h1>{t("Entreno", "Training")}</h1>
+      <Pestanas actual={historial ? "h" : "m"} items={[["m", t("Mis entrenamientos", "My workouts"), "/rutina"], ["h", t("Historial", "History"), "/rutina?v=historial"]]} />
+      {abierto && <Lista><Fila t={t("Tienes un entreno a medias", "Workout in progress")} s={abierto.nombre_sesion} href={`/entreno/${abierto.id}`} /></Lista>}
+      {historial && (
+        <div className="selector">
+          <Link href="/rutina?v=historial" aria-current={!calendario ? "true" : undefined}>{t("Lista", "List")}</Link>
+          <Link href={cal} aria-current={calendario ? "true" : undefined}>{t("Calendario", "Calendar")}</Link>
+        </div>
       )}
-    </main>
+      {calendario ? (
+        <>
+          <div className="flechas">
+            <Link href={otro(-1)} aria-label={t("Mes anterior", "Previous month")}>‹</Link>
+            <b>{new Intl.DateTimeFormat(q.en ? "en-GB" : "es-ES", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(a, m - 1, 15)))}</b>
+            <Link href={otro(1)} aria-label={t("Mes siguiente", "Next month")}>›</Link>
+          </div>
+          <div className="mes">
+            {(q.en ? "MTWTFSS" : "LMXJVSD").split("").map((l, i) => <span className="h" key={i}>{l}</span>)}
+            {Array.from({ length: hueco }, (_, i) => <span key={"h" + i} />)}
+            {Array.from({ length: new Date(Date.UTC(a, m, 0)).getUTCDate() }, (_, i) => {
+              const d = `${mes}-${String(i + 1).padStart(2, "0")}`;
+              return conEntreno.has(d) ? <Link key={d} className={d === dia ? "si sel" : "si"} href={`${cal}&mes=${mes}&dia=${d}`} scroll={false}>{i + 1}</Link> : <span key={d}>{i + 1}</span>;
+            })}
+          </div>
+          {dia ? <Lista>{delMes.filter((e) => clave(e.empezado_en) === dia).map(fila)}</Lista> : <p className="centro"><small>{delMes.length ? t("Pulsa un día marcado para ver su entreno", "Tap a marked day to see its workout") : t("Sin entrenos este mes", "No workouts this month")}</small></p>}
+        </>
+      ) : historial ? (
+        <Lista vacio={t("Todavía no has terminado ningún entreno", "No workouts yet")}>{hechos.map(fila)}</Lista>
+      ) : (
+        (rutinas?.length ? rutinas : [null]).map((r) =>
+          r === null ? <Lista key="x" vacio={t("Todavía no tienes rutina", "No routine yet")} /> : (
+            <div key={r.id}>
+              <h2>{r.nombre}</h2>
+              <Lista>
+                {r.rutina_sesiones.filter((s) => !s.archivada).sort((a, b) => a.orden - b.orden).map((s) => <Fila key={s.id} t={s.nombre} s={`${s.rutina_items.length} ${t("ejercicios", "exercises")}`} href={`/rutina/${s.id}`} />)}
+              </Lista>
+            </div>
+          ),
+        )
+      )}
+    </>
   );
 }

@@ -1,56 +1,28 @@
-// Periodos de tiempo para los informes (fechas AAAA-MM-DD, en hora de Madrid).
-export type Periodo = "ultimos_7" | "ultimos_30" | "mes" | "mes_anterior" | "trimestre" | "ano" | "ano_anterior" | "personalizado";
+// Cada cuánto se cobra una suscripción. Lo usan la tarifa, la oferta y la ficha.
+export type Periodo = "semanas" | "meses";
 
-export const PERIODOS: { id: Periodo; texto: string }[] = [
-  { id: "ultimos_7", texto: "Últimos 7 días" },
-  { id: "ultimos_30", texto: "Últimos 30 días" },
-  { id: "mes", texto: "Este mes" },
-  { id: "mes_anterior", texto: "Mes anterior" },
-  { id: "trimestre", texto: "Últimos 3 meses" },
-  { id: "ano", texto: "Este año" },
-  { id: "ano_anterior", texto: "Año anterior" },
-  { id: "personalizado", texto: "Elegir fechas" },
+export const PERIODOS = [
+  { v: "mes-1", t: "Cada mes", cada: 1, periodo: "meses" as Periodo, facturacion: "mensual" },
+  { v: "mes-3", t: "Cada 3 meses (trimestral)", cada: 3, periodo: "meses" as Periodo, facturacion: "trimestral" },
+  { v: "mes-6", t: "Cada 6 meses (semestral)", cada: 6, periodo: "meses" as Periodo, facturacion: "semestral" },
+  { v: "mes-12", t: "Cada año", cada: 12, periodo: "meses" as Periodo, facturacion: "anual" },
 ];
 
-const dos = (n: number) => String(n).padStart(2, "0");
-const fecha = (a: number, m: number, d: number) => `${a}-${dos(m)}-${dos(d)}`;
-const ultimoDia = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).getUTCDate(); // m = 1..12
+// La opción del desplegable que corresponde a lo guardado en una tarifa.
+export const cobroDe = (facturacion?: string | null) =>
+  facturacion === "varios" ? "varios" : facturacion === "manual" || facturacion === "semanal" ? "otro" : (PERIODOS.find((p) => p.facturacion === facturacion)?.v ?? "unico");
 
-export function rangoDe(
-  periodo: Periodo,
-  hoy: string,
-  desde?: string,
-  hasta?: string,
-): { desde: string; hasta: string } {
-  const a = Number(hoy.slice(0, 4));
-  const m = Number(hoy.slice(5, 7));
+// «al mes», «cada 2 semanas»…
+export function cadaTexto(cada: number, periodo: string, en = false) {
+  if (periodo === "semanas") return cada === 1 ? (en ? "a week" : "a la semana") : en ? `every ${cada} weeks` : `cada ${cada} semanas`;
+  if (cada === 1) return en ? "a month" : "al mes";
+  if (cada === 12) return en ? "a year" : "al año";
+  return en ? `every ${cada} months` : `cada ${cada} meses`;
+}
 
-  switch (periodo) {
-    case "ultimos_7":
-    case "ultimos_30": {
-      const dias = periodo === "ultimos_7" ? 6 : 29;
-      const d = new Date(Date.UTC(a, m - 1, Number(hoy.slice(8, 10)) - dias));
-      return { desde: fecha(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()), hasta: hoy };
-    }
-    case "mes_anterior": {
-      const ma = m === 1 ? 12 : m - 1;
-      const aa = m === 1 ? a - 1 : a;
-      return { desde: fecha(aa, ma, 1), hasta: fecha(aa, ma, ultimoDia(aa, ma)) };
-    }
-    case "trimestre": {
-      const d = new Date(Date.UTC(a, m - 3, 1));
-      return { desde: fecha(d.getUTCFullYear(), d.getUTCMonth() + 1, 1), hasta: fecha(a, m, ultimoDia(a, m)) };
-    }
-    case "ano":
-      return { desde: fecha(a, 1, 1), hasta: fecha(a, 12, 31) };
-    case "ano_anterior":
-      return { desde: fecha(a - 1, 1, 1), hasta: fecha(a - 1, 12, 31) };
-    case "personalizado":
-      if (desde && hasta && /^\d{4}-\d{2}-\d{2}$/.test(desde) && /^\d{4}-\d{2}-\d{2}$/.test(hasta) && desde <= hasta) {
-        return { desde, hasta };
-      }
-      return { desde: fecha(a, m, 1), hasta: fecha(a, m, ultimoDia(a, m)) };
-    default:
-      return { desde: fecha(a, m, 1), hasta: fecha(a, m, ultimoDia(a, m)) };
-  }
+export function sumarPeriodo(fecha: Date, cada: number, periodo: string) {
+  const f = new Date(fecha);
+  if (periodo === "semanas") f.setUTCDate(f.getUTCDate() + 7 * cada);
+  else f.setUTCMonth(f.getUTCMonth() + cada);
+  return f;
 }

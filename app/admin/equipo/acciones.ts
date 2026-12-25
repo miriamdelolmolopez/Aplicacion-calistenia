@@ -1,169 +1,206 @@
 "use server";
 
+import { anotar, nombreDe } from "@/lib/historial";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/admin";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { admin } from "@/lib/yo";
+import { texto, uuid, volver } from "@/lib/volver";
 import { invitar } from "@/lib/registro";
 import { enviarCorreo } from "@/lib/email";
 import { correoInvitacion } from "@/lib/plantillas-email";
-import { headers } from "next/headers";
-import type { Estado } from "../acciones";
-import { esFijo, limpiarPermisos } from "./permisos";
+import { combinar, esFijo, limpiarPermisos, SECCIONES, type Permisos } from "./permisos";
 
-const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const UUID = /^[0-9a-f-]{36}$/i;
-const fallo = (codigo: string | undefined, otro: string) => (codigo === "PGRST204" || codigo === "PGRST205" ? "Falta ejecutar los archivos 140 a 144 en Supabase." : otro);
+const AQUI = "/admin/equipo";
+const refrescar = () => { revalidatePath("/admin/equipo", "layout"); revalidatePath("/admin/reservas"); };
+const uuids = (f: FormData, k: string) => f.getAll(k).map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
 
-function leerJson(valor: string): unknown {
-  try {
-    return JSON.parse(valor);
-  } catch {
-    return null;
-  }
-}
-
-function refrescar() {
-  revalidatePath("/admin/equipo");
-  revalidatePath("/admin/equipo/roles");
-  revalidatePath("/admin/equipo/centros");
-}
-
-export async function crearRol(_previo: Estado, formData: FormData): Promise<Estado> {
-  const { user } = await requireAdmin("equipo");
-  const nombre = texto(formData, "nombre");
-  if (nombre.length < 1 || nombre.length > 60) return { error: "El nombre debe tener entre 1 y 60 letras." };
-  const datos = { nombre, descripcion: texto(formData, "descripcion").slice(0, 200), permisos: limpiarPermisos(leerJson(texto(formData, "permisos"))) };
-  const id = texto(formData, "id");
+// ---- Roles ----
+export async function guardarRol(f: FormData) {
+  const { db, id: yo } = await admin();
+  const id = texto(f, "id") ? uuid(f, "id") : null;
+  const vuelta = AQUI + "/roles/" + (id ?? "nuevo");
+  const nombre = texto(f, "nombre", 60);
+  if (!nombre) volver(vuelta, "Ponle un nombre");
+  const permisos = limpiarPermisos({ ...leerMatriz(f), _clientes: f.has("solo_asignados") ? "asignados" : "todos" });
+  const v = { nombre, descripcion: texto(f, "descripcion", 200), permisos };
   if (id) {
-    const { data: actual } = await createAdminClient().from("equipo_roles").select("permisos").eq("id", id).eq("creado_por", user.id).maybeSingle();
-    if (!actual || esFijo(actual.permisos)) return { error: "El rol Administrador no se puede cambiar." };
+    const { data: actual } = await db.from("equipo_roles").select("permisos").eq("id", id).eq("creado_por", yo).maybeSingle();
+    if (!actual || esFijo(actual.permisos)) volver(AQUI + "/roles", "El rol Superadmin no se puede cambiar");
+    const { error } = await db.from("equipo_roles").update(v).eq("id", id).eq("creado_por", yo);
+    if (error) volver(vuelta, "No se ha podido guardar");
+  } else {
+    const { error } = await db.from("equipo_roles").insert({ ...v, creado_por: yo });
+    if (error) volver(vuelta, "No se ha podido crear");
   }
-  const tabla = createAdminClient().from("equipo_roles");
-  const { error } = id ? await tabla.update(datos).eq("id", id).eq("creado_por", user.id) : await tabla.insert({ ...datos, creado_por: user.id });
-  if (error) return { error: fallo(error.code, "No se ha podido guardar.") };
   refrescar();
-  return { mensaje: id ? "Guardado." : "Rol creado." };
+  await anotar(id ? "Cambió un rol" : "Creó un rol", { detalle: nombre });
+  volver(AQUI + "/roles", "Guardado");
 }
 
-export async function duplicarRol(id: string): Promise<Estado> {
-  const { user } = await requireAdmin("equipo");
-  const admin = createAdminClient();
-  const { data: rol } = await admin.from("equipo_roles").select("*").eq("id", id).eq("creado_por", user.id).maybeSingle();
-  if (!rol) return { error: "No se ha encontrado el rol." };
-  const { error } = await admin.from("equipo_roles").insert({ creado_por: user.id, nombre: `${rol.nombre} (copia)`.slice(0, 60), descripcion: rol.descripcion ?? "", permisos: limpiarPermisos(rol.permisos) });
-  if (error) return { error: fallo(error.code, "No se ha podido duplicar.") };
+export async function duplicarRol(f: FormData) {
+  const { db, id: yo } = await admin();
+  const { data: r } = await db.from("equipo_roles").select("*").eq("id", uuid(f, "id")).eq("creado_por", yo).maybeSingle();
+  if (!r) volver(AQUI + "/roles", "No se ha encontrado");
+  await db.from("equipo_roles").insert({ creado_por: yo, nombre: `${r!.nombre} (copia)`.slice(0, 60), descripcion: r!.descripcion ?? "", permisos: limpiarPermisos(r!.permisos) });
   refrescar();
-  return {};
+  await anotar("Duplicó un rol", { detalle: r!.nombre as string });
+  volver(AQUI + "/roles", "Duplicado");
 }
 
-// Un rol con personas asignadas no se puede eliminar.
-export async function borrarRol(id: string): Promise<Estado> {
-  const { user } = await requireAdmin("equipo");
-  const admin = createAdminClient();
-  const { data: rol } = await admin.from("equipo_roles").select("permisos").eq("id", id).eq("creado_por", user.id).maybeSingle();
-  if (!rol || esFijo(rol.permisos)) return { error: "El rol Administrador no se puede eliminar." };
-  const { count, error: alContar } = await admin.from("equipo_miembros").select("id", { count: "exact", head: true }).eq("creado_por", user.id).eq("rol_id", id);
-  if (alContar) return { error: "No se ha podido comprobar quién tiene este rol." };
-  if (count) return { error: `No se puede eliminar: lo tienen ${count} ${count === 1 ? "persona" : "personas"}. Cámbiales antes el rol.` };
-  const { error } = await admin.from("equipo_roles").delete().eq("id", id).eq("creado_por", user.id);
-  if (error) return { error: "No se ha podido eliminar." };
+export async function borrarRol(f: FormData) {
+  const { db, id: yo } = await admin();
+  const id = uuid(f, "id");
+  const { data: r } = await db.from("equipo_roles").select("permisos").eq("id", id).eq("creado_por", yo).maybeSingle();
+  if (!r || esFijo(r.permisos)) volver(AQUI + "/roles", "El rol Superadmin no se puede eliminar");
+  const { count } = await db.from("equipo_miembros").select("id", { count: "exact", head: true }).contains("rol_ids", [id]);
+  if (count) volver(AQUI + "/roles/" + id, `Lo tienen ${count} persona(s): cámbiales antes el rol`);
+  const cual = await nombreDe("equipo_roles", id);
+  await db.from("equipo_roles").delete().eq("id", id).eq("creado_por", yo);
   refrescar();
-  return {};
+  await anotar("Eliminó un rol", { detalle: cual });
+  volver(AQUI + "/roles", "Eliminado");
 }
 
-export async function crearMiembro(_previo: Estado, formData: FormData): Promise<Estado> {
-  const { user } = await requireAdmin("equipo");
-  const nombre = texto(formData, "nombre");
-  const email = texto(formData, "email").toLowerCase();
-  const rol = texto(formData, "rol_id");
-  const accesos = texto(formData, "accesos");
-  if (nombre.length < 1 || nombre.length > 80) return { error: "Escribe el nombre." };
-  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 160) return { error: "Escribe un correo válido." };
+// ---- Miembros ----
+function leerMatriz(f: FormData) {
+  return Object.fromEntries(SECCIONES.map((s) => [s, texto(f, "p_" + s)]));
+}
 
-  const admin = createAdminClient();
-  // El rol tiene que ser uno de los tuyos.
-  let rolId: string | null = null;
-  if (UUID.test(rol)) {
-    const { data } = await admin.from("equipo_roles").select("id").eq("id", rol).eq("creado_por", user.id).maybeSingle();
-    rolId = data?.id ?? null;
+// Crea la cuenta si no la tiene y manda el correo para elegir contraseña.
+async function mandarInvitacion(email: string, nombre: string) {
+  const { db } = await admin();
+  const { data: perfil } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
+  let ruta: string;
+  if (perfil) {
+    const { data } = await db.auth.admin.generateLink({ type: "recovery", email });
+    if (!data.properties?.hashed_token) return "No se ha podido crear el enlace de invitación.";
+    ruta = `/auth/confirmar?token_hash=${data.properties.hashed_token}&type=recovery`;
+  } else {
+    const { data, error } = await invitar(email);
+    if (error || !data.user) return "La ficha está guardada, pero no se ha podido crear su cuenta.";
+    await db.from("profiles").update({ rol: "coach", nombre }).eq("id", data.user.id);
+    ruta = `/auth/confirmar?token_hash=${data.properties.hashed_token}&type=invite`;
   }
-  const id = texto(formData, "id");
-  const todos = formData.get("todos_clientes") === "on";
-  const datos = {
-    nombre,
-    email,
-    telefono: texto(formData, "telefono").slice(0, 30),
-    rol_id: rolId,
-    accesos: accesos ? limpiarPermisos(leerJson(accesos)) : null,
-    todos_clientes: todos,
-    clientes: todos ? [] : formData.getAll("clientes").map(String).filter((c) => UUID.test(c)).slice(0, 2000),
-  };
-  const { data: creado, error } = id
-    ? await admin.from("equipo_miembros").update(datos).eq("id", id).eq("creado_por", user.id).select("id").single()
-    : await admin.from("equipo_miembros").insert({ ...datos, creado_por: user.id }).select("id").single();
-  if (error) return { error: error.code === "23505" ? "Ya hay un miembro con ese correo." : fallo(error.code, "No se ha podido guardar.") };
-  const centros = formData.getAll("centros").map(String).filter((c) => UUID.test(c));
-  if (creado && id) await admin.from("centro_miembros").delete().eq("miembro_id", creado.id);
-  if (creado && centros.length) {
-    const { data: mios } = await admin.from("centros").select("id").eq("creado_por", user.id).in("id", centros);
-    if (mios?.length) await admin.from("centro_miembros").insert(mios.map((c) => ({ centro_id: c.id, miembro_id: creado.id })));
-  }
-  // «Da clases»: la persona sale como coach al elegir quién da cada clase. Si no tiene cuenta, se le crea y se le invita.
-  const daClases = formData.get("da_clases") === "on";
-  const { data: perfil } = await admin.from("profiles").select("id, rol, es_coach").ilike("email", email).maybeSingle();
-  let aviso = "";
-  let enlace: string | undefined;
-  if (daClases) {
-    if (perfil) {
-      if (!perfil.es_coach) await admin.from("profiles").update({ es_coach: true }).eq("id", perfil.id);
-    } else {
-      const { data: nuevo, error: falloNuevo } = await invitar(email);
-      if (falloNuevo || !nuevo.user) {
-        aviso = " La ficha está guardada, pero no se ha podido crear su cuenta: inténtalo de nuevo.";
-      } else {
-        await admin.from("profiles").update({ rol: "coach", es_coach: true, nombre }).eq("id", nuevo.user.id);
-        const ruta = `/auth/confirmar?token_hash=${nuevo.properties.hashed_token}&type=invite`;
-        const enviado = await enviarCorreo(correoInvitacion({ para: email, alumno: false, ruta, idioma: "es" }));
-        const h = await headers();
-        const host = h.get("host") ?? "localhost:3000";
-        const protocolo = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-        enlace = `${protocolo}://${host}${ruta}`;
-        aviso = enviado ? " Cuenta de entrenador/a creada y correo enviado para elegir su contraseña. También puedes mandarle este enlace por WhatsApp:" : " Cuenta de entrenador/a creada. No se pudo enviar el correo: mándale este enlace por WhatsApp:";
-      }
-    }
-  } else if (perfil?.es_coach && perfil.rol !== "admin") {
-    await admin.from("profiles").update({ es_coach: false }).eq("id", perfil.id);
-  }
-  revalidatePath("/admin/horario");
-  revalidatePath("/admin/horarios");
-  refrescar();
-  return { mensaje: (id ? "Guardado." : "Miembro añadido.") + aviso, ...(enlace ? { enlace } : {}) };
+  return (await enviarCorreo(correoInvitacion({ para: email, alumno: false, ruta, idioma: "es" }))) ? "Invitación enviada." : "Cuenta lista, pero no se ha podido enviar el correo.";
 }
 
-export async function activarMiembro(id: string, activo: boolean): Promise<Estado> {
-  const { user } = await requireAdmin("equipo");
-  const { error } = await createAdminClient().from("equipo_miembros").update({ activo }).eq("id", id).eq("creado_por", user.id);
-  if (error) return { error: fallo(error.code, "No se ha podido cambiar.") };
-  refrescar();
-  return {};
-}
-
-// Añade un cliente a una persona del equipo (solo de las ubicaciones en las que trabaja).
-export async function anadirCliente(miembroId: string, clienteId: string): Promise<Estado> {
-  const { user } = await requireAdmin("equipo");
-  if (!UUID.test(miembroId) || !UUID.test(clienteId)) return { error: "No se puede." };
-  const admin = createAdminClient();
-  const [{ data: miembro }, { data: enlaces }, { data: donde }] = await Promise.all([
-    admin.from("equipo_miembros").select("clientes").eq("id", miembroId).eq("creado_por", user.id).maybeSingle(),
-    admin.from("centro_miembros").select("centro_id").eq("miembro_id", miembroId),
-    admin.from("cliente_centros").select("todos, centros").eq("user_id", clienteId).maybeSingle(),
+export async function guardarMiembro(f: FormData) {
+  const { db, id: yo } = await admin();
+  const id = texto(f, "id") ? uuid(f, "id") : null;
+  const vuelta = AQUI + "/miembros/" + (id ?? "nuevo");
+  const nombre = texto(f, "nombre", 80);
+  if (!nombre) volver(vuelta, "Escribe el nombre");
+  const [{ data: actual }, { data: roles }] = await Promise.all([
+    id ? db.from("equipo_miembros").select("email, rol_ids").eq("id", id).eq("creado_por", yo).maybeSingle() : Promise.resolve({ data: null }),
+    db.from("equipo_roles").select("id, permisos").eq("creado_por", yo),
   ]);
-  if (!miembro) return { error: "No se ha encontrado a esa persona." };
-  const suyas = (enlaces ?? []).map((x) => x.centro_id as string);
-  if (!suyas.length || !(donde?.todos || (donde?.centros as string[] | undefined)?.some((c) => suyas.includes(c)))) return { error: "Ese cliente no está en sus ubicaciones." };
-  const clientes = [...new Set([...((miembro.clientes as string[] | null) ?? []), clienteId])];
-  const { error } = await admin.from("equipo_miembros").update({ clientes }).eq("id", miembroId).eq("creado_por", user.id);
-  if (error) return { error: "No se ha podido añadir." };
+  if (id && !actual) volver(AQUI, "No existe");
+  const superId = (roles ?? []).find((r) => esFijo(r.permisos))?.id as string | undefined;
+  const esSuper = !!superId && ((actual?.rol_ids as string[] | undefined) ?? []).includes(superId);
+  // El correo de Superadmin no se cambia, y ese rol no se puede dar a nadie más.
+  const email = esSuper ? (actual!.email as string) : texto(f, "email", 160).toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) volver(vuelta, "Escribe un correo válido");
+  // Los permisos solo valen en cuentas de equipo: un correo de cliente no sirve.
+  if (!esSuper) {
+    const { data: ya } = await db.from("profiles").select("rol").eq("email", email).maybeSingle();
+    if (ya && ya.rol !== "coach") volver(vuelta, "Ese correo ya tiene cuenta de cliente: usa otro");
+  }
+  const marcados = uuids(f, "rol_ids");
+  const elegidos = (roles ?? []).filter((r) => marcados.includes(r.id as string) && r.id !== superId);
+  const base = combinar(elegidos.map((r) => r.permisos));
+  const puesto: Permisos = limpiarPermisos(leerMatriz(f));
+  const propios = !esSuper && SECCIONES.some((s) => puesto[s] !== base[s]);
+  const todos = esSuper || f.has("todos_clientes");
+  const datos = {
+    nombre, email, telefono: texto(f, "telefono", 30), rol_ids: esSuper ? [superId!] : elegidos.map((r) => r.id as string),
+    accesos: propios ? puesto : null, solo_asignados: !esSuper && f.has("solo_asignados"), todos_clientes: todos, clientes: todos ? [] : uuids(f, "clientes"),
+  };
+  const { data: m, error } = id
+    ? await db.from("equipo_miembros").update(datos).eq("id", id).eq("creado_por", yo).select("id").single()
+    : await db.from("equipo_miembros").insert({ ...datos, creado_por: yo }).select("id").single();
+  if (error || !m) volver(vuelta, error?.code === "23505" ? "Ya hay un miembro con ese correo" : "No se ha podido guardar");
+  await db.from("centro_miembros").delete().eq("miembro_id", m!.id);
+  const centros = uuids(f, "centros");
+  if (centros.length) await db.from("centro_miembros").insert(centros.map((c) => ({ centro_id: c, miembro_id: m!.id })));
+  const aviso = id ? "" : " " + (await mandarInvitacion(email, nombre));
+  // «Da clases»: sale al elegir entrenador/a en cada clase.
+  await db.from("profiles").update({ es_coach: f.has("da_clases") }).ilike("email", email);
   refrescar();
-  return {};
+  await anotar(id ? "Cambió a un miembro del equipo" : "Añadió a un miembro del equipo", { detalle: nombre });
+  volver(AQUI, (id ? "Guardado." : "Miembro creado.") + aviso);
+}
+
+// Desactivar, eliminar o reinvitar: nunca sobre la cuenta Superadmin.
+async function miembroNoSuper(f: FormData) {
+  const { db, id: yo } = await admin();
+  const { data: m } = await db.from("equipo_miembros").select("id, nombre, email, rol_ids, activo").eq("id", uuid(f, "id")).eq("creado_por", yo).maybeSingle();
+  if (!m) volver(AQUI, "No existe");
+  const { data: roles } = await db.from("equipo_roles").select("id, permisos").eq("creado_por", yo);
+  if ((roles ?? []).some((r) => esFijo(r.permisos) && (m!.rol_ids as string[]).includes(r.id as string))) volver(AQUI, "La cuenta Superadmin no se puede desactivar ni eliminar");
+  return { db, m: m! };
+}
+
+export async function reenviarInvitacion(f: FormData) {
+  const { m } = await miembroNoSuper(f);
+  await anotar("Reenvió una invitación", { detalle: m.nombre as string });
+  volver(AQUI, await mandarInvitacion(m.email as string, m.nombre as string));
+}
+
+export async function activarMiembro(f: FormData) {
+  const { db, m } = await miembroNoSuper(f);
+  await db.from("equipo_miembros").update({ activo: !m.activo }).eq("id", m.id);
+  if (m.activo) await db.from("profiles").update({ es_coach: false }).ilike("email", m.email as string).neq("rol", "admin");
+  refrescar();
+  await anotar(m.activo ? "Desactivó a un miembro del equipo" : "Activó a un miembro del equipo", { detalle: m.nombre as string });
+  volver(AQUI, m.activo ? "Desactivado" : "Activado");
+}
+
+export async function borrarMiembro(f: FormData) {
+  const { db, m } = await miembroNoSuper(f);
+  await db.from("profiles").update({ es_coach: false }).ilike("email", m.email as string).neq("rol", "admin");
+  await db.from("equipo_miembros").delete().eq("id", m.id);
+  refrescar();
+  await anotar("Eliminó a un miembro del equipo", { detalle: m.nombre as string });
+  volver(AQUI, "Eliminado");
+}
+
+// ---- Ubicaciones ----
+export async function guardarUbicacion(f: FormData) {
+  const { db, id: yo } = await admin();
+  const id = texto(f, "id") ? uuid(f, "id") : null;
+  const vuelta = AQUI + "/ubicaciones/" + (id ?? "nueva");
+  const nombre = texto(f, "nombre", 80);
+  if (!nombre) volver(vuelta, "Ponle un nombre");
+  const v = {
+    nombre, tipo: texto(f, "tipo") === "online" ? "online" : "presencial", direccion: texto(f, "direccion", 200), codigo_postal: texto(f, "codigo_postal", 12), poblacion: texto(f, "poblacion", 80),
+    provincia: texto(f, "provincia", 80), pais: texto(f, "pais", 80), telefono: texto(f, "telefono", 30), email: texto(f, "email", 120), activo: id ? f.has("activo") : true, tipos_clase: uuids(f, "tipos_clase"),
+  };
+  const { data: c, error } = id
+    ? await db.from("centros").update(v).eq("id", id).eq("creado_por", yo).select("id").single()
+    : await db.from("centros").insert({ ...v, creado_por: yo }).select("id").single();
+  if (error || !c) volver(vuelta, "No se ha podido guardar");
+  await db.from("centro_miembros").delete().eq("centro_id", c!.id);
+  const miembros = uuids(f, "miembros");
+  if (miembros.length) await db.from("centro_miembros").insert(miembros.map((m) => ({ centro_id: c!.id, miembro_id: m })));
+  refrescar();
+  await anotar(id ? "Cambió una ubicación" : "Creó una ubicación", { detalle: nombre });
+  volver(AQUI + "/ubicaciones", "Guardado");
+}
+
+export async function borrarUbicacion(f: FormData) {
+  const { db, id: yo } = await admin();
+  const cual = await nombreDe("centros", uuid(f, "id"));
+  await db.from("centros").delete().eq("id", uuid(f, "id")).eq("creado_por", yo);
+  refrescar();
+  await anotar("Eliminó una ubicación", { detalle: cual });
+  volver(AQUI + "/ubicaciones", "Eliminada");
+}
+
+export async function activarUbicacion(f: FormData) {
+  const { db, id: yo } = await admin();
+  const id = uuid(f, "id");
+  const { data: c } = await db.from("centros").select("activo").eq("id", id).eq("creado_por", yo).maybeSingle();
+  if (c) await db.from("centros").update({ activo: !c.activo }).eq("id", id);
+  refrescar();
+  await anotar(c?.activo ? "Desactivó una ubicación" : "Activó una ubicación", { detalle: await nombreDe("centros", id), si: !!c });
+  volver(AQUI + "/ubicaciones", c?.activo ? "Desactivada" : "Activada");
 }

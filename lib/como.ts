@@ -21,4 +21,4 @@ export async function enSoloLectura(): Promise<boolean> {
   return (await comoVisto()) !== null;
 }
 
-export const MENSAJE_SOLO_LECTURA = "Estás viendo la app como otra persona: es solo de lectura.";
+export const MENSAJE_SOLO_LECTURA = "Estás viendo CalisCoach como otra persona: es solo de lectura.";

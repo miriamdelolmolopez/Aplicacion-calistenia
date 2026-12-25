@@ -1,48 +1,46 @@
+import CierraDesplegables from "./CierraDesplegables";
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import ActualizadorApp from "./ActualizadorApp";
-import Presencia from "./Presencia";
-import BarraComo from "./BarraComo";
-import AvisoFoto from "./AvisoFoto";
-import MenuUsuario from "./MenuUsuario";
-import NavegacionInferior from "./NavegacionInferior";
-import { SCRIPT_TEMA } from "./useTema";
+import { Suspense } from "react";
+import { cookies } from "next/headers";
+import MenuPerfil from "./MenuPerfil";
+import { puede, quien, type Seccion } from "@/lib/yo";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { Aviso, Campana, Menu } from "./Cliente";
 import "./globals.css";
-
-// Una sola familia para títulos y texto (Inter). Se sigue llamando «--font-outfit» por dentro para no tocar los demás estilos;
-// «--font-jakarta» (la del sistema de diseño Calistenia UI) apunta a la misma, ver globals.css.
-const letra = Inter({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
 
 export const metadata: Metadata = {
   title: "CalisCoach",
   description: "Calistenia y pino · Fuengirola",
   appleWebApp: { capable: true, title: "CalisCoach" },
-  // Demuestra a Google Search Console que la página es de Miriam (verificación de la marca del inicio de sesión).
   verification: { google: "ng6qurHBSBlnVr4Q7hCvbojrO7y7xfUnphpyztCoiII" },
 };
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
-export const viewport: Viewport = {
-  themeColor: "#f3f4f5",
-};
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const q = await quien();
+  const deEquipo = !!q && (q.esAdmin || !!q.equipo);
+  const menu: [string, string, string, ("pc" | "movil")?][] = !q ? [] : deEquipo
+    ? ([["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj", "pc"], ["/admin/informes", "Informes", "graf"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || (texto === "Leads" ? q.esAdmin : puede(q, (texto === "Pagos" ? "Clientes" : texto) as Seccion)))
+    : [
+        ...(q.reservas ? [["/clases", q.t("Reservas", "Bookings"), "cal"] as [string, string, string]] : []),
+        ...(q.online ? [["/rutina", q.t("Entreno", "Training"), "pesa"] as [string, string, string]] : []),
+        ["/servicios", q.t("Servicios", "Services"), "bolsa"],
+        ["/perfil", q.t("Perfil", "Profile"), "yo"],
+      ];
+  const sinLeer = q ? (await createAdminClient().from("notificaciones").select("id", { count: "exact", head: true }).eq("user_id", q.id).eq("leida", false)).count ?? 0 : 0;
+  const oscuro = (await cookies()).get("tema")?.value === "oscuro";
+  const fotoPerfil = deEquipo && q?.foto ? (await createAdminClient().storage.from("avatares").createSignedUrl(q.foto, 3600)).data?.signedUrl ?? null : null;
   return (
-    <html lang="es" className={letra.variable} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
-      </head>
-      <body>
-        <BarraComo />
-        {children}
-        <NavegacionInferior />
-        <Presencia />
-        <MenuUsuario />
-        <AvisoFoto />
-        <ActualizadorApp />
+    <html lang={q?.en ? "en" : "es"} data-tema={oscuro ? "oscuro" : "claro"}>
+      <body className={deEquipo ? "adm" : undefined}>
+        <main>
+          {q && deEquipo && <MenuPerfil foto={fotoPerfil} inicial={(q.nombre[0] ?? "·").toUpperCase()} editar={q.esAdmin ? "/admin/perfil" : "/perfil"} oscuro={oscuro} />}
+          {q && <Campana n={sinLeer} etiqueta={q.t("Avisos", "Notices")} />}
+          {children}
+        </main>
+        {menu.length > 0 && <Menu items={menu} />}
+        <Suspense><Aviso /></Suspense>
+        <CierraDesplegables />
       </body>
     </html>
   );

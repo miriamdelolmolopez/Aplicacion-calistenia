@@ -1,22 +1,25 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import styles from "../admin.module.css";
 import { useEnvio } from "../useEnvio";
 import estilos from "./leads.module.css";
 import { crearLead } from "./acciones";
 import SelectorEtiquetas from "./SelectorEtiquetas";
+import SelectorOpciones from "./SelectorOpciones";
+import Ventana from "./Ventana";
 import SelectorTipo from "./SelectorTipo";
 import type { ItemColor } from "./tipos";
 
 // Formulario para crear un lead a mano.
-export default function NuevoLead({ etiquetas, tipos, destinos, alCerrar }: { etiquetas: ItemColor[]; tipos: ItemColor[]; destinos: string[]; alCerrar: () => void }) {
+export default function NuevoLead({ etiquetas, tipos, origenes, alCerrar }: { etiquetas: ItemColor[]; tipos: ItemColor[]; origenes: ItemColor[]; alCerrar: () => void }) {
   const [estado, accion, pendiente] = useActionState(crearLead, {});
   const { ref, alEnviar } = useEnvio(accion, estado, true);
+  useEffect(() => { if (estado.mensaje && !estado.error) alCerrar(); }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <section className={`${styles.tarjeta} ${estilos.panelNuevo}`}>
-      <h2>Crear lead</h2>
+    <Ventana titulo="Crear lead" cerrar={alCerrar}>
+      <div className={estilos.panelNuevo}>
       <form ref={ref} onSubmit={alEnviar} className={estilos.formulario}>
         <div className={styles.campo}>
           <label htmlFor="nl-nombre">Nombre *</label>
@@ -36,13 +39,8 @@ export default function NuevoLead({ etiquetas, tipos, destinos, alCerrar }: { et
         </div>
         <SelectorTipo id="nl-tipo" tipos={tipos} inicial={null} />
         <div className={styles.campo}>
-          <label htmlFor="nl-destino">Origen</label>
-          <input id="nl-destino" name="destino" defaultValue="Manual" maxLength={120} list="nl-destinos" />
-          <datalist id="nl-destinos">
-            {destinos.filter((d) => d !== "Manual").map((d) => (
-              <option key={d} value={d} />
-            ))}
-          </datalist>
+          <span className={estilos.etiquetaCampo}>Origen</span>
+          <SelectorOpciones tabla="origenes" opciones={origenes} multiple={false} valores={[]} nombreCampo="origen" vacio="Manual" />
         </div>
         <div className={styles.campo}>
           <label htmlFor="nl-pais">País</label>
@@ -69,11 +67,9 @@ export default function NuevoLead({ etiquetas, tipos, destinos, alCerrar }: { et
           <button type="submit" className={styles.boton} disabled={pendiente}>
             {pendiente ? "Creando…" : "Crear lead"}
           </button>
-          <button type="button" className={`${styles.boton} ${styles.botonSecundario}`} onClick={alCerrar}>
-            Cerrar
-          </button>
         </div>
       </form>
-    </section>
+      </div>
+    </Ventana>
   );
 }

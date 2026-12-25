@@ -1,4 +1,5 @@
-export const SECCIONES = ["Clientes", "Entrenamiento", "Nutrición", "Reservas", "Seguimiento", "Chats", "Tarifas", "Mis Pagos", "Informes", "Equipo"];
+// Secciones sobre las que se puede dar permisos y niveles posibles (igual que en la versión anterior).
+export const SECCIONES = ["Clientes", "Entrenamiento", "Reservas", "Tarifas", "Informes", "Equipo"];
 
 export const NIVELES = [
   { valor: "no", texto: "Sin acceso" },
@@ -6,29 +7,22 @@ export const NIVELES = [
   { valor: "editar", texto: "Edición completa" },
 ] as const;
 
-// Nivel de cada módulo y, en «_clientes», si solo ve los clientes que tiene asignados («asignados») o no («todos»).
+// Nivel de cada sección y, en «_clientes», si ve a todos los clientes o solo a los que tiene asignados.
 export type Permisos = Record<string, string>;
+export type Rol = { id: string; nombre: string; descripcion?: string; permisos: Permisos };
 
-export type Rol = { id: string; nombre: string; descripcion?: string; permisos: Permisos; color?: string; fijo?: boolean };
+const PESO: Record<string, number> = { no: 0, ver: 1, editar: 2 };
 
-// El rol «Administrador» que viene de serie se reconoce por esta marca guardada con sus permisos.
+// Con varios roles, en cada sección vale el permiso más alto.
+export function combinar(roles: unknown[]): Permisos {
+  const limpios = roles.map(limpiarPermisos);
+  return { ...Object.fromEntries(SECCIONES.map((s) => [s, limpios.reduce((a, p) => (PESO[p[s]] > PESO[a] ? p[s] : a), "no")])), _clientes: limpios.length && limpios.every((p) => p._clientes === "asignados") ? "asignados" : "todos" };
+}
+
+// El rol «Administrador» de serie se reconoce por esta marca guardada con sus permisos.
 export const esFijo = (permisos: unknown) => !!(permisos as { _fijo?: unknown } | null)?._fijo;
-export type Miembro = { id: string; nombre: string; email: string; telefono: string; rol_id: string | null; accesos: Permisos | null; clientes: string[]; centros: string[]; activo?: boolean; todos_clientes?: boolean; da_clases?: boolean };
 
-// Deja un permiso válido para cada módulo (lo que falte o venga mal, sin acceso).
 export function limpiarPermisos(x: unknown): Permisos {
   const d = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
-  const ve = d._clientes === "asignados" ? "asignados" : "todos";
-  return { ...Object.fromEntries(SECCIONES.map((s) => [s, d[s] === "ver" || d[s] === "editar" ? (d[s] as string) : "no"])), _clientes: ve };
-}
-
-export function iguales(a: unknown, b: unknown): boolean {
-  const x = limpiarPermisos(a);
-  const y = limpiarPermisos(b);
-  return [...SECCIONES, "_clientes"].every((k) => x[k] === y[k]);
-}
-
-export function modulosActivos(p: unknown): string[] {
-  const limpios = limpiarPermisos(p);
-  return SECCIONES.filter((s) => limpios[s] !== "no");
+  return { ...Object.fromEntries(SECCIONES.map((s) => [s, d[s] === "ver" || d[s] === "editar" ? (d[s] as string) : "no"])), _clientes: d._clientes === "asignados" ? "asignados" : "todos" };
 }

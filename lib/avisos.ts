@@ -1,6 +1,7 @@
 import "server-only";
 import { enviarCorreo } from "./email";
 import { notificarApp } from "./notificaciones";
+import { deClase } from "./config-reservas";
 import { correoCancelacionAlumno,
   correoCancelacionParaAdmin,
   correoClaseCancelada,
@@ -286,14 +287,14 @@ export async function avisarMinimos(): Promise<number> {
     const ahora = Date.now();
     const { data: sesiones } = await admin
       .from("sesiones_clase")
-      .select("id, empieza_en, estado, motivo_cancelacion, tipos_clase(nombre, minimo_alumnos)")
+      .select("id, empieza_en, estado, motivo_cancelacion, minimo_personas, tipos_clase(*)")
       .eq("estado", "programada")
       .gt("empieza_en", new Date(ahora).toISOString())
       .lte("empieza_en", new Date(ahora + 24 * HORA).toISOString());
     const admins = await administradoras("admin_avisa_minimo");
 
     for (const c of (sesiones ?? []) as unknown as Clase[]) {
-      const minimo = c.tipos_clase?.minimo_alumnos ?? 0;
+      const minimo = deClase(c as unknown as { minimo_personas: number | null }, c.tipos_clase as unknown as Record<string, unknown>).minimo_personas || 0;
       if (minimo <= 0) continue;
       const { count } = await admin
         .from("reservas")

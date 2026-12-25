@@ -68,7 +68,7 @@ export type Lead = {
 export type NotaVenta = { id: string; texto: string; estado_nombre: string; autor: string; creado_en: string };
 
 // Tarifa que se puede asignar al convertir un lead en cliente.
-export type TarifaLead = { id: string; nombre: string; servicio: string; precio_centimos: number };
+export type TarifaLead = { id: string; nombre: string; servicio: string; precio_centimos: number; facturacion?: string; facturacion_cada?: number | null; facturacion_periodo?: string | null; num_pagos?: number | null; renovacion_meses?: number | null; prueba_dias?: number; cargo_inicial_concepto?: string | null; cargo_inicial_centimos?: number | null };
 
 // Servicios que puede contratar un cliente al convertirse (los mismos que en el alta de clientes).
 export const SERVICIOS_CONTRATO: { valor: string; texto: string }[] = [

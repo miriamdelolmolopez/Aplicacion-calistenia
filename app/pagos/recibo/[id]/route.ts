@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { dibujarFactura } from "@/lib/facturaPdf";
 import { textoNumeroFactura } from "@/lib/facturas";
 import { claveDia, sumarDias } from "@/lib/fechas";
-import { TITULAR } from "@/lib/legal";
+import { titular } from "@/lib/titular";
 import { nombresFormas } from "@/lib/formasPago";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +15,7 @@ const MESES = {
 type FilaFactura = { serie: string; anio: number; numero: number; emitida_en: string; base_centimos: number | null; iva_centimos: number | null; cliente_nombre: string | null; concepto: string | null; cantidad: number | null; precio_centimos: number | null; descuento_porcentaje: number | null; descuento_centimos: number | null };
 const CAMPOS = "serie, anio, numero, emitida_en, base_centimos, iva_centimos, cliente_nombre, concepto, cantidad, precio_centimos, descuento_porcentaje, descuento_centimos";
 
-// Factura de un pago cobrado: simplificada (FS-AAAA-NNN), o completa (F-AAAA-NNN) si llega a 400 €. La alumna solo puede bajar las suyas; Miriam, las de cualquiera.
+// Factura de un pago cobrado: simplificada (FS-AAAA-NNN), o completa (F-AAAA-NNN) si llega a 400 €. Solo la administradora puede bajarlas.
 // Los datos de la clienta solo salen si el total llega a 400 €.
 // Si el pago se anuló después de facturarse, esta misma dirección da la factura rectificativa (FR-AAAA-NNN);
 // con ?tipo=original se descarga la factura original.
@@ -29,12 +29,15 @@ export async function GET(peticion: Request, contexto: { params: Promise<{ id: s
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new NextResponse("No has iniciado sesión", { status: 401 });
+  // Las facturas las ve solo la administradora; el alumnado ve sus pagos, sin descargar nada.
+  const { data: quien } = await createAdminClient().from("profiles").select("rol").eq("id", user.id).maybeSingle();
+  if (!quien || !["admin", "coach"].includes(quien.rol as string)) return new NextResponse("No encontrado", { status: 404 });
   const { data: pago } = await supabase
     .from("pagos")
-    .select("id, user_id, bono_id, importe_centimos, importe_original_centimos, descuento_centimos, metodo, estado, pagado_en, creado_en, periodo, nota")
+    .select("id, user_id, bono_id, importe_centimos, persona_nombre, importe_original_centimos, descuento_centimos, metodo, estado, pagado_en, creado_en, periodo, nota")
     .eq("id", id)
     .maybeSingle();
-  if (!pago || !["pagado", "anulado"].includes(pago.estado as string) || !pago.user_id) return new NextResponse("No encontrado", { status: 404 });
+  if (!pago || !["pagado", "anulado"].includes(pago.estado as string)) return new NextResponse("No encontrado", { status: 404 });
 
   const admin = createAdminClient();
   // El número se da al cobrar; si por lo que sea faltara, se da ahora.
@@ -51,7 +54,7 @@ export async function GET(peticion: Request, contexto: { params: Promise<{ id: s
   const numeroFactura = textoNumeroFactura(factura);
   const signo = rectificativa ? -1 : 1;
   const [{ data: perfil }, { data: bono }, formas] = await Promise.all([
-    admin.from("profiles").select("nombre, apellidos, dni, email, idioma").eq("id", pago.user_id).maybeSingle(),
+    pago.user_id ? admin.from("profiles").select("nombre, apellidos, email, idioma").eq("id", pago.user_id).maybeSingle() : Promise.resolve({ data: null }),
     pago.bono_id ? admin.from("bonos").select("activo_desde, validez_dias, tipos_bono(nombre, iva_porcentaje)").eq("id", pago.bono_id).maybeSingle() : Promise.resolve({ data: null }),
     nombresFormas().catch(() => ({}) as Record<string, string>),
   ]);
@@ -64,7 +67,7 @@ export async function GET(peticion: Request, contexto: { params: Promise<{ id: s
   const base = factura.base_centimos !== null ? factura.base_centimos : Math.round(total / (1 + iva / 100));
   const cuota = factura.iva_centimos !== null ? factura.iva_centimos : total - base;
   const concepto = factura.concepto || (tipo?.nombre ?? (pago.nota as string | null) ?? (es ? "Pago" : "Payment"));
-  const cliente = original.cliente_nombre || [perfil?.nombre, perfil?.apellidos].filter(Boolean).join(" ") || perfil?.email || "";
+  const cliente = original.cliente_nombre || [perfil?.nombre, perfil?.apellidos].filter(Boolean).join(" ") || (pago.persona_nombre as string | null) || perfil?.email || "";
   const periodo = pago.periodo as string | null;
   const mes = periodo && /^[0-9]{4}-[0-9]{2}$/.test(periodo) ? `${MESES[idioma][Number(periodo.slice(5)) - 1]} ${periodo.slice(0, 4)}` : null;
   // Lo que cubre el pago: desde que empieza la tarifa hasta que se acaban los días que se pagan (los días de cortesía que se regalen después no cuentan).
@@ -96,8 +99,8 @@ export async function GET(peticion: Request, contexto: { params: Promise<{ id: s
     rectificaA: rectificativa ? textoNumeroFactura(original) : null,
     motivo: rectificativa ? (es ? "Anulación del pago" : "Payment cancelled") : null,
     fechaEmision: factura.emitida_en,
-    emisor: TITULAR,
-    cliente: cliente && conCliente ? { nombre: cliente, dni: perfil?.dni ?? null } : null,
+    emisor: await titular(),
+    cliente: cliente && conCliente ? { nombre: cliente } : null,
     concepto,
     cantidad,
     precio,

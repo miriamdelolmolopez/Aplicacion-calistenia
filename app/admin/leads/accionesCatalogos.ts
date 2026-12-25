@@ -6,8 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { colorValido, type ItemColor } from "./tipos";
 
 // Las listas editables de cada entrenador: sus etiquetas, sus tipos de lead y sus estados. Cada acción cambia un solo elemento (como en Notion).
-export type TablaLista = "etiquetas" | "tipos" | "estados";
-const TABLAS: Record<TablaLista, string> = { etiquetas: "leads_etiquetas", tipos: "leads_tipos", estados: "leads_estados" };
+export type TablaLista = "etiquetas" | "tipos" | "estados" | "origenes";
+const TABLAS: Record<TablaLista, string> = { etiquetas: "leads_etiquetas", tipos: "leads_tipos", estados: "leads_estados", origenes: "leads_origenes" };
 const MAXIMO = 40;
 const UUID = /^[0-9a-f-]{36}$/i;
 type Resultado = { ok: boolean; error?: string; item?: ItemColor };
@@ -49,6 +49,11 @@ export async function actualizarElemento(tabla: TablaLista, id: string, cambios:
   }
   if (cambios.color !== undefined) nuevo.color = colorValido(String(cambios.color)) ? String(cambios.color) : "gris";
   if (Object.keys(nuevo).length === 0) return { ok: true };
+  // Al cambiar el nombre de un origen, los leads que lo tenían se quedan con el nuevo.
+  if (tabla === "origenes" && nuevo.nombre) {
+    const { data: antes } = await createAdminClient().from("leads_origenes").select("nombre").eq("id", id).eq("entrenador_id", duenoId).maybeSingle();
+    if (antes) await createAdminClient().from("leads").update({ destino: nuevo.nombre }).eq("entrenador_id", duenoId).eq("destino", antes.nombre);
+  }
   const { data, error } = await createAdminClient().from(TABLAS[tabla]).update(nuevo).eq("id", id).eq("entrenador_id", duenoId).select(columnas(tabla)).maybeSingle();
   if (error) return { ok: false, error: error.code === "23505" ? "Ya existe uno con ese nombre." : "No se ha podido guardar." };
   if (!data) return { ok: false, error: "No se ha encontrado." };
