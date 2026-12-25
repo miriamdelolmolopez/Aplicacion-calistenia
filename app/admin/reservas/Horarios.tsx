@@ -31,6 +31,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
   const r = `${base}${pl ? "" : `&s=${semana}`}${vista === "mes" ? "&h=mes" : ""}`;
   const durDe = (id: string) => Number((tipos.find((t) => t.id === id) as { duracion_min?: number } | undefined)?.duracion_min) || 60;
   const nombreTipo = (id: string) => tipos.find((t) => t.id === id)?.nombre ?? "Clase";
+  const colorTipo = (id: string) => (tipos.find((t) => t.id === id) as { color?: string | null } | undefined)?.color;
 
   const barra = (
     <>
@@ -141,13 +142,13 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
   }
 
   // Rejilla
-  type Cel = { id: string; txt: string; href: string; cancel?: boolean; col: number; h: number; m: number; dur: number };
+  type Cel = { id: string; color?: string | null; txt: string; href: string; cancel?: boolean; col: number; h: number; m: number; dur: number };
   let celdas: Cel[] = [];
   let cab: { t: string; hoy?: boolean }[] = [];
   let sesionesMes: Set<string> | null = null;
   if (pl) {
     const { data: filas } = await db.from("plantilla_clases").select("*").eq("plantilla_id", pl.id);
-    celdas = (filas ?? []).map((f) => ({ id: f.id, txt: nombreTipo(f.tipo_id), href: `/admin/reservas?v=plantillas&p=${pl.id}&eh=${f.id}`, col: f.dia_semana - 1, h: Number(String(f.hora).slice(0, 2)), m: Number(String(f.hora).slice(3, 5)) || 0, dur: Number(f.duracion_min) || durDe(f.tipo_id) }));
+    celdas = (filas ?? []).map((f) => ({ id: f.id, txt: nombreTipo(f.tipo_id), color: colorTipo(f.tipo_id), href: `/admin/reservas?v=plantillas&p=${pl.id}&eh=${f.id}`, col: f.dia_semana - 1, h: Number(String(f.hora).slice(0, 2)), m: Number(String(f.hora).slice(3, 5)) || 0, dur: Number(f.duracion_min) || durDe(f.tipo_id) }));
     cab = DIAS.map((x) => ({ t: x.slice(0, 3) }));
   } else if (mes) {
     const [y, m] = semana.split("-").map(Number);
@@ -170,7 +171,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
     );
   } else {
     const { data } = await db.from("sesiones_clase").select("id, tipo_id, empieza_en, estado, duracion_min").gte("empieza_en", instanteMadrid(l, "00:00")!.toISOString()).lt("empieza_en", instanteMadrid(mas(l, 7), "00:00")!.toISOString()).order("empieza_en");
-    celdas = (data ?? []).map((s) => ({ id: s.id, txt: `${hora(s.empieza_en)} ${nombreTipo(s.tipo_id)}`, href: `/admin/reservas?v=horarios&e=${s.id}`, cancel: s.estado === "cancelada", col: (new Date(clave(s.empieza_en) + "T12:00:00Z").getUTCDay() + 6) % 7, h: Number(hora(s.empieza_en).slice(0, 2)), m: Number(hora(s.empieza_en).slice(3, 5)) || 0, dur: Number(s.duracion_min) || durDe(s.tipo_id) }));
+    celdas = (data ?? []).map((s) => ({ id: s.id, txt: `${hora(s.empieza_en)} ${nombreTipo(s.tipo_id)}`, color: colorTipo(s.tipo_id), href: `/admin/reservas?v=horarios&e=${s.id}`, cancel: s.estado === "cancelada", col: (new Date(clave(s.empieza_en) + "T12:00:00Z").getUTCDay() + 6) % 7, h: Number(hora(s.empieza_en).slice(0, 2)), m: Number(hora(s.empieza_en).slice(3, 5)) || 0, dur: Number(s.duracion_min) || durDe(s.tipo_id) }));
     cab = DIAS.map((x, i) => ({ t: `${x.slice(0, 3)} ${Number(mas(l, i).slice(8))}`, hoy: mas(l, i) === hoy() }));
   }
   const horas = celdas.map((c) => c.h);
@@ -226,7 +227,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
         {filasH.map((h) => (
           <div key={h} style={{ display: "contents" }}>
             <div className="hh">{String(h).padStart(2, "0")}:00</div>
-            {DIAS.map((_, col) => <div key={col}>{celdas.filter((c) => c.col === col && c.h === h).map((c) => <Link key={c.id} href={c.href} className={c.cancel ? "cancelada" : undefined} style={{ top: c.m + 3, height: Math.max(20, c.dur - 6) }}>{c.txt}</Link>)}</div>)}
+            {DIAS.map((_, col) => <div key={col}>{celdas.filter((c) => c.col === col && c.h === h).map((c) => <Link key={c.id} href={c.href} className={c.cancel ? "cancelada" : c.color ? "tc" : undefined} style={{ top: c.m + 3, height: Math.max(20, c.dur - 6), ...(c.color ? ({ "--tc": c.color } as React.CSSProperties) : {}) }}>{c.txt}</Link>)}</div>)}
           </div>
         ))}
       </div>

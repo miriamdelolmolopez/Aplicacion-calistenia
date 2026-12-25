@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { mas } from "@/lib/dia";
 
-export type Tarifa = { id: string; nombre: string; precio: number; dias: number };
+export type Tarifa = { id: string; nombre: string; precio: number; dias: number; fijo?: boolean };
+export type Hueco = { v: string; t: string };
 const euros = (c: number) => String(c / 100).replace(".", ",");
 
 export const Metodo = ({ v }: { v?: string }) => (
@@ -15,7 +16,7 @@ export const Metodo = ({ v }: { v?: string }) => (
 // Servicio, fechas y pago. Las fechas se rellenan solas según lo que dura el servicio.
 export type DescuentoOpcion = { id: string; nombre: string };
 
-export function CamposTarifa({ tarifas, hoy, elegirEstado = true, descuentos = [] }: { tarifas: Tarifa[]; hoy: string; elegirEstado?: boolean; descuentos?: DescuentoOpcion[] }) {
+export function CamposTarifa({ tarifas, hoy, elegirEstado = true, descuentos = [], huecos = [], marcados = [] }: { tarifas: Tarifa[]; hoy: string; elegirEstado?: boolean; descuentos?: DescuentoOpcion[]; huecos?: Hueco[]; marcados?: string[] }) {
   const [id, setId] = useState(tarifas[0]?.id ?? "");
   const t = tarifas.find((x) => x.id === id);
   const [desde, setDesde] = useState(hoy);
@@ -28,6 +29,13 @@ export function CamposTarifa({ tarifas, hoy, elegirEstado = true, descuentos = [
           {tarifas.map((x) => <option key={x.id} value={x.id}>{x.nombre} · {euros(x.precio)} €</option>)}
         </select>
       </label>
+      {t?.fijo && (
+        <fieldset className="opciones">
+          <legend>Días fijos (solo podrá reservar estos)</legend>
+          {huecos.map((h) => <label key={h.v}><input type="checkbox" name="fija" value={h.v} defaultChecked={marcados.includes(h.v)} /><span>{h.t}</span></label>)}
+          {!huecos.length && <small>No hay ningún horario publicado para hoy. Publícalo en Reservas.</small>}
+        </fieldset>
+      )}
       <div className="dos">
         <label className="c">Empieza<input type="date" name="desde" required value={desde} onChange={(e) => { setDesde(e.target.value); if (e.target.value && t) setHasta(mas(e.target.value, t.dias)); }} /></label>
         <label className="c">Termina<input type="date" name="hasta" required value={hasta} onChange={(e) => setHasta(e.target.value)} /></label>

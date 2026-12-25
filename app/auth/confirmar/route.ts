@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
       const { data } = await supabase.auth.getUser();
       const u = data.user;
       if (u && !u.user_metadata?.origen && Date.now() - new Date(u.created_at).getTime() < 15 * 60 * 1000) {
-        await createAdminClient().auth.admin.updateUserById(u.id, { user_metadata: { ...u.user_metadata, origen: "prueba" } });
+        await createAdminClient().auth.admin.updateUserById(u.id, { user_metadata: { ...u.user_metadata, origen: "prueba", codigo: searchParams.get("c") ?? undefined } });
       }
     } catch {
       // Si no se puede anotar, el acceso sigue igual.

@@ -19,7 +19,7 @@ export default async function FichaDeLead({ params }: { params: Promise<{ id: st
   const [estados, { etiquetas, tipos }, { data: tarifas }, { data: notas }] = await Promise.all([
     estadosDe(duenoId),
     catalogosDe(duenoId),
-    supabase.from("tipos_bono").select("id, nombre, servicio, precio_centimos, facturacion, facturacion_cada, facturacion_periodo, num_pagos, renovacion_meses, prueba_dias, cargo_inicial_concepto, cargo_inicial_centimos").eq("activo", true).not("nombre", "like", "Prueba gratuita · %").order("orden").order("precio_centimos"),
+    supabase.from("tipos_bono").select("id, nombre, servicio, precio_centimos, facturacion, facturacion_cada, facturacion_periodo, num_pagos, renovacion_meses, prueba_dias, cargo_inicial_concepto, cargo_inicial_centimos").eq("activo", true).gt("precio_centimos", 0).not("nombre", "like", "Prueba gratuita · %").order("orden").order("precio_centimos"),
     supabase.from("leads_notas").select("id, texto, estado_nombre, autor, creado_en").eq("lead_id", id).eq("entrenador_id", duenoId).order("creado_en", { ascending: false }).limit(200),
   ]);
 

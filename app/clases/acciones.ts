@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { yo } from "@/lib/yo";
+import { aviso } from "@/lib/acceso";
 import { uuid, volver } from "@/lib/volver";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { estaCongelado } from "@/lib/congelados";
@@ -40,10 +41,16 @@ async function preparar(f: FormData) {
 export async function reservar(f: FormData) {
   const { q, vuelta, fallo, db, sesion } = await preparar(f);
   if (await estaCongelado(q.id)) volver(vuelta, q.t("Tu bono está congelado", "Your pass is frozen"));
+  if (q.conReservas === "caducado" || q.conReservas === "bloqueado") volver(vuelta, aviso(q.conReservas, q.en)!);
   let r = await db.rpc("reservar_propia", { p_user: q.id, p_sesion: sesion });
   // Antes de aplicar el paso 124 en la base de datos se reserva como siempre.
   if (r.error?.code === "PGRST202") r = await db.rpc("reservar_clase", { p_user: q.id, p_sesion: sesion, p_admin: null });
-  if (r.error) volver(vuelta, fallo(r.error.message));
+  if (r.error) {
+    // Tarifa en vigor con todas las clases ya usadas o reservadas.
+    const { data: b } = await db.from("bonos").select("estado, clases_restantes").eq("user_id", q.id).neq("servicio", "online").in("estado", ["activo", "en_cola", "agotado"]);
+    const sinReservas = !!b?.length && b.every((x) => x.clases_restantes <= 0) && /bono|gasta|clase de prueba/i.test(r.error.message);
+    volver(vuelta, sinReservas ? q.t("Reservas insuficientes", "Not enough bookings left") : fallo(r.error.message));
+  }
   after(async () => {
     await avisarReserva(q.id, sesion);
     await avisarAdminReserva(q.id, sesion);
@@ -70,6 +77,7 @@ export async function cancelar(f: FormData) {
 
 export async function apuntarEspera(f: FormData) {
   const { q, vuelta, fallo, db, sesion } = await preparar(f);
+  if (q.conReservas === "caducado" || q.conReservas === "bloqueado") volver(vuelta, aviso(q.conReservas, q.en)!);
   const { error } = await db.rpc("unirse_lista_espera", { p_user: q.id, p_sesion: sesion });
   if (error) volver(vuelta, fallo(error.message));
   await avanzar(sesion);

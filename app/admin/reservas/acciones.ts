@@ -1,5 +1,6 @@
 "use server";
 
+import { sincronizarFijas } from "@/lib/fijas";
 import { anotar, duenoDe, nombreDe } from "@/lib/historial";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
@@ -38,16 +39,7 @@ function comoElTipo<T extends { espera_activa: number | null; espera_auto: numbe
   return { ...x, espera_activa: x.espera_activa === g.espera_activa ? null : x.espera_activa, espera_auto: x.espera_auto === g.espera_auto ? null : x.espera_auto };
 }
 const tipoEntero = async (db: Db, id: string) => (await db.from("tipos_clase").select("*").eq("id", id).maybeSingle()).data;
-// Los fijos en vigor son los de la plantilla actual (la publicada en fechas que incluyen hoy).
 type Db = Awaited<ReturnType<typeof admin>>["db"];
-async function sincronizarFijas(db: Db, plantilla: string) {
-  const { data: pub } = await db.from("publicaciones_horario").select("plantilla_id").lte("desde", hoy()).gte("hasta", hoy()).order("creado_en", { ascending: false }).limit(1);
-  if (pub?.[0]?.plantilla_id !== plantilla) return;
-  const { data: filas } = await db.from("plantilla_fijas").select("user_id, tipo_id, dia_semana, hora").eq("plantilla_id", plantilla);
-  await db.from("plazas_fijas").delete().not("id", "is", null);
-  if (filas?.length) await db.from("plazas_fijas").insert(filas);
-  await db.rpc("reservar_fijas");
-}
 // «Calistenia · mar 22 dic, 18:00», para que en el historial se sepa qué clase era.
 async function nombreClase(sesion: string) {
   const { data } = await createAdminClient().from("sesiones_clase").select("empieza_en, tipos_clase(nombre)").eq("id", sesion).maybeSingle();

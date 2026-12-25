@@ -518,3 +518,55 @@ html[data-tema=oscuro] .rejilla a:not(.cancelada){color:var(--az-texto)}
 html[data-tema=oscuro] .rejilla a.cancelada{background:#3d1d1f}
 html[data-tema=oscuro] dialog{background:var(--bl);color:var(--tx)}
 html[data-tema=oscuro] .b.negro{border:1px solid #6b7080}
+
+/* Color de cada tipo de reserva */
+.colores{border:0;padding:0;margin:0 0 10px}.colores legend{font-size:12px;color:var(--gr);margin-bottom:6px}
+.muestras{display:flex;flex-wrap:wrap;gap:10px}
+.muestra{width:32px;height:32px;border-radius:50%;padding:0;border:2px solid var(--bl);box-shadow:0 0 0 1px var(--ln)}
+.muestra[aria-pressed=true]{box-shadow:0 0 0 3px var(--tx)}
+.muestra.multi{background:conic-gradient(#ef4444,#eab308,#22c55e,#06b6d4,#2563eb,#8b5cf6,#ec4899,#ef4444)}
+.muestra.ninguno{background:linear-gradient(135deg,var(--bl) 45%,var(--gr) 45%,var(--gr) 55%,var(--bl) 55%)}
+.libre{display:flex;gap:8px;align-items:center;margin-top:10px}.libre input[type=color]{width:52px;height:40px;padding:0;border:1px solid var(--ln);border-radius:10px;background:var(--bl)}.libre .in{max-width:130px;margin:0}
+.punto{width:14px;height:14px;border-radius:50%;flex:none;margin-right:10px}
+.clase.tc{border-left:6px solid var(--tc)}
+.rejilla a.tc,html[data-tema=oscuro] .rejilla a.tc{background:color-mix(in srgb,var(--tc) 22%,var(--bl));color:var(--tx);border-left:4px solid var(--tc)}
+
+/* Correo del cliente: caja bloqueada hasta pulsar «Cambiar» */
+.correo{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
+.correo label.c{flex:1 1 200px;margin:0}.correo input{width:100%}.correo input[readonly]{background:var(--fo);color:var(--gr)}
+
+/* Modo oscuro: etiquetas de color vivo */
+html[data-tema=oscuro] :is(.pill,.pill.az,.clase b .pill,.chip,.chip.puesta,.chip.nuevo,.sel-chip,.sel-chip.principal,.et-chips .chip){background:#2563eb;border-color:#2563eb;color:#fff}
+html[data-tema=oscuro] .sel-chip.secundario{background:#7c3aed;color:#fff}
+html[data-tema=oscuro] .pill.ok{background:#16a34a;color:#fff}
+html[data-tema=oscuro] .pill.mal{background:#dc2626;color:#fff}
+html[data-tema=oscuro] .pill.am{background:#d97706;color:#fff}
+html[data-tema=oscuro] .pill.n{background:#64748b;color:#fff}
+html[data-tema=oscuro] :is(.sel-lista button.on,.deslizar button.puesta){background:#1e3a8a;color:#fff}
+
+/* Tarifas: cada interruptor enseña debajo solo sus opciones */
+.tarifa-form:not(:has(input[name=con_online]:checked)) .sec-onl{display:none}
+.tarifa-form:not(:has(select[name=bloque] option[value=suelta]:checked)) .solo-suelta{display:none}
+.tarifa-form:has(input[name=gratis]:checked) .solo-sus,.tarifa-form:has(select[name=cobro] option[value=unico]:checked) .solo-sus{display:none}
+
+/* Alta pantalla a pantalla */
+.alta{max-width:420px;margin:0 auto;display:flex;flex-direction:column;gap:10px;min-height:70dvh}
+.alta section{flex:1}.alta section h1{margin:18px 0 6px}
+.grandes{display:grid;gap:10px;margin-top:16px}
+.opciones{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px}
+.opciones legend{font-size:12px;color:var(--gr);margin-bottom:8px}
+.opciones label{cursor:pointer}.opciones label input{position:absolute;opacity:0;width:1px;height:1px}
+.opciones label span{display:block;padding:9px 14px;border:1px solid var(--ln);border-radius:99px;font-size:14px}
+.opciones label input:checked+span{background:var(--az);border-color:var(--az);color:#fff;font-weight:600}
+.opciones label input:focus-visible+span{outline:2px solid var(--az);outline-offset:2px}
+.opciones .in{flex:1 1 100%;margin:0}.opciones:not(:has(input[name=conocio_mas]:checked)) .in{display:none}
+
+/* Añadir a la pantalla de inicio */
+.instalar{position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}
+.instalar>div{background:var(--bl);color:var(--tx);width:100%;max-width:440px;max-height:92dvh;overflow-y:auto;border-radius:20px;padding:20px 18px;display:grid;gap:8px}
+.pasos{padding-left:20px;margin:8px 0 14px;display:grid;gap:10px}
+
+.nota-acceso{background:#fff7e0;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+html[data-tema=oscuro] .nota-acceso{background:#3b3320;color:#f6e3b0}
+.selector button[aria-current=true]{background:var(--bl);font-weight:600;box-shadow:0 1px 3px #0003}
+.sin-reservas{display:grid;gap:4px;justify-items:end;text-align:right}

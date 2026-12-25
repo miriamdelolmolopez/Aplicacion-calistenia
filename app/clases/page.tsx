@@ -1,6 +1,7 @@
 import { nombreVisible } from "@/lib/regalos";
 import { porVenir } from "@/lib/porVenir";
 import { yo } from "@/lib/yo";
+import { aviso } from "@/lib/acceso";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avanzar } from "@/lib/reglas-clase";
@@ -39,9 +40,14 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
   const enlaces = new Map((conEnlace ?? []).map((x) => [x.sesion_id as string, x.enlace as string]));
   const ajusteDe = new Map(((detalle ?? []) as unknown as ({ id: string; tipos_clase: Record<string, unknown> } & AjustesRes)[]).map((x) => [x.id, deClase(x, x.tipos_clase)]));
   const turno = new Map((esperas ?? []).map((e) => [e.sesion_id as string, e.ofrecida_hasta as string | null]));
+  const online = new Set(((detalle ?? []) as { id: string; online?: boolean }[]).filter((x) => x.online).map((x) => x.id));
+  const { data: perfil } = await db.from("profiles").select("zona_horaria").eq("id", q.id).maybeSingle();
+  const zona = perfil?.zona_horaria as string | undefined;
   const reservadas = await porVenir(((bonos ?? []) as { id: string }[]).map((b) => b.id));
   // eslint-disable-next-line react-hooks/purity
   const ahora = Date.now();
+  // Tarifa en vigor con todo gastado o reservado: en vez del botón, se dice.
+  const sinReservas = !!bonos?.length && (bonos as { clases_restantes: number }[]).every((b) => b.clases_restantes <= 0);
 
   function fila(c: Clase, conDia: boolean) {
     const aj = ajusteDe.get(c.id);
@@ -74,10 +80,16 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
     } else if (c.en_espera) {
       info = t(`En espera: eres la n.º ${c.posicion} de ${c.hay_espera}`, `Waiting: number ${c.posicion} of ${c.hay_espera}`);
       acc = <>{libres > 0 && !cerrada ? boton(reservar, t("Reservar", "Book")) : null}{boton(salirEspera, t("Salir", "Leave"), "b x")}</>;
+    } else if (q.conReservas === "caducado" || q.conReservas === "bloqueado") {
+      // Sin botón: el aviso de arriba ya lo explica.
+    } else if (sinReservas) {
+      acc = <span className="sin-reservas"><small>{t("Reservas insuficientes", "Not enough bookings left")}</small><Link className="b s" href="/servicios">{t("Comprar más", "Buy more")}</Link></span>;
     } else if (libres) {
       if (cerrada) info = t("Reservas cerradas", "Bookings closed");
       else acc = boton(reservar, t("Reservar", "Book"));
     } else acc = boton(apuntarEspera, t("Lista de espera", "Waiting list"), "b s");
+    // Las online enseñan además la hora de donde vive la persona.
+    if (online.has(c.id) && zona && zona !== "Europe/Madrid") info += ` · Online · ${t("tu hora", "your time")} ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: zona }).format(empieza)}`;
     return <Fila key={c.id} t={`${hora(c.empieza_en)} · ${c.tipo}`} s={(conDia ? diaLargo(c.empieza_en, q.en) + " · " : "") + info} d={<span className="acc">{acc}</span>} />;
   }
 
@@ -85,6 +97,7 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
     <>
       <h1>{t("Reservas", "Bookings")}</h1>
       <Pestanas actual={mias ? "mias" : "res"} items={[["res", t("Reservar", "Book"), "/clases"], ["mias", t("Mis reservas", "My bookings"), "/clases?v=mias"]]} />
+      {aviso(q.conReservas, q.en) && <p className="nota-acceso">{aviso(q.conReservas, q.en)}</p>}
       {!!fijas && <p><small>{t("Tienes plaza fija. Si no puedes venir, avísanos y te apuntamos a otra clase.", "You have a fixed spot. If you cannot make it, tell us and we will book you into another class.")}</small></p>}
     </>
   );
@@ -126,12 +139,15 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
 
   const inicio = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : clases.find((c) => Date.parse(c.empieza_en) > ahora) ? clave(clases.find((c) => Date.parse(c.empieza_en) > ahora)!.empieza_en) : hoy();
   const l = lunes(inicio);
+  if (q.conReservas === "bloqueado") return <>{cabecera}</>;
   return (
     <>
       {cabecera}
       {((bonos ?? []) as unknown as { id: string; servicio: string; clases_total: number; clases_restantes: number; activo_desde: string | null; caduca_en: string | null; estado: string; tipos_bono: { nombre: string } | null }[]).map((b) => {
         const futuras = reservadas.get(b.id) ?? 0;
         const hechas = Math.max(0, b.clases_total - b.clases_restantes - futuras);
+        // Una tarifa ya gastada deja de enseñarse cuando hay otra más nueva.
+        if (!b.clases_restantes && !futuras && ((bonos ?? []) as { caduca_en: string | null }[]).some((x) => (x.caduca_en ?? "") > (b.caduca_en ?? "9"))) return null;
         return (
         <div className="tarj" key={b.id}>
           <b>{nombreVisible(b.tipos_bono?.nombre, q.en ? "en" : "es") || t("Bono", "Pass")}</b> · {hechas} {t("de", "of")} {b.clases_total} {t("realizadas", "done")} · {t("te quedan", "left:")} {b.clases_total - hechas}{futuras ? ` (${futuras} ${futuras === 1 ? t("reservada", "booked") : t("reservadas", "booked")})` : ""}

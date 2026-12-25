@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { yo } from "@/lib/yo";
+import { revalidatePath } from "next/cache";
+import { quien, yo } from "@/lib/yo";
 import { after } from "next/server";
 import { alOcurrir } from "@/lib/reglas";
 import { darPrueba } from "@/lib/prueba";
@@ -9,11 +10,14 @@ import { volver } from "@/lib/volver";
 import { pedirBorradoCuenta } from "../perfil/acciones";
 import { Atras } from "../ui";
 import { Boton } from "../Cliente";
+import Alta from "./Alta";
 import Campos, { COLUMNAS, leerDatos, type Datos } from "./Campos";
 
 async function guardar(f: FormData) {
   "use server";
-  const q = await yo();
+  // quien(), no yo(): los textos legales se firman después del alta.
+  const q = await quien();
+  if (!q) redirect("/entrar?error=cuenta");
   if (await enSoloLectura()) volver("/datos", q.t("Solo lectura", "Read only"));
   const db = createAdminClient();
   const d = leerDatos(f);
@@ -22,6 +26,8 @@ async function guardar(f: FormData) {
   if (!q.completo) {
     await darPrueba(q.id);
     after(() => alOcurrir(q.id, "alta"));
+    // Para que aparezcan ya el menú y los avisos.
+    revalidatePath("/", "layout");
     redirect("/inicio");
   }
   volver("/datos", q.t("Guardado", "Saved"));
@@ -35,10 +41,16 @@ async function borrar() {
 }
 
 export default async function MisDatos() {
-  const q = await yo();
+  const q = await quien();
+  if (!q) redirect("/entrar?error=cuenta");
+  if (q.faltaFirmar && q.completo) redirect("/firmar");
   const { t } = q;
   const db = createAdminClient();
   const { data } = await db.from("profiles").select(COLUMNAS).eq("id", q.id).single();
+  if (!q.completo && !q.esAdmin && !q.equipo) {
+    const foto = q.foto ? (await db.storage.from("avatares").createSignedUrl(q.foto, 3600)).data?.signedUrl ?? null : null;
+    return <Alta id={q.id} datos={(data ?? {}) as Datos} foto={foto} inicial={(q.nombre[0] ?? "·").toUpperCase()} accion={guardar} />;
+  }
   return (
     <>
       {q.completo && <Atras href="/perfil" t={t("Perfil", "Profile")} />}

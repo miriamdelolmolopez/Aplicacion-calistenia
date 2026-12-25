@@ -8,7 +8,7 @@ import { duplicarTipo, eliminarTipo } from "./acciones";
 
 export default async function TiposReserva() {
   const { db } = await admin("Reservas");
-  const { data } = await db.from("tipos_clase").select("id, nombre, duracion_min, plazas_max, ubicacion").order("orden").order("nombre");
+  const { data } = await db.from("tipos_clase").select("id, nombre, duracion_min, plazas_max, ubicacion, color").order("orden").order("nombre");
   return (
     <>
       <h1>Reservas</h1>
@@ -17,6 +17,7 @@ export default async function TiposReserva() {
       <Ordenable clase="" nombres={["Orden normal", "Orden inverso"]}>
       {(data ?? []).map((t) => (
         <div className="pers" key={t.id}>
+          <i className="punto" style={{ background: t.color ?? "var(--ln)" }} />
           <Link href={`/admin/reservas/tipos/${t.id}`} style={{ flex: 1 }}>
             <b style={{ display: "block" }}>{t.nombre}</b>
             <small style={{ color: "var(--gr)" }}>{t.duracion_min} min · {t.plazas_max} {t.plazas_max === 1 ? "plaza" : "plazas"}{t.ubicacion ? ` · ${t.ubicacion}` : ""}</small>

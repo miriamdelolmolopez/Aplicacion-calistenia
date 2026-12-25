@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { quien } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { porFirmar } from "@/lib/firmas";
@@ -29,6 +30,8 @@ async function aceptar(f: FormData) {
   const antiguos = docs.filter((d) => d.clave === "privacidad" || d.clave === "terminos");
   if (antiguos.length) await db.from("consentimientos").insert(antiguos.map((d) => ({ user_id: q.id, tipo: d.clave, version: d.version, concedido: true })));
   await anotar("Aceptó los textos legales", { detalle: docs.map((d) => d.nombre).join(", ") });
+  // Para que salga ya el aviso de añadir a la pantalla de inicio.
+  revalidatePath("/", "layout");
   redirect("/inicio");
 }
 

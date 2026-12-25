@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/yo";
+import { aviso } from "@/lib/acceso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { clave, diaLargo, hoy } from "@/lib/dia";
@@ -13,6 +14,7 @@ export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
   const historial = sp.v === "historial";
   const calendario = historial && sp.ver === "calendario";
   if (!q.online) redirect("/inicio");
+  if (q.planOnline === "bloqueado") return <><h1>{t("Entreno", "Training")}</h1><p className="nota-acceso">{aviso(q.planOnline, q.en)}</p></>;
   const db = createAdminClient();
   const [{ data: rutinas }, { data: entrenos }] = await Promise.all([
     db.from("rutinas").select("id, nombre, rutina_sesiones(id, nombre, orden, archivada, rutina_items(id))").eq("user_id", q.id).eq("estado", "publicada").order("publicada_en", { ascending: false }),
@@ -42,6 +44,7 @@ export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
   return (
     <>
       <h1>{t("Entreno", "Training")}</h1>
+      {aviso(q.planOnline, q.en) && <p className="nota-acceso">{aviso(q.planOnline, q.en)}</p>}
       <Pestanas actual={historial ? "h" : "m"} items={[["m", t("Mis entrenamientos", "My workouts"), "/rutina"], ["h", t("Historial", "History"), "/rutina?v=historial"]]} />
       {abierto && <Lista><Fila t={t("Tienes un entreno a medias", "Workout in progress")} s={abierto.nombre_sesion} href={`/entreno/${abierto.id}`} /></Lista>}
       {historial && (

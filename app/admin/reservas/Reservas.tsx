@@ -195,7 +195,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
         const n = (s.reservas as { estado: string }[]).filter((x) => x.estado === "reservada").length;
         const cancel = s.estado === "cancelada";
         return (
-          <Link key={s.id} className={"clase" + (cancel ? " cancelada" : "")} href={`${base}&d=${dia}&vista=${vista}&c=${s.id}`}>
+          <Link key={s.id} className={"clase" + (cancel ? " cancelada" : "") + (t?.color ? " tc" : "")} style={t?.color ? ({ "--tc": t.color } as React.CSSProperties) : undefined} href={`${base}&d=${dia}&vista=${vista}&c=${s.id}`}>
             <b>{cancel ? "✕ " : ""}{t?.nombre ?? "Clase"}{cancel && <span className="pill mal" style={{ marginLeft: 8 }}>Cancelada</span>}</b>
             <div className="hr"><Reloj />{hora(s.empieza_en)} – {finDe(s.empieza_en, Number(s.duracion_min ?? t?.duracion_min ?? 60))}</div>
             <Ocupacion n={n} plazas={s.plazas} />

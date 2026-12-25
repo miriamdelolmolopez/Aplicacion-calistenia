@@ -154,7 +154,7 @@ export default function ListaLeads({ leads, estados, etiquetas, tipos, origenes,
     telefono: (l) => l.telefono || "—",
     destino: (l) => l.destino,
     estado: (l) => (
-      <span className={estilos.estado} style={{ color: colorDe(estadoPorId.get(l.estado_id)?.color).fg, borderColor: colorDe(estadoPorId.get(l.estado_id)?.color).fg }}>
+      <span className={estilos.estado} style={{ "--c": colorDe(estadoPorId.get(l.estado_id)?.color).fg, color: colorDe(estadoPorId.get(l.estado_id)?.color).fg, borderColor: colorDe(estadoPorId.get(l.estado_id)?.color).fg } as React.CSSProperties}>
         {nombreEstado.get(l.estado_id) ?? "—"}
       </span>
     ),

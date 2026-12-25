@@ -21,7 +21,7 @@ export default async function PerfilAdmin() {
         <Fila t="Mis notificaciones" href="/perfil/avisos" />
         <Fila t="Textos legales" href="/admin/ajustes/textos" />
         <Fila t="Seguridad" s="Registro, copia de datos y borrados" href="/admin/perfil/seguridad" d={borrados ? <span className="pill mal">{borrados}</span> : undefined} />
-        <Fila t="Prueba gratis" href="/admin/perfil/prueba" />
+        <Fila t="Enlaces de prueba" href="/admin/tarifas/enlaces" />
       </Lista>
     </>
   );

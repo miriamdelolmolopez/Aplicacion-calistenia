@@ -49,7 +49,7 @@ export async function cargar(sp: Record<string, string | string[] | undefined>) 
     listaClientes(),
     db.from("espera_entradas").select("sesion_id, user_id").gte("entro_en", iniPrev),
     db.from("facturas").select("pago_id, tipo, serie, anio, numero"),
-    db.from("profiles").select("id, sexo, fecha_nacimiento"),
+    db.from("profiles").select("id, sexo, fecha_nacimiento, pais"),
     db.from("pagos").select("id, user_id, persona_nombre, importe_centimos, metodo, estado, creado_en, pagado_en, bono_id, descuento_id, descuento_centimos, descuentos(nombre), bonos(tipos_bono(nombre, servicio))").gte("creado_en", new Date(Date.parse(iniPrev) - 400 * DIA).toISOString()).order("creado_en", { ascending: false }),
     db.from("sesiones_clase").select("id, empieza_en, plazas, estado, modalidad, motivo_cancelacion, tipos_clase(nombre, servicio, servicio_tipo), reservas(user_id, estado, asistencia, es_prueba, creado_en), lista_espera(id, user_id)").in("estado", ["programada", "cancelada"]).gte("empieza_en", iniPrev).lt("empieza_en", new Date(Date.parse(ahora) + 30 * DIA).toISOString()).order("empieza_en", { ascending: false }),
     db.from("bonos").select("id, user_id, estado, clases_restantes, activo_desde, caduca_en, tipos_bono(nombre, servicio)").neq("estado", "anulado").not("activo_desde", "is", null),
@@ -176,7 +176,8 @@ export async function cargar(sp: Record<string, string | string[] | undefined>) 
     const pr = perf.get(c.id);
     if (pr?.fecha_nacimiento) { const e = (Date.parse(ahora) - Date.parse(pr.fecha_nacimiento)) / (365.25 * DIA); nEdad++; edades[e < 18 ? "Menos de 18" : e < 25 ? "18 – 24" : e < 35 ? "25 – 34" : e < 45 ? "35 – 44" : "45 o más"]++; }
     if (pr?.sexo) { nSexo++; const k = pr.sexo === "mujer" ? "Mujeres" : pr.sexo === "hombre" ? "Hombres" : "Otro"; sexos[k] = (sexos[k] ?? 0) + 1; }
-    const pa = paisDeTelefono(c.telefono);
+    // El país que dijo al darse de alta; si no lo hay, el del prefijo del móvil.
+    const pa = pr?.pais ? (pr.pais === "US" ? "EE. UU." : new Intl.DisplayNames(["es"], { type: "region" }).of(pr.pais)) : paisDeTelefono(c.telefono);
     if (pa) { nPais++; paises[pa] = (paises[pa] ?? 0) + 1; }
   }
   const pct = (o: Record<string, number>, n: number) => Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([t, v]) => ({ t, p: Math.round((v / n) * 100) }));

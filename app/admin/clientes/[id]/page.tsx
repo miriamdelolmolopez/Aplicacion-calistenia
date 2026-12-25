@@ -1,3 +1,4 @@
+import Correo from "./Correo";
 import Fechas from "../../pagos/Fechas";
 import { cadaTexto } from "@/lib/periodos";
 import { firmadosPor } from "@/lib/firmas";
@@ -13,8 +14,9 @@ import EntrenoHecho from "@/lib/EntrenoHecho";
 import { Atras, Campo, Fila, Lista, Pestanas } from "../../../ui";
 import { Boton } from "../../../Cliente";
 import Campos, { type Datos } from "../../../datos/Campos";
-import { anular, borrarCliente, borrarNota, congelar, guardarDatos, guardarUbicacion, cambiarCorreo, nuevoPago, ponerNota, cancelarSuscripcion } from "../acciones";
+import { anular, borrarCliente, borrarNota, congelar, guardarDatos, guardarUbicacion, nuevoPago, ponerNota, cancelarSuscripcion } from "../acciones";
 import { CamposTarifa } from "../Campos";
+import { huecosDe, huecosFijos } from "@/lib/fijas";
 import { descuentosActivos, tarifasActivas, ubicacionesActivas } from "../tarifas";
 import { TIPOS } from "../tipos";
 import Bono from "./Bono";
@@ -78,9 +80,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
           ))}
         </Lista>
         <h2>Datos</h2>
-        <details className="quitar"><summary>{p.email} · Cambiar correo</summary>
-          <form action={cambiarCorreo} className="linea" style={{ marginBottom: 12 }}>{oculto}<input className="in" type="email" name="correo" required maxLength={120} defaultValue={p.email} aria-label="Correo nuevo" /><Boton clase="b s" confirma="A partir de ahora entrará en CalisCoach con este correo. ¿Cambiarlo?">Guardar</Boton></form>
-        </details>
+        <Correo persona={id} correo={p.email} />
         <form action={guardarDatos}>{oculto}<Campos d={p as Datos} /><Boton clase="b ancho">Guardar</Boton></form>
       </>
     );
@@ -203,7 +203,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
         );
       })}
       <details className="capsula"><summary>+ Añadir pago</summary>
-        <form action={nuevoPago} className="tarj">{oculto}<CamposTarifa tarifas={tarifas} hoy={hoy()} descuentos={await descuentosActivos()} /><Boton clase="b ancho">Guardar</Boton></form>
+        <form action={nuevoPago} className="tarj">{oculto}<CamposTarifa tarifas={tarifas} hoy={hoy()} descuentos={await descuentosActivos()} huecos={await huecosFijos()} marcados={await huecosDe(id)} /><Boton clase="b ancho">Guardar</Boton></form>
       </details>
       <Fechas desde={desdeP} hasta={hastaP} ocultos={{ v: "pagos" }} quitar={`/admin/clientes/${id}?v=pagos`} />
       <Ordenable>

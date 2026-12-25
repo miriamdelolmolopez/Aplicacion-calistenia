@@ -20,6 +20,7 @@ export default async function Perfil() {
         <Fila t={t("Notificaciones", "Notifications")} href="/perfil/avisos" />
         {!q.esAdmin && <Fila t={t("Mis pagos", "My payments")} href="/perfil/pagos" />}
         <Fila t={t("Textos legales", "Legal texts")} href="/perfil/textos" />
+        <Fila t={t("Añadir a la pantalla de inicio", "Add to home screen")} href="/perfil/instalar" />
       </Lista>
       <form action={cerrarSesion}><Boton clase="b x ancho">{t("Cerrar sesión", "Sign out")}</Boton></form>
     </>

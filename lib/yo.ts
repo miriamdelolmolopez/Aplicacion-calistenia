@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { equipoDe, type Equipo } from "@/lib/equipo";
 import { porFirmar } from "@/lib/firmas";
+import { estadoDe } from "@/lib/acceso";
+import { hoy } from "@/lib/dia";
 
 export type T = (es: string, en: string) => string;
 
@@ -17,13 +19,21 @@ export const quien = cache(async () => {
   const db = createAdminClient();
   const [{ data: p }, { data: bonos }, { data: online }, { count: futuras }] = await Promise.all([
     db.from("profiles").select("id, rol, email, nombre, idioma, datos_completos, foto_path, excluidos_admin").eq("id", id).maybeSingle(),
-    db.from("bonos").select("servicio").eq("user_id", id).in("estado", ["activo", "en_cola", "agotado"]),
+    db.from("bonos").select("id, servicio, estado, caduca_en").eq("user_id", id).neq("estado", "anulado"),
     db.rpc("tiene_plan_online", { p_user: id }),
     db.from("reservas").select("id, sesiones_clase!inner(empieza_en)", { count: "exact", head: true }).eq("user_id", id).eq("estado", "reservada").gte("sesiones_clase.empieza_en", new Date().toISOString()),
   ]);
   if (!p || p.rol === "archivado") return null;
   const equipo: Equipo | null = p.rol === "coach" && p.email ? await equipoDe(p.email as string) : null;
   const en = p.idioma === "en";
+  // Pagos sin hacer, sean a plazos o de una vez. Sin fecha de vencimiento, cuenta el día en que se apuntó.
+  const { data: pendientes } = await db.from("pagos").select("bono_id, vence_en, creado_en").eq("user_id", id).eq("estado", "pendiente");
+  const plazos = (pendientes ?? []).map((x) => ({ bono_id: x.bono_id as string | null, vence_en: (x.vence_en as string | null) ?? String(x.creado_en).slice(0, 10) }));
+  const ahora = new Date();
+  const conReservas = estadoDe(false, bonos ?? [], plazos, ahora, hoy());
+  let planOnline = estadoDe(true, bonos ?? [], plazos, ahora, hoy());
+  // El plan online puede venir también por otra vía (regalo, combo): manda lo que diga la base de datos.
+  if (online && (planOnline === "no" || planOnline === "caducado")) planOnline = "vigente";
   const t: T = (es, ing) => (en ? ing : es);
   return {
     id,
@@ -35,8 +45,10 @@ export const quien = cache(async () => {
     // Alumnado con textos legales sin firmar (nuevos o cambiados).
     faltaFirmar: p.rol !== "admin" && !equipo && (await porFirmar(id)).length > 0,
     equipo,
-    reservas: (bonos ?? []).some((b) => b.servicio !== "online") || !!futuras,
-    online: !!online,
+    reservas: conReservas !== "no" || !!futuras,
+    online: planOnline !== "no",
+    conReservas,
+    planOnline,
     en,
     t,
   };

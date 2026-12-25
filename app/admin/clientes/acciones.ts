@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { invitar } from "@/lib/registro";
 import { enviarCorreo } from "@/lib/email";
 import { correoInvitacion } from "@/lib/plantillas-email";
+import { ponerDiasFijos } from "@/lib/fijas";
 import { admin, exigirCliente, exigirDuenoDe } from "@/lib/yo";
 import { entero, texto, uuid, volver } from "@/lib/volver";
 import { aCentimos } from "@/lib/formato";
@@ -91,6 +92,9 @@ async function ponerTarifa(f: FormData, persona: string) {
   const precio = texto(f, "precio") ? aCentimos(texto(f, "precio")) : tipo!.precio_centimos;
   if (!Number.isFinite(precio) || precio < 0) return { message: "El importe no es válido" };
   const { error } = await q.db.rpc("alta_tarifa", { p_user: persona, p_tipo: uuid(f, "tipo"), p_desde: diaDe(f, "desde"), p_hasta: diaDe(f, "hasta"), p_pagado: texto(f, "pagado") !== "no", p_pagado_en: diaDe(f, "pagado_en"), p_metodo: metodo(f), p_precio: precio, p_admin: q.id, p_descuento: texto(f, "descuento") ? uuid(f, "descuento") : null });
+  // Días fijos elegidos (solo en tarifas de plaza fija).
+  const fijas = f.getAll("fija").map(String);
+  if (!error && fijas.length) await ponerDiasFijos(persona, fijas);
   return error;
 }
 

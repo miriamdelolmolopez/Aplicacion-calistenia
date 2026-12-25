@@ -1,3 +1,4 @@
+import Instalar from "./Instalar";
 import CierraDesplegables from "./CierraDesplegables";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
@@ -19,7 +20,9 @@ export const viewport: Viewport = { themeColor: "#ffffff" };
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const q = await quien();
   const deEquipo = !!q && (q.esAdmin || !!q.equipo);
-  const menu: [string, string, string, ("pc" | "movil")?][] = !q ? [] : deEquipo
+  // Durante el alta no hay menú ni campana: solo la pantalla que toca.
+  const enAlta = !!q && !deEquipo && !q.completo;
+  const menu: [string, string, string, ("pc" | "movil")?][] = !q || enAlta ? [] : deEquipo
     ? ([["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj"], ["/admin/informes", "Informes", "graf", "pc"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/automatizaciones", "Automatizaciones", "rayo", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || (texto === "Leads" || texto === "Automatizaciones" ? q.esAdmin : puede(q, (texto === "Pagos" ? "Clientes" : texto) as Seccion)))
     : [
         ...(q.reservas ? [["/clases", q.t("Reservas", "Bookings"), "cal"] as [string, string, string]] : []),
@@ -35,11 +38,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className={deEquipo ? "adm" : undefined}>
         <main>
           {q && deEquipo && <MenuPerfil foto={fotoPerfil} inicial={(q.nombre[0] ?? "·").toUpperCase()} editar={q.esAdmin ? "/admin/perfil" : "/perfil"} oscuro={oscuro} />}
-          {q && <Campana n={sinLeer} etiqueta={q.t("Avisos", "Notices")} />}
+          {q && !enAlta && <Campana n={sinLeer} etiqueta={q.t("Avisos", "Notices")} />}
           {children}
         </main>
         {menu.length > 0 && <Menu items={menu} />}
         <Suspense><Aviso /></Suspense>
+        {q && !deEquipo && q.completo && !q.faltaFirmar && <Instalar en={q.en} />}
         <CierraDesplegables />
       </body>
     </html>

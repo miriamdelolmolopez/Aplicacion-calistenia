@@ -2,6 +2,7 @@ import Link from "next/link";
 import { admin, puede } from "@/lib/yo";
 import { listaClientes } from "@/lib/clientes";
 import { descuentosActivos, tarifasActivas } from "../clientes/tarifas";
+import { huecosFijos } from "@/lib/fijas";
 import NuevoPago from "./Nuevo";
 import { clave, euro, fecha, hora, hoy } from "@/lib/dia";
 import Fechas from "./Fechas";
@@ -48,7 +49,7 @@ export default async function Pagos({ searchParams }: PageProps<"/admin/pagos">)
   return (
     <>
       <CabPagos actual="pagos" />
-      {edita && <NuevoPago personas={personas} tarifas={await tarifasActivas()} hoy={hoy()} descuentos={await descuentosActivos()} />}
+      {edita && <NuevoPago personas={personas} tarifas={await tarifasActivas()} hoy={hoy()} descuentos={await descuentosActivos()} huecos={await huecosFijos()} />}
       <Buscar que="por nombre o tarifa" />
       <Fechas desde={desde} hasta={hasta} quitar="/admin/pagos" />
       <h2>Pendientes de cobrar · {euro(pendientes.reduce((s, p) => s + p.importe_centimos, 0))}</h2>

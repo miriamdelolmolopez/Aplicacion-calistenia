@@ -30,8 +30,10 @@ export default function VistaPrevia() {
       if (!gratis && (sus || pagos > 1) && f.has("prueba")) notas.push(`Prueba gratis de ${t("prueba_dias")} días`);
       if (!gratis && f.has("cargo") && t("cargo_importe")) notas.push(`${t("cargo_concepto") || "Matrícula"}: ${t("cargo_importe")} €`);
       const incluye = !f.has("con_reservas") ? [] : [...form.querySelectorAll<HTMLInputElement>('input[name^="t_"]:checked')].map((x) => x.parentElement?.textContent?.trim() ?? "");
-      if (f.has("con_online")) incluye.push("Plan online");
-      if (!sus && t("validez_dias")) incluye.push(`Dura ${t("validez_dias")} días`);
+      const reservas = f.has("con_reservas");
+      if (reservas && t("bloque") === "suelta") incluye.push(`Clases sueltas: ${t("c_suelta") || 1}`);
+      if (reservas && !sus && t("validez_dias")) incluye.push(`${t("validez_dias")} días para gastar las clases`);
+      if (f.has("con_online")) incluye.push(!sus && t("validez_online") ? `Plan online, ${t("validez_online")} días` : "Plan online");
       setV({ nombre: t("nombre"), precio: gratis ? "Gratis" : `${euros.toFixed(2).replace(".", ",")} €`, pie: gratis ? "" : sus ? cadaTexto(cada, periodo) : pagos > 1 ? "en total" : "pago único", notas, incluye });
     };
     leer();

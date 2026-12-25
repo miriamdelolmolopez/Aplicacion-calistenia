@@ -1987,3 +1987,12 @@ tr:hover .asaFila,
   .tabla tbody td[data-vacio] { display: none; }
   .tabla td.sinLeads { flex: 1; text-align: center; }
 }
+
+/* Modo oscuro: etiquetas y estados con su color a tope */
+:global(html[data-tema="oscuro"]) .chip,
+:global(html[data-tema="oscuro"]) .estado {
+  background: var(--c, #2563eb) !important;
+  border-color: var(--c, #2563eb) !important;
+  color: #fff !important;
+  filter: saturate(1.5) brightness(1.1);
+}

@@ -19,7 +19,9 @@ export async function guardarTipo(f: FormData) {
   const prueba = f.has("permite_prueba") ? Math.min(plazas, x.plazas_prueba ?? 2) : 0;
   const st = texto(f, "servicio_tipo");
   const { data: stOk } = await db.from("tipos_servicio").select("clave").eq("clave", st).maybeSingle();
+  const color = texto(f, "color", 7);
   const v = {
+    color: /^#[0-9a-f]{6}$/i.test(color) ? color : null, color_texto: null,
     servicio_tipo: stOk ? st : plazas <= 1 ? "personal_presencial" : "grupal_presencial",
     nombre, nombre_en: null, servicio: plazas <= 1 ? "individual" : "grupal", ubicacion: texto(f, "ubicacion", 120) || null, descripcion: texto(f, "descripcion", 600) || null,
     duracion_min: entero(f, "duracion_min", 15, 300) ?? 60, activo: true,

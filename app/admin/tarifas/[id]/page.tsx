@@ -59,7 +59,7 @@ async function guardar(f: FormData) {
       for (const t of elegidos) { const n = entero(f, "c_" + t.disciplina_id, 0, 100) ?? 0; if (n > 0) creditos.push({ disciplina_id: t.disciplina_id, creditos: n }); }
       if (!creditos.length) volver(vuelta, "Pon los créditos de cada tipo marcado, aunque sea 1");
     } else {
-      const n = bloque === "suelta" ? 1 : (entero(f, "c_libre", 0, 100) ?? 0);
+      const n = entero(f, bloque === "suelta" ? "c_suelta" : "c_libre", 0, 100) ?? 0;
       if (n < 1) volver(vuelta, "Pon cuántos créditos da, aunque sea 1");
       creditos.push({ disciplina_id: null, creditos: n });
     }
@@ -68,7 +68,7 @@ async function guardar(f: FormData) {
   const modalidad = !conReservas ? null : bloque === "suelta" ? "suelta" : fijo ? "fijo" : "flexible";
   const v = {
     disciplina: null, modalidad, bloque, nombre, nombre_en: null, servicio, precio_centimos: precio, descripcion: texto(f, "descripcion", 600) || null,
-    clases: Math.max(1, total), validez_dias: suscripcion ? ((fijoPeriodo?.periodo ?? periodo) === "semanas" ? cada * 7 : Math.round(cada * 30.5) + 1) : (entero(f, "validez_dias", 1, 1095) ?? 30), tipos_clase_permitidos: null,
+    clases: Math.max(1, total), validez_dias: suscripcion ? ((fijoPeriodo?.periodo ?? periodo) === "semanas" ? cada * 7 : Math.round(cada * 30.5) + 1) : (entero(f, conReservas ? "validez_dias" : "validez_online", 1, 1095) ?? 30), tipos_clase_permitidos: null,
     facturacion, facturacion_cada: suscripcion ? cada : null, facturacion_periodo: suscripcion ? (fijoPeriodo?.periodo ?? periodo) : null,
     renovacion_meses: suscripcion && texto(f, "dura") ? (texto(f, "dura") === "otra" ? (entero(f, "dura_meses", 1, 120) ?? null) : (entero(f, "dura", 1, 120) ?? null)) : null, num_pagos: numPagos,
     prueba_dias: prueba, gratis, moneda: "EUR", iva_porcentaje: iva,
@@ -83,7 +83,7 @@ async function guardar(f: FormData) {
     if (error) volver(vuelta, error.code === "23505" ? "Ya hay una tarifa con ese nombre" : "No se ha podido guardar");
     tarifa = data!.id;
   }
-  if (combo) await db.from("tipos_bono").update({ servicio2: "online", clases2: 1, validez_dias2: null }).eq("id", tarifa!);
+  if (combo) await db.from("tipos_bono").update({ servicio2: "online", clases2: 1, validez_dias2: suscripcion ? null : (entero(f, "validez_online", 1, 1095) ?? 30) }).eq("id", tarifa!);
   else await db.from("tipos_bono").update({ servicio2: null, clases2: null, validez_dias2: null }).eq("id", tarifa!).eq("servicio2", "online");
   await db.from("tarifa_creditos").delete().eq("tarifa_id", tarifa!);
   if (creditos.length) await db.from("tarifa_creditos").insert(creditos.map((c) => ({ ...c, tarifa_id: tarifa! })));
@@ -120,7 +120,7 @@ export default async function Tarifa({ params }: { params: Promise<{ id: string 
 
           <h2>Precios</h2>
           <section className="tarj filas">
-            <Ajuste t="Gratis" d="La persona entra sin pagar.">
+            <Ajuste t="Gratis" d="La persona entra sin pagar. No se vende; es la que entregan los enlaces de prueba.">
               <label className="onoff"><input type="checkbox" name="gratis" aria-label="Gratis" defaultChecked={s?.gratis ?? false} /><i /></label>
             </Ajuste>
             <div className="sec-precio">
@@ -180,17 +180,12 @@ export default async function Tarifa({ params }: { params: Promise<{ id: string 
             <Ajuste t="Reservas de clases" d="Presenciales o por videollamada.">
               <label className="onoff"><input type="checkbox" name="con_reservas" aria-label="Reservas de clases" defaultChecked={s ? s.servicio !== "online" : true} /><i /></label>
             </Ajuste>
-            <Ajuste t="Plan online" d="Entrenamientos a distancia mientras dure.">
-              <label className="onoff"><input type="checkbox" name="con_online" aria-label="Plan online" defaultChecked={s?.servicio === "online" || s?.servicio2 === "online"} /><i /></label>
-            </Ajuste>
-            <div className="sec-dias"><Ajuste t="Duración (días)" d="Cuánto vale desde que empieza.">
-              <input name="validez_dias" aria-label="Duración en días" type="number" min={1} defaultValue={s?.validez_dias ?? 30} />
-            </Ajuste></div>
             <div className="sec-res">
               <div className="dos">
                 <label className="c">Es<select name="bloque" defaultValue={s?.bloque ?? "bono"}><option value="suelta">Clase suelta</option><option value="bono">Bono de clases</option></select></label>
                 <label className="c solo-bono">Plaza<select name="modalidad" defaultValue={s?.modalidad === "fijo" ? "fijo" : "flexible"}><option value="fijo">Fija</option><option value="flexible">Flexible</option></select></label>
               </div>
+              <div className="solo-suelta"><Campo n="c_suelta" t="Créditos (clases sueltas que da)" type="number" v={String(tiene.get(null) ?? 1)} min={1} /></div>
               <p><small className="gris">Las reservas dan acceso a</small></p>
               {grupos.map(([titulo, lista]) => (
                 <div key={titulo}>
@@ -207,6 +202,18 @@ export default async function Tarifa({ params }: { params: Promise<{ id: string 
                 </div>
               ))}
               <div className="solo-flex"><Campo n="c_libre" t="Créditos (para los tipos marcados)" type="number" v={String(tiene.get(null) ?? "")} min={1} /></div>
+              <div className="sec-dias"><Ajuste t="Tiempo para gastarlo (días)" d="Cuántos días tiene para usar las clases.">
+                <input name="validez_dias" aria-label="Días para gastar las clases" type="number" min={1} defaultValue={s?.validez_dias ?? 30} />
+              </Ajuste></div>
+            </div>
+            <Ajuste t="Plan online" d="Entrenamientos a distancia mientras dure.">
+              <label className="onoff"><input type="checkbox" name="con_online" aria-label="Plan online" defaultChecked={s?.servicio === "online" || s?.servicio2 === "online"} /><i /></label>
+            </Ajuste>
+            <div className="sec-onl">
+              <div className="sec-dias"><Ajuste t="Duración del plan (días)" d="Cuántos días tiene el plan online.">
+                <input name="validez_online" aria-label="Días del plan online" type="number" min={1} defaultValue={s?.validez_dias2 ?? s?.validez_dias ?? 30} />
+              </Ajuste></div>
+              <p className="solo-sus"><small className="gris">Dura mientras siga la suscripción.</small></p>
             </div>
           </section>
 
