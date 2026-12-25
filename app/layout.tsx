@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const q = await quien();
   const deEquipo = !!q && (q.esAdmin || !!q.equipo);
   const menu: [string, string, string, ("pc" | "movil")?][] = !q ? [] : deEquipo
-    ? ([["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj", "pc"], ["/admin/informes", "Informes", "graf"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || (texto === "Leads" ? q.esAdmin : puede(q, (texto === "Pagos" ? "Clientes" : texto) as Seccion)))
+    ? ([["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj"], ["/admin/informes", "Informes", "graf", "pc"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/automatizaciones", "Automatizaciones", "rayo", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || (texto === "Leads" || texto === "Automatizaciones" ? q.esAdmin : puede(q, (texto === "Pagos" ? "Clientes" : texto) as Seccion)))
     : [
         ...(q.reservas ? [["/clases", q.t("Reservas", "Bookings"), "cal"] as [string, string, string]] : []),
         ...(q.online ? [["/rutina", q.t("Entreno", "Training"), "pesa"] as [string, string, string]] : []),

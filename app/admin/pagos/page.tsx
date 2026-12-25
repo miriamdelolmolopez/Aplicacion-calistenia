@@ -3,16 +3,24 @@ import { admin, puede } from "@/lib/yo";
 import { listaClientes } from "@/lib/clientes";
 import { descuentosActivos, tarifasActivas } from "../clientes/tarifas";
 import NuevoPago from "./Nuevo";
-import { euro, fecha, hora, hoy } from "@/lib/dia";
+import { clave, euro, fecha, hora, hoy } from "@/lib/dia";
+import Fechas from "./Fechas";
 import { nombresFormas } from "@/lib/formasPago";
 import Ordenable from "../../Ordenar";
 import Buscar from "../equipo/Buscar";
 import Cobrar from "./Cobrar";
 import CabPagos from "./Cab";
+import Avatar from "../../Avatar";
+import { fotosDe } from "@/lib/fotos";
 
 type Pago = { id: string; user_id: string | null; importe_centimos: number; metodo: string; estado: string; creado_en: string; pagado_en: string | null; vence_en: string | null; cuota_n: number | null; cuotas_total: number | null; es_matricula: boolean; persona_nombre: string | null; profiles: { nombre: string | null; apellidos: string | null; email: string | null } | null; bonos: { tipos_bono: { nombre: string } | null } | null };
 
-export default async function Pagos() {
+export default async function Pagos({ searchParams }: PageProps<"/admin/pagos">) {
+  const sp = await searchParams;
+  const esDia = (x: unknown) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : "");
+  const desde = esDia(sp.desde);
+  const hasta = esDia(sp.hasta);
+  const enFechas = (p: Pago) => { const d = clave((p.pagado_en ?? p.vence_en ?? p.creado_en) as string); return (!desde || d >= desde) && (!hasta || d <= hasta); };
   const q = await admin("Clientes");
   await q.db.rpc("renovar_suscripciones");
   const [{ data }, formas] = await Promise.all([
@@ -27,19 +35,22 @@ export default async function Pagos() {
   const ahora = hora(new Date().toISOString());
   // Toda la tarjeta se puede pulsar: abre el pago para editarlo.
   const abrir = (p: Pago) => edita && <Link className="cubre" href={`/admin/pagos/${p.id}`} aria-label={`Editar el pago de ${nombre(p)}`} />;
-  const pendientes = pagos.filter((p) => p.estado === "pendiente");
-  const cobrados = pagos.filter((p) => p.estado === "pagado").sort((a, b) => (b.pagado_en ?? b.creado_en).localeCompare(a.pagado_en ?? a.creado_en));
-  const datos = (p: Pago, detalle: string) => (
-    <div>
+  const pendientes = pagos.filter((p) => p.estado === "pendiente" && enFechas(p));
+  const cobrados = pagos.filter((p) => p.estado === "pagado" && enFechas(p)).sort((a, b) => (b.pagado_en ?? b.creado_en).localeCompare(a.pagado_en ?? a.creado_en));
+  const fotos = await fotosDe(pagos.map((p) => p.user_id));
+  const datos = (p: Pago, detalle: string) => (<>
+    <Avatar nombre={nombre(p)} url={p.user_id ? fotos.get(p.user_id) : null} />
+    <div style={{ flex: 1, minWidth: 0 }}>
       <b>{nombre(p)} · {euro(p.importe_centimos)}</b>
       <small>{p.es_matricula ? "Matrícula · " : ""}{p.bonos?.tipos_bono?.nombre ?? "Pago"} · {detalle}</small>
     </div>
-  );
+  </>);
   return (
     <>
       <CabPagos actual="pagos" />
       {edita && <NuevoPago personas={personas} tarifas={await tarifasActivas()} hoy={hoy()} descuentos={await descuentosActivos()} />}
       <Buscar que="por nombre o tarifa" />
+      <Fechas desde={desde} hasta={hasta} quitar="/admin/pagos" />
       <h2>Pendientes de cobrar · {euro(pendientes.reduce((s, p) => s + p.importe_centimos, 0))}</h2>
       <div className="lista">
         {pendientes.map((p) => (
@@ -59,7 +70,7 @@ export default async function Pagos() {
             <a className="pill arriba igual" href={`/pagos/recibo/${p.id}`}>Recibo</a>
           </div>
         ))}
-        {!cobrados.length && <div className="fila"><small>Sin cobros todavía</small></div>}
+        {!cobrados.length && <div className="fila"><small>{desde || hasta ? "Sin cobros en esas fechas" : "Sin cobros todavía"}</small></div>}
       </Ordenable>
     </>
   );

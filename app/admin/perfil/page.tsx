@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { Fila, Lista } from "../../ui";
 import Foto from "../../perfil/Foto";
 
-// Tu perfil: foto, datos, notificaciones, textos legales, seguridad y clase de prueba.
+// Tu perfil: foto, datos, notificaciones, textos legales, seguridad y prueba gratis.
 export default async function PerfilAdmin() {
   const { db } = await admin();
   const q = await yo();
@@ -21,7 +21,7 @@ export default async function PerfilAdmin() {
         <Fila t="Mis notificaciones" href="/perfil/avisos" />
         <Fila t="Textos legales" href="/admin/ajustes/textos" />
         <Fila t="Seguridad" s="Registro, copia de datos y borrados" href="/admin/perfil/seguridad" d={borrados ? <span className="pill mal">{borrados}</span> : undefined} />
-        <Fila t="Clase de prueba gratis" href="/admin/perfil/prueba" />
+        <Fila t="Prueba gratis" href="/admin/perfil/prueba" />
       </Lista>
     </>
   );

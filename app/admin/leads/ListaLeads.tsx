@@ -266,7 +266,7 @@ export default function ListaLeads({ leads, estados, etiquetas, tipos, origenes,
                   </span>
                 </td>
                 {ordenCols.map((id) => (
-                  <td key={id}>{celdas[id](l)}</td>
+                  <td key={id} data-col={id} data-vacio={(id === "telefono" && !l.telefono) || (id === "etiquetas" && !l.etiqueta_ids.length) || (id === "tipo" && !l.tipo_id) || undefined}>{celdas[id](l)}</td>
                 ))}
                 <td className={estilos.celdaOpciones}>
                   <MenuFila id={l.id} nombre={`${l.nombre} ${l.apellidos}`.trim()} />

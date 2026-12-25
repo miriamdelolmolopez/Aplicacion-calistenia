@@ -5,6 +5,8 @@ import { instanteMadrid } from "@/lib/fechas";
 import { porVenir } from "@/lib/porVenir";
 import { anotar, nombreDe } from "@/lib/historial";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { alOcurrir } from "@/lib/reglas";
 import { revalidatePath } from "next/cache";
 import { invitar } from "@/lib/registro";
 import { enviarCorreo } from "@/lib/email";
@@ -33,6 +35,20 @@ export async function guardarDatos(f: FormData) {
   const { error } = await db.from("profiles").update(leerDatos(f)).eq("id", uuid(f, "persona"));
   await anotar("Cambió los datos", { persona: uuid(f, "persona"), si: !error });
   volver(ruta(f, "inicio"), fallo(error, "Guardado"));
+}
+
+// Cambia el correo con el que la persona entra.
+export async function cambiarCorreo(f: FormData) {
+  const { db } = await puerta(f);
+  const id = uuid(f, "persona");
+  const correo = texto(f, "correo", 120).toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(correo)) volver(ruta(f, "inicio"), "Revisa el correo");
+  const { data: otro } = await db.from("profiles").select("id").ilike("email", correo).neq("id", id).limit(1);
+  if (otro?.length) volver(ruta(f, "inicio"), "Ese correo ya lo usa otra persona");
+  const { error } = await db.auth.admin.updateUserById(id, { email: correo, email_confirm: true });
+  if (!error) await db.from("profiles").update({ email: correo }).eq("id", id);
+  await anotar("Cambió el correo", { persona: id, si: !error });
+  volver(ruta(f, "inicio"), error ? "No se ha podido cambiar el correo" : "Correo cambiado");
 }
 
 export async function ponerNota(f: FormData) {
@@ -81,6 +97,8 @@ async function ponerTarifa(f: FormData, persona: string) {
 export async function nuevoPago(f: FormData) {
   await puerta(f);
   const error = await ponerTarifa(f, uuid(f, "persona"));
+  const quien = uuid(f, "persona");
+  if (!error && texto(f, "pagado") !== "no") after(() => alOcurrir(quien, "pago"));
   await anotar("Añadió una tarifa y su pago", { persona: uuid(f, "persona"), detalle: await nombreDe("tipos_bono", uuid(f, "tipo")), si: !error });
   volver(ruta(f, "pagos"), fallo(error, texto(f, "pagado") === "no" ? "Añadido como pendiente" : "Pago añadido"));
 }
@@ -184,6 +202,8 @@ export async function cobrar(f: FormData) {
     }
   }
   const { error } = await q.db.rpc("cobrar_pago", { p_pago: uuid(f, "id"), p_pagado_en: cuando.toISOString(), p_metodo: metodo(f), p_nota: null, p_periodo: null, p_admin: q.id });
+  const pagador = uuid(f, "persona");
+  if (!error) after(() => alOcurrir(pagador, "pago"));
   await anotar("Marcó un pago como pagado", { persona: uuid(f, "persona"), si: !error });
   volver(atras, fallo(error, "Marcado como pagado"));
 }

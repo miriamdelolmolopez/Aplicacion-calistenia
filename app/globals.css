@@ -437,3 +437,84 @@ main details.capsula{margin-bottom:12px}
   .fila.cobro.pulsable>span.acc>.arriba{display:flex}
   .fila.cobro.pulsable>span.acc>.pill,.fila.cobro.pulsable>span.acc>.arriba>button,.fila.cobro.pulsable>span.acc>form>button{width:100%;min-width:0;justify-content:center;text-align:center}
 }
+
+/* Desplegables: un cuadro a su medida, no de lado a lado */
+label.c select,.campo select{width:auto;min-width:min(260px,100%);max-width:100%}
+.dos label.c select,.filtros3 select{width:100%;min-width:0}
+/* Número + unidad: que la unidad se lea entera */
+.tiempo>div{grid-template-columns:64px minmax(108px,1fr)}
+.tiempo select{min-width:0;padding-left:8px;padding-right:4px}
+/* Botones que no se pegan a lo de al lado */
+form>.in-l+button,form>select+button,.in-l+.b{margin-left:10px}
+.cabsec{gap:12px}.cabsec .capsula>summary,.cabsec .b{white-space:nowrap}
+/* Cuando solo hay dos pestañas, las dos miden lo mismo */
+.tabs:has(>a:first-child+a:last-child)>a{flex:1;text-align:center}
+/* Informes: ninguna tarjeta más ancha que la pantalla */
+.inf-dos{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.inf-tres{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.inf-tarj .stats{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.inf-dos>*,.inf-tres>*,.inf-tarj,.inf-tarj .stats>*{min-width:0;max-width:100%}
+
+/* Móvil: clientes como tarjetas separadas */
+@media (max-width:760px){
+  .cab.tabla3{display:none}
+  .lista:has(>.fila.tabla3){border:0;border-radius:0;overflow:visible;display:grid;gap:10px}
+  .lista>a.fila.tabla3{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;border:1px solid var(--ln);border-radius:14px;padding:12px 14px}
+  .lista>a.fila.tabla3>span:nth-child(2){grid-column:1;grid-row:2}
+  .lista>a.fila.tabla3>span:nth-child(3){grid-column:2;grid-row:1/3;align-self:start;text-align:right}
+  .tabla3 b,.tabla3 small,.tabla3 span.t{white-space:normal;overflow-wrap:anywhere}
+}
+@media (max-width:560px){
+  .dos:has(.tiempo){grid-template-columns:1fr}
+}
+
+/* Clase online */
+.clase-online{margin:4px 0 12px}
+form:not(:has(input[name=online]:checked)) .solo-online{display:none}
+
+/* Foto o iniciales de cada persona */
+.cara{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--az2);color:var(--az);font-size:12px;font-weight:700;overflow:hidden;vertical-align:middle}
+.cara img{width:100%;height:100%;object-fit:cover}
+.cara.grande{width:44px;height:44px;font-size:15px}
+.tabla3>.quien{display:flex;align-items:center;gap:10px;min-width:0}.tabla3>.quien>span:last-child{min-width:0}
+h1.quien{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pers .n{gap:8px}
+.cobro .pill.ok,.cobro .pill.mal{margin-bottom:3px}
+/* Editor: el «+» de añadir, junto a superserie */
+.ed-suma{margin-left:6px;color:var(--az);border-color:var(--az)}
+button.ed-vacio{width:100%;cursor:pointer}
+@media (max-width:760px){.ed-rejilla>.ed-ejerc{display:none}}
+
+/* Interruptor que guarda al pulsarlo */
+.interruptor{width:44px;height:24px;border-radius:99px;background:#cfd3da;position:relative;padding:0;flex:none}
+.interruptor i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.interruptor.on{background:var(--az)}.interruptor.on i{left:22px}
+
+/* Automatizaciones */
+.filtros3.dos-f{grid-template-columns:1fr 1fr}.dos-f select.in{margin:0}
+.bloque-a label.c{margin-bottom:8px}
+.valores{display:flex;gap:8px;flex-wrap:wrap}.valores label.c{flex:0 1 220px}
+.bloque-a input[type=number]{max-width:220px}
+main textarea{resize:vertical}
+.aviso-fijo{background:#fdecec;color:var(--mal);border-radius:10px;padding:8px 12px;font-size:13px}
+
+/* Filtro de fechas de pagos y pestañas de Pagos juntas */
+.fechas{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
+.fechas label.c{flex:1 1 130px;max-width:180px;margin:0}.fechas input{width:100%;min-width:0}
+.fechas .atras{align-self:center}
+.tabs:has(>a[href="/admin/pagos/formas"]){justify-content:flex-start;gap:14px}
+
+/* Modo oscuro: textos azules más claros y fondos que antes se quedaban en blanco */
+:root{--az-texto:#1d4ed8;--suave:#f4f5f7}
+html[data-tema=oscuro]{--az-texto:#93b4ff;--suave:#22252c;--blanco:var(--bl);--crema:var(--bl);--linea-fuerte:#3a3e47}
+html[data-tema=oscuro] :is(.b.s,.pill,.pill.az,.cara,.avatar,.clase b .pill){color:var(--az-texto)}
+html[data-tema=oscuro] .pill.ok{background:#143222;color:var(--ok)}
+html[data-tema=oscuro] :is(.pill.mal,.b.rojo,.aviso-fijo){background:#3d1d1f;color:var(--mal)}
+html[data-tema=oscuro] .pill.n{background:var(--fo);color:var(--gr)}
+html[data-tema=oscuro] .pill.am{background:#3b3320;color:#f6e3b0}
+html[data-tema=oscuro] .interruptor:not(.on){background:#3a3e47}
+
+html[data-tema=oscuro] .rejilla a:not(.cancelada){color:var(--az-texto)}
+html[data-tema=oscuro] .rejilla a.cancelada{background:#3d1d1f}
+html[data-tema=oscuro] dialog{background:var(--bl);color:var(--tx)}
+html[data-tema=oscuro] .b.negro{border:1px solid #6b7080}

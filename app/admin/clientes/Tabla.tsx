@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { TIPOS } from "./tipos";
+import Avatar from "../../Avatar";
 
-export type FilaCliente = { id: string; nombre: string; correo: string; busca: string; servicio: string; duracion: string; servicios: string[]; tipo: string; deuda: string; ubicaciones: string[] };
+export type FilaCliente = { id: string; nombre: string; correo: string; busca: string; servicio: string; duracion: string; servicios: string[]; tipo: string; deuda: string; ubicaciones: string[]; foto?: string | null };
 
 const limpio = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -43,7 +44,7 @@ export default function Tabla({ filas, servicios, ubicaciones }: { filas: FilaCl
       <div className="lista">
         {[...lista].sort((a, b) => (sube ? 1 : -1) * a.nombre.localeCompare(b.nombre, "es")).map((c) => (
           <Link key={c.id} className="fila tabla3" href={`/admin/clientes/${c.id}`}>
-            <span><b>{c.nombre}</b><small>{c.correo}</small></span>
+            <span className="quien"><Avatar nombre={c.nombre} url={c.foto} /><span><b>{c.nombre}</b><small>{c.correo}</small></span></span>
             <span><span className="t">{c.servicio || "—"}</span><small>{c.duracion}</small></span>
             <span><span className={"pill " + (TIPOS[c.tipo]?.[1] ?? "n")}>{TIPOS[c.tipo]?.[0] ?? c.tipo}</span>{c.deuda && <small style={{ color: "var(--mal)" }}>Debe {c.deuda}</small>}</span>
           </Link>

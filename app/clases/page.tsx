@@ -1,3 +1,4 @@
+import { nombreVisible } from "@/lib/regalos";
 import { porVenir } from "@/lib/porVenir";
 import { yo } from "@/lib/yo";
 import { createClient } from "@/lib/supabase/server";
@@ -34,8 +35,8 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
     db.from("lista_espera").select("*").eq("user_id", q.id),
   ]);
   // Los enlaces de videollamada de mis reservas.
-  const { data: conEnlace } = await db.from("reservas").select("sesion_id, enlace_video").eq("user_id", q.id).eq("estado", "reservada").not("enlace_video", "is", null);
-  const enlaces = new Map((conEnlace ?? []).map((x) => [x.sesion_id as string, x.enlace_video as string]));
+  const { data: conEnlace } = await db.from("clase_enlaces").select("sesion_id, enlace").in("sesion_id", clases.filter((c) => c.mi_reserva).map((c) => c.id));
+  const enlaces = new Map((conEnlace ?? []).map((x) => [x.sesion_id as string, x.enlace as string]));
   const ajusteDe = new Map(((detalle ?? []) as unknown as ({ id: string; tipos_clase: Record<string, unknown> } & AjustesRes)[]).map((x) => [x.id, deClase(x, x.tipos_clase)]));
   const turno = new Map((esperas ?? []).map((e) => [e.sesion_id as string, e.ofrecida_hasta as string | null]));
   const reservadas = await porVenir(((bonos ?? []) as { id: string }[]).map((b) => b.id));
@@ -133,7 +134,7 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
         const hechas = Math.max(0, b.clases_total - b.clases_restantes - futuras);
         return (
         <div className="tarj" key={b.id}>
-          <b>{b.tipos_bono?.nombre ?? t("Bono", "Pass")}</b> · {hechas} {t("de", "of")} {b.clases_total} {t("realizadas", "done")} · {t("te quedan", "left:")} {b.clases_total - hechas}{futuras ? ` (${futuras} ${futuras === 1 ? t("reservada", "booked") : t("reservadas", "booked")})` : ""}
+          <b>{nombreVisible(b.tipos_bono?.nombre, q.en ? "en" : "es") || t("Bono", "Pass")}</b> · {hechas} {t("de", "of")} {b.clases_total} {t("realizadas", "done")} · {t("te quedan", "left:")} {b.clases_total - hechas}{futuras ? ` (${futuras} ${futuras === 1 ? t("reservada", "booked") : t("reservadas", "booked")})` : ""}
           <div className="barra"><i style={{ width: `${(hechas / Math.max(1, b.clases_total)) * 100}%` }} /></div>
           <small>{b.estado === "en_cola" ? (b.activo_desde && new Date(b.activo_desde) > new Date() ? `${t("Empieza el", "Starts on")} ${fecha(b.activo_desde, q.en)}` : (bonos ?? []).some((x) => x.id !== b.id && x.servicio === b.servicio && x.estado !== "en_cola") ? t("Empieza al acabar el actual", "Starts after the current one") : t("Todavía sin activar", "Not active yet")) : b.caduca_en ? `${t("Del", "From")} ${fecha(b.activo_desde, q.en)} ${t("al", "to")} ${fecha(b.caduca_en, q.en)}` : t("Se activa con tu primera reserva", "Starts with your first booking")}</small>
         </div>

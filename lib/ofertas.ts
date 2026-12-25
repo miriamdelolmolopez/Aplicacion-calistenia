@@ -1,3 +1,4 @@
+import { alOcurrir } from "@/lib/reglas";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { administradoras } from "@/lib/avisos";
@@ -74,6 +75,7 @@ export async function aceptar(o: Oferta, metodo: string): Promise<{ bono: string
 
   const admins = await administradoras("admin_avisa_reserva");
   await notificarApp(admins.map((a) => a.id), { tipo: "admin_pago", titulo: `Oferta aceptada: ${o.leads.nombre} ${o.leads.apellidos}`.trim(), cuerpo: o.tipos_bono.nombre, enlace: `/admin/clientes/${cliente}?v=pagos`, ref: o.id });
+  await alOcurrir(cliente, "pago");
 
   const enviado = ruta ? await enviarCorreo(correoInvitacion({ para: correo, alumno: true, ruta, idioma: o.leads.idioma === "en" ? "en" : "es" })) : true;
   return { bono: bono as string, enlace: enviado ? undefined : ruta };

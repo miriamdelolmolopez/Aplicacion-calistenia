@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listaClientes } from "@/lib/clientes";
+import { fotosDe } from "@/lib/fotos";
+import Avatar from "../../Avatar";
 import { instanteMadrid } from "@/lib/fechas";
 import { clave, hora, hoy, lunes, mas } from "@/lib/dia";
 import { Atras, Campo } from "../../ui";
@@ -85,7 +87,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
         <form action={a.crearClase}><input type="hidden" name="r" value={r} />
           <label className="c">Tipo de clase<select name="tipo">{tipos.filter((t) => t.activo).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select></label>
           <div className="dos"><Campo n="dia" t="Fecha" type="date" v={hoy()} req /><Campo n="hora" t="Hora" type="time" req /></div>
-          <AjustesClase v={null} g={g} gubi={typeof tipos[0]?.ubicacion === "string" ? (tipos[0].ubicacion as string) : ""} />
+          <AjustesClase extra={{ duracion: null, gduracion: durDe(tipos[0]?.id), online: false, enlace: "" }} v={null} g={g} gubi={typeof tipos[0]?.ubicacion === "string" ? (tipos[0].ubicacion as string) : ""} />
           <Boton clase="b ancho">Crear clase</Boton>
         </form>
       </>
@@ -106,7 +108,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
             <input type="hidden" name="r" value={`v=horarios&s=${d}`} /><input type="hidden" name="sesion" value={c.id} /><input type="hidden" name="dia" value={d} />
             <label className="c">Tipo de clase<select name="tipo" defaultValue={c.tipo_id}>{tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select></label>
             <div className="dos"><Campo n="hora" t="Hora" type="time" v={hora(c.empieza_en)} req /><label className="c">Fecha<input value={d} disabled readOnly /></label></div>
-            <AjustesClase v={c as never} g={deTipo(tipos.find((t) => t.id === c.tipo_id))} ubi={c.ubicacion} coach={(c as { coach_id?: string | null }).coach_id ?? null} gubi={String(tipos.find((t) => t.id === c.tipo_id)?.ubicacion ?? "")} />
+            <AjustesClase extra={{ duracion: c.duracion_min, gduracion: durDe(c.tipo_id), online: !!c.online, enlace: ((await db.from("clase_enlaces").select("enlace").eq("sesion_id", c.id).maybeSingle()).data?.enlace as string) ?? "" }} v={c as never} g={deTipo(tipos.find((t) => t.id === c.tipo_id))} ubi={c.ubicacion} coach={(c as { coach_id?: string | null }).coach_id ?? null} gubi={String(tipos.find((t) => t.id === c.tipo_id)?.ubicacion ?? "")} />
             <Boton clase="b ancho">Guardar</Boton>
           </form>
           <p><Link className="atras" href={`/admin/reservas?v=reservas&d=${d}&c=${c.id}`}>Ver participantes ›</Link></p>
@@ -131,7 +133,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
           </div>
           <Campo n="hora" t="Hora" type="time" req />
           <label className="c">Alumnos/as fijos/as (opcional)<select name="fijos" multiple size={6}>{clientes.filter((c) => c.rol === "alumno").map((c) => <option key={c.id} value={c.id}>{c.nombreCompleto}</option>)}</select></label>
-          <AjustesClase v={null} g={deTipo(tipos[0])} gubi={String(tipos[0]?.ubicacion ?? "")} />
+          <AjustesClase extra={{ duracion: null, gduracion: durDe(tipos[0]?.id), online: false, enlace: "" }} v={null} g={deTipo(tipos[0])} gubi={String(tipos[0]?.ubicacion ?? "")} />
           <Boton clase="b ancho">Crear clase</Boton>
         </form>
       </>
@@ -145,7 +147,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
   let sesionesMes: Set<string> | null = null;
   if (pl) {
     const { data: filas } = await db.from("plantilla_clases").select("*").eq("plantilla_id", pl.id);
-    celdas = (filas ?? []).map((f) => ({ id: f.id, txt: nombreTipo(f.tipo_id), href: `/admin/reservas?v=plantillas&p=${pl.id}&eh=${f.id}`, col: f.dia_semana - 1, h: Number(String(f.hora).slice(0, 2)), m: Number(String(f.hora).slice(3, 5)) || 0, dur: durDe(f.tipo_id) }));
+    celdas = (filas ?? []).map((f) => ({ id: f.id, txt: nombreTipo(f.tipo_id), href: `/admin/reservas?v=plantillas&p=${pl.id}&eh=${f.id}`, col: f.dia_semana - 1, h: Number(String(f.hora).slice(0, 2)), m: Number(String(f.hora).slice(3, 5)) || 0, dur: Number(f.duracion_min) || durDe(f.tipo_id) }));
     cab = DIAS.map((x) => ({ t: x.slice(0, 3) }));
   } else if (mes) {
     const [y, m] = semana.split("-").map(Number);
@@ -167,8 +169,8 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
       </>
     );
   } else {
-    const { data } = await db.from("sesiones_clase").select("id, tipo_id, empieza_en, estado").gte("empieza_en", instanteMadrid(l, "00:00")!.toISOString()).lt("empieza_en", instanteMadrid(mas(l, 7), "00:00")!.toISOString()).order("empieza_en");
-    celdas = (data ?? []).map((s) => ({ id: s.id, txt: `${hora(s.empieza_en)} ${nombreTipo(s.tipo_id)}`, href: `/admin/reservas?v=horarios&e=${s.id}`, cancel: s.estado === "cancelada", col: (new Date(clave(s.empieza_en) + "T12:00:00Z").getUTCDay() + 6) % 7, h: Number(hora(s.empieza_en).slice(0, 2)), m: Number(hora(s.empieza_en).slice(3, 5)) || 0, dur: durDe(s.tipo_id) }));
+    const { data } = await db.from("sesiones_clase").select("id, tipo_id, empieza_en, estado, duracion_min").gte("empieza_en", instanteMadrid(l, "00:00")!.toISOString()).lt("empieza_en", instanteMadrid(mas(l, 7), "00:00")!.toISOString()).order("empieza_en");
+    celdas = (data ?? []).map((s) => ({ id: s.id, txt: `${hora(s.empieza_en)} ${nombreTipo(s.tipo_id)}`, href: `/admin/reservas?v=horarios&e=${s.id}`, cancel: s.estado === "cancelada", col: (new Date(clave(s.empieza_en) + "T12:00:00Z").getUTCDay() + 6) % 7, h: Number(hora(s.empieza_en).slice(0, 2)), m: Number(hora(s.empieza_en).slice(3, 5)) || 0, dur: Number(s.duracion_min) || durDe(s.tipo_id) }));
     cab = DIAS.map((x, i) => ({ t: `${x.slice(0, 3)} ${Number(mas(l, i).slice(8))}`, hoy: mas(l, i) === hoy() }));
   }
   const horas = celdas.map((c) => c.h);
@@ -182,6 +184,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
     if (h) {
       const { data: fijas } = await db.from("plantilla_fijas").select("id, user_id").match({ plantilla_id: pl.id, tipo_id: h.tipo_id, dia_semana: h.dia_semana, hora: h.hora });
       const rr = `v=plantillas&p=${pl.id}&eh=${h.id}`;
+      const fotos = await fotosDe((fijas ?? []).map((x) => x.user_id));
       return (
         <>
           <Atras href={`/admin/reservas?v=plantillas&p=${pl.id}`} />
@@ -189,13 +192,13 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
           <form action={a.editarHora}><input type="hidden" name="r" value={rr} /><input type="hidden" name="id" value={h.id} />
             <label className="c">Tipo de clase<select name="tipo" defaultValue={h.tipo_id}>{tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select></label>
             <div className="dos"><label className="c">Día<select name="dia_semana" defaultValue={h.dia_semana}>{DIAS.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}</select></label><Campo n="hora" t="Hora" type="time" v={String(h.hora).slice(0, 5)} req /></div>
-            <AjustesClase v={h as never} g={deTipo(tipos.find((t) => t.id === h.tipo_id))} ubi={h.ubicacion} coach={(h as { coach_id?: string | null }).coach_id ?? null} gubi={String(tipos.find((t) => t.id === h.tipo_id)?.ubicacion ?? "")} />
+            <AjustesClase extra={{ duracion: h.duracion_min, gduracion: durDe(h.tipo_id), online: !!h.online, enlace: ((await db.from("plantilla_enlaces").select("enlace").eq("plantilla_clase_id", h.id).maybeSingle()).data?.enlace as string) ?? "" }} v={h as never} g={deTipo(tipos.find((t) => t.id === h.tipo_id))} ubi={h.ubicacion} coach={(h as { coach_id?: string | null }).coach_id ?? null} gubi={String(tipos.find((t) => t.id === h.tipo_id)?.ubicacion ?? "")} />
             <Boton clase="b ancho">Guardar cambios</Boton>
           </form>
           <h2>Alumnos/as fijos/as</h2>
           {!fijas?.length && <p><small>Nadie todavía</small></p>}
           {(fijas ?? []).map((x) => (
-            <div className="pers" key={x.id}><span className="n">{nombre.get(x.user_id)}</span>
+            <div className="pers" key={x.id}><span className="n"><Avatar nombre={nombre.get(x.user_id) ?? "—"} url={fotos.get(x.user_id)} />{nombre.get(x.user_id)}</span>
               <details className="mn"><summary aria-label="Opciones">⋮</summary><div><Link href={`/admin/clientes/${x.user_id}`}>Ver perfil</Link><form action={a.quitarFija}><input type="hidden" name="r" value={rr} /><input type="hidden" name="id" value={x.id} /><Boton clase="">Eliminar</Boton></form></div></details>
             </div>
           ))}

@@ -1,6 +1,9 @@
+import Fechas from "../../pagos/Fechas";
 import { cadaTexto } from "@/lib/periodos";
 import { firmadosPor } from "@/lib/firmas";
 import { porVenir } from "@/lib/porVenir";
+import { fotosDe } from "@/lib/fotos";
+import Avatar from "../../../Avatar";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirCliente, admin } from "@/lib/yo";
@@ -10,7 +13,7 @@ import EntrenoHecho from "@/lib/EntrenoHecho";
 import { Atras, Campo, Fila, Lista, Pestanas } from "../../../ui";
 import { Boton } from "../../../Cliente";
 import Campos, { type Datos } from "../../../datos/Campos";
-import { anular, borrarCliente, borrarNota, congelar, guardarDatos, guardarUbicacion, nuevoPago, ponerNota, cancelarSuscripcion } from "../acciones";
+import { anular, borrarCliente, borrarNota, congelar, guardarDatos, guardarUbicacion, cambiarCorreo, nuevoPago, ponerNota, cancelarSuscripcion } from "../acciones";
 import { CamposTarifa } from "../Campos";
 import { descuentosActivos, tarifasActivas, ubicacionesActivas } from "../tarifas";
 import { TIPOS } from "../tipos";
@@ -75,7 +78,9 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
           ))}
         </Lista>
         <h2>Datos</h2>
-        <p><small>{p.email}</small></p>
+        <details className="quitar"><summary>{p.email} · Cambiar correo</summary>
+          <form action={cambiarCorreo} className="linea" style={{ marginBottom: 12 }}>{oculto}<input className="in" type="email" name="correo" required maxLength={120} defaultValue={p.email} aria-label="Correo nuevo" /><Boton clase="b s" confirma="A partir de ahora entrará en CalisCoach con este correo. ¿Cambiarlo?">Guardar</Boton></form>
+        </details>
         <form action={guardarDatos}>{oculto}<Campos d={p as Datos} /><Boton clase="b ancho">Guardar</Boton></form>
       </>
     );
@@ -161,6 +166,9 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
   }
 
   if (v === "pagos") {
+    const esDia = (x: unknown) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : "");
+    const desdeP = esDia(sp.desde);
+    const hastaP = esDia(sp.hasta);
     // Las suscripciones que ya toca renovar se renuevan antes de enseñar los pagos.
     await db.rpc("renovar_suscripciones");
     const { data: subs } = await db.from("ofertas").select("id, cuota_centimos, renueva_en, cada, periodo, tipos_bono(nombre)").eq("cliente_id", id).eq("renueva", true).eq("estado", "aceptada").is("cancelada_en", null);
@@ -197,11 +205,12 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
       <details className="capsula"><summary>+ Añadir pago</summary>
         <form action={nuevoPago} className="tarj">{oculto}<CamposTarifa tarifas={tarifas} hoy={hoy()} descuentos={await descuentosActivos()} /><Boton clase="b ancho">Guardar</Boton></form>
       </details>
+      <Fechas desde={desdeP} hasta={hastaP} ocultos={{ v: "pagos" }} quitar={`/admin/clientes/${id}?v=pagos`} />
       <Ordenable>
-        {((data ?? []) as unknown as { id: string; importe_centimos: number; metodo: string; estado: string; creado_en: string; pagado_en: string | null; cuota_n: number | null; cuotas_total: number | null; vence_en: string | null; es_matricula: boolean; nota: string | null; bonos: { tipos_bono: { nombre: string } | null } | null }[]).map((x) => (
+        {((data ?? []).filter((x) => { const d = clave((x.pagado_en ?? x.vence_en ?? x.creado_en) as string); return (!desdeP || d >= desdeP) && (!hastaP || d <= hastaP); }) as unknown as { id: string; importe_centimos: number; metodo: string; estado: string; creado_en: string; pagado_en: string | null; cuota_n: number | null; cuotas_total: number | null; vence_en: string | null; es_matricula: boolean; nota: string | null; bonos: { tipos_bono: { nombre: string } | null } | null }[]).map((x) => (
           <div className="fila pulsable cobro" key={x.id}>
             <a className="cubre" href={`/admin/pagos/${x.id}?de=ficha`} aria-label="Editar el pago" />
-            <div><b>{x.es_matricula ? `${x.nota ?? "Matrícula"} · ` : ""}{x.bonos?.tipos_bono?.nombre ?? "Pago"} · {euro(x.importe_centimos)}{x.cuotas_total && x.cuotas_total > 1 ? ` · cuota ${x.cuota_n} de ${x.cuotas_total}` : ""}</b><small>{x.estado === "pagado" ? `Pagado el ${fecha(x.pagado_en ?? x.creado_en)} · ${x.metodo}` : x.vence_en ? `Vence el ${fecha(x.vence_en)}` : `Pendiente desde el ${fecha(x.creado_en)}`}</small></div>
+            <div><span className={"pill " + (x.estado === "pagado" ? "ok" : "mal")}>{x.estado === "pagado" ? "Pagado" : "Pendiente de pago"}</span><b>{x.es_matricula ? `${x.nota ?? "Matrícula"} · ` : ""}{x.bonos?.tipos_bono?.nombre ?? "Pago"} · {euro(x.importe_centimos)}{x.cuotas_total && x.cuotas_total > 1 ? ` · cuota ${x.cuota_n} de ${x.cuotas_total}` : ""}</b><small>{x.estado === "pagado" ? `El ${fecha(x.pagado_en ?? x.creado_en)} · ${x.metodo}` : x.vence_en ? `Vence el ${fecha(x.vence_en)}` : `Pendiente desde el ${fecha(x.creado_en)}`}</small></div>
             <span className="acc">
               {x.estado === "pendiente" ? <Cobrar persona={id} id={x.id} importe={x.importe_centimos} hoy={hoy()} ahora={hora(new Date().toISOString())} /> : <a className="pill igual" href={`/pagos/recibo/${x.id}`}>Recibo</a>}
               <form action={anular}>{oculto}<input type="hidden" name="id" value={x.id} /><Boton clase="b x igual" confirma={x.estado === "pagado" ? "¿Anular este cobro? Se creará una factura rectificativa." : "¿Anular este pago pendiente? No se crea ninguna factura."}>Anular</Boton></form>
@@ -250,7 +259,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
   return (
     <>
       <Atras href="/admin/clientes" t="Clientes" />
-      <h1>{nombre} <span className={"pill " + (TIPOS[p.congelado ? "congelado" : p.rol]?.[1] ?? "n")}>{TIPOS[p.congelado ? "congelado" : p.rol]?.[0] ?? p.rol}</span></h1>
+      <h1 className="quien"><Avatar grande nombre={nombre} url={(await fotosDe([id])).get(id)} />{nombre} <span className={"pill " + (TIPOS[p.congelado ? "congelado" : p.rol]?.[1] ?? "n")}>{TIPOS[p.congelado ? "congelado" : p.rol]?.[0] ?? p.rol}</span></h1>
       {antes && <p className="aviso">Ya estuvo antes (se fue el {fecha(antes.baja_en)}){antes.hizo_prueba ? " · ya hizo la clase de prueba" : ""}</p>}
       <Pestanas actual={v} items={PESTANAS.map((x) => [x, x[0].toUpperCase() + x.slice(1), `/admin/clientes/${id}?v=${x}`])} />
       {cuerpo}

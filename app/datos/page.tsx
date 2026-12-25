@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/yo";
+import { after } from "next/server";
+import { alOcurrir } from "@/lib/reglas";
+import { darPrueba } from "@/lib/prueba";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enSoloLectura } from "@/lib/como";
 import { volver } from "@/lib/volver";
@@ -16,15 +19,19 @@ async function guardar(f: FormData) {
   const d = leerDatos(f);
   const { error } = await db.from("profiles").update(d).eq("id", q.id);
   if (error) volver("/datos", q.t("No se ha podido guardar", "Could not save"));
-  if (!q.completo) redirect("/inicio");
+  if (!q.completo) {
+    await darPrueba(q.id);
+    after(() => alOcurrir(q.id, "alta"));
+    redirect("/inicio");
+  }
   volver("/datos", q.t("Guardado", "Saved"));
 }
 
 async function borrar() {
   "use server";
   const q = await yo();
-  await pedirBorradoCuenta();
-  volver("/datos", q.t("Petición enviada a Miriam", "Request sent to Miriam"));
+  const r = await pedirBorradoCuenta();
+  volver("/datos", r.ok ? q.t("Petición enviada a Miriam", "Request sent to Miriam") : q.t("No se ha podido enviar. Inténtalo de nuevo", "Could not send it. Try again"));
 }
 
 export default async function MisDatos() {

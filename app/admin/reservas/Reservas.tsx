@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { admin } from "@/lib/yo";
 import { listaClientes } from "@/lib/clientes";
+import { fotosDe } from "@/lib/fotos";
+import Avatar from "../../Avatar";
 import { instanteMadrid } from "@/lib/fechas";
 import { clave, diaLargo, hoy, hora, lunes, mas } from "@/lib/dia";
 import { Atras } from "../../ui";
@@ -8,6 +10,7 @@ import { Boton } from "../../Cliente";
 import * as a from "./acciones";
 import { Chincheta, Persona, Reloj, Ubicacion } from "./Iconos";
 import { DIAS } from "./dias";
+import { MOTIVOS, motivosPropios } from "@/lib/motivos";
 import type { Tipo } from "./tipo";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -28,15 +31,18 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
     const { data: c } = await db.from("sesiones_clase").select("*").eq("id", cid).maybeSingle();
     if (!c) return <><Atras href={`${base}&d=${dia}`} /><p className="centro"><small>Esa clase ya no existe.</small></p></>;
     const t = tipoDe(c.tipo_id);
-    const dur = Number(t?.duracion_min ?? 60);
+    const dur = Number(c.duracion_min ?? t?.duracion_min ?? 60);
+    const [{ data: link }, propios] = await Promise.all([db.from("clase_enlaces").select("enlace").eq("sesion_id", c.id).maybeSingle(), motivosPropios(db)]);
     const r = `v=reservas&d=${dia}&c=${c.id}`;
     const [{ data: apuntados }, { data: espera }, clientes, { data: fuera }] = await Promise.all([
-      db.from("reservas").select("id, user_id, persona_nombre, es_prueba, cupo, enlace_video").eq("sesion_id", c.id).eq("estado", "reservada").order("creado_en"),
+      db.from("reservas").select("id, user_id, persona_nombre, es_prueba, cupo").eq("sesion_id", c.id).eq("estado", "reservada").order("creado_en"),
       db.from("lista_espera").select("*").eq("sesion_id", c.id).order("creado_en"),
       listaClientes(),
       db.from("reservas").select("id, user_id, persona_nombre, estado, clase_devuelta").eq("sesion_id", c.id).neq("estado", "reservada").order("cancelada_en", { ascending: false }),
     ]);
     const nombre = new Map(clientes.map((x) => [x.id, x.nombreCompleto]));
+    const fotos = await fotosDe([...(apuntados ?? []), ...(fuera ?? []), ...(espera ?? [])].map((x) => x.user_id));
+    const cara = (id: string | null, quienEs: string) => <Avatar nombre={quienEs} url={id ? fotos.get(id) : null} />;
     const oculto = <><input type="hidden" name="r" value={r} /><input type="hidden" name="sesion" value={c.id} /></>;
     const perfil = (id: string | null) => (id ? <Link href={`/admin/clientes/${id}`}>Ver perfil</Link> : null);
     const n = apuntados?.length ?? 0;
@@ -65,6 +71,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
         <div className="datos">
           <div><Reloj />{diaLargo(c.empieza_en)} · {hora(c.empieza_en)} · {dur} minutos</div>
           {ubi && <div><Ubicacion />{ubi}</div>}
+          {c.online && <div><span className="pill">Online</span>{link ? <a className="pill" href={link.enlace as string} target="_blank" rel="noreferrer">Abrir videollamada</a> : <small>Sin enlace todavía</small>}</div>}
           <div><Persona />{n}/{c.plazas} plazas <Ocupacion n={n} plazas={c.plazas} /></div>
         </div>
 
@@ -78,17 +85,10 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
         {!n && <p><small>Nadie apuntado</small></p>}
         {(apuntados ?? []).map((x) => (
           <div className={"pers" + (x.cupo === "invitado" || x.es_prueba ? " inv" : "")} key={x.id}>
-            <span className="n">{x.cupo === "fija" && <Chincheta />}{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "—"}</span>
-            {x.enlace_video && <a className="pill" href={x.enlace_video} target="_blank" rel="noreferrer">Videollamada</a>}
+            <span className="n">{cara(x.user_id, (x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "—")}{x.cupo === "fija" && <Chincheta />}{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "—"}</span>
             <details className="mn"><summary aria-label="Opciones">⋮</summary>
               <div>
                 {perfil(x.user_id)}
-                {c.estado === "programada" && x.user_id && (
-                  <form action={a.guardarEnlace}>{oculto}<input type="hidden" name="id" value={x.id} />
-                    <label className="c">Videollamada online<input type="url" name="enlace" maxLength={300} placeholder="https://meet.google.com/…" defaultValue={x.enlace_video ?? ""} /></label>
-                    <Boton clase="">Guardar enlace</Boton>
-                  </form>
-                )}
                 {c.estado === "programada" && (
                   <form action={a.quitar}>{oculto}<input type="hidden" name="id" value={x.id} />
                     <p>Eliminar. ¿Devolver el crédito?</p>
@@ -105,7 +105,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
         {!sin.length && <p><small>Nadie</small></p>}
         {sin.map((x) => (
           <div className="pers" key={x.id} style={{ flexWrap: "wrap" }}>
-            <span className="n">{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "Cliente borrado/a"}</span>
+            <span className="n">{cara(x.user_id, (x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "Cliente borrado/a")}{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "Cliente borrado/a"}</span>
             <span className="acc3">
               {x.user_id && <Link className="b x" href={`/admin/clientes/${x.user_id}`}>Ver perfil</Link>}
               {x.estado === "cancelada_tarde" && <form action={a.devolverCredito}>{oculto}<input type="hidden" name="id" value={x.id} /><Boton clase="b x">Devolver crédito</Boton></form>}
@@ -118,7 +118,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
         {!con.length && <p><small>Nadie</small></p>}
         {con.map((x) => (
           <div className="pers" key={x.id}>
-            <span className="n">{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "Cliente borrado/a"}</span>
+            <span className="n">{cara(x.user_id, (x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "Cliente borrado/a")}{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "Cliente borrado/a"}</span>
             <details className="mn"><summary aria-label="Opciones">⋮</summary><div>{perfil(x.user_id)}{x.estado === "cancelada" && <form action={a.contarCredito}>{oculto}<input type="hidden" name="id" value={x.id} /><Boton clase="" confirma="¿Que cuente el crédito? Se le quitará del bono.">Contar crédito</Boton></form>}</div></details>
           </div>
         ))}
@@ -127,7 +127,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
         {!espera?.length && <p><small>Nadie esperando</small></p>}
         {(espera ?? []).map((x, i) => (
           <div className="pers" key={x.id}>
-            <span className="n">{i + 1}. {nombre.get(x.user_id) ?? "—"}</span>
+            <span className="n">{i + 1}. {cara(x.user_id, nombre.get(x.user_id) ?? "—")}{nombre.get(x.user_id) ?? "—"}</span>
             <details className="mn"><summary aria-label="Opciones">⋮</summary>
               <div>{perfil(x.user_id)}<form action={a.quitarEspera}>{oculto}<input type="hidden" name="id" value={x.id} /><Boton clase="">Eliminar</Boton></form></div>
             </details>
@@ -139,7 +139,9 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
             <form action={a.cancelarClase}>{oculto}
               <p><small>A cada persona apuntada se le devuelve 1 crédito. La lista de espera no cuenta.</small></p>
               <label className="c">¿Cuántos días alargas sus bonos?<input type="number" name="dias" min={0} max={60} defaultValue={0} /></label>
-              <label className="c">Motivo<select name="motivo_tipo" defaultValue="Otro">{["Mínimo de personas no alcanzado", "Lluvia (sin sitio cubierto)", "Profesora de baja", "Otro"].map((m) => <option key={m}>{m}</option>)}</select></label>
+              <label className="c">Motivo<select name="motivo_tipo" defaultValue="Otro">{[...MOTIVOS, ...propios].map((m) => <option key={m}>{m}</option>)}</select></label>
+              <label className="c">O escribe un motivo nuevo (opcional)<input name="motivo_nuevo" maxLength={60} /></label>
+              <label className="check"><input type="checkbox" name="guardar_motivo" />Guardar este motivo para otras veces</label>
               <label className="c">Detalle (opcional)<input name="motivo" maxLength={150} /></label>
               <Boton clase="b rojo ancho" confirma="¿Cancelar la clase?">Cancelar la clase</Boton>
             </form>
@@ -157,7 +159,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
   const l = lunes(dia);
   const desde = mes ? lunes(primero) : l;
   const hasta = mes ? mas(lunes(finMes), 7) : mas(l, 7);
-  const { data: delRango } = await db.from("sesiones_clase").select("id, tipo_id, empieza_en, plazas, estado, reservas(estado)")
+  const { data: delRango } = await db.from("sesiones_clase").select("id, tipo_id, empieza_en, plazas, estado, duracion_min, reservas(estado)")
     .gte("empieza_en", instanteMadrid(desde, "00:00")!.toISOString()).lt("empieza_en", instanteMadrid(hasta, "00:00")!.toISOString()).order("empieza_en");
   const sesiones = (delRango ?? []).filter((s) => clave(s.empieza_en) === dia);
   const hay = new Set((delRango ?? []).map((s) => clave(s.empieza_en)));
@@ -195,7 +197,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
         return (
           <Link key={s.id} className={"clase" + (cancel ? " cancelada" : "")} href={`${base}&d=${dia}&vista=${vista}&c=${s.id}`}>
             <b>{cancel ? "✕ " : ""}{t?.nombre ?? "Clase"}{cancel && <span className="pill mal" style={{ marginLeft: 8 }}>Cancelada</span>}</b>
-            <div className="hr"><Reloj />{hora(s.empieza_en)} – {finDe(s.empieza_en, Number(t?.duracion_min ?? 60))}</div>
+            <div className="hr"><Reloj />{hora(s.empieza_en)} – {finDe(s.empieza_en, Number(s.duracion_min ?? t?.duracion_min ?? 60))}</div>
             <Ocupacion n={n} plazas={s.plazas} />
           </Link>
         );

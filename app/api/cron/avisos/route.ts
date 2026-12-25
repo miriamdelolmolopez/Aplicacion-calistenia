@@ -3,10 +3,11 @@ import { avisarMinimos } from "@/lib/avisos";
 import { descongelarVencidos } from "@/lib/congelados";
 import { avisarDiaDeEntreno } from "@/lib/diasEntreno";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { avisarAdminBonosPorCaducar, bonoAgotado, bonoPorCaducar, recordatorioClase } from "@/lib/automatizaciones";
+import { avisarAdminBonosPorCaducar, bonoAgotado, bonoPorCaducar, recordatorioClase, felicitarCumpleanos, mensajeTrasPrueba, recordatorioPrueba } from "@/lib/automatizaciones";
+import { ejecutarReglas } from "@/lib/reglas";
 
 // Una vez al día (ver vercel.json). Sin "Authorization: Bearer <CRON_SECRET>" no hace nada.
-// Solo manda los avisos que se pueden ver y apagar en Notificaciones.
+// Solo manda los avisos que se pueden ver y apagar en Notificaciones y en Automatizaciones.
 export async function GET(request: Request) {
   const secreto = process.env.CRON_SECRET;
   if (!secreto || request.headers.get("authorization") !== `Bearer ${secreto}`) {
@@ -25,5 +26,8 @@ export async function GET(request: Request) {
     recordatorioClase(),
     avisarAdminBonosPorCaducar(),
   ]);
-  return NextResponse.json({ descongelados, diaDeEntreno, minimos, porCaducar, agotados, recordatorios, caducanAdmin });
+  // Las que se ven y se apagan en Automatizaciones.
+  await Promise.all([felicitarCumpleanos(), recordatorioPrueba(), mensajeTrasPrueba()]).catch(() => null);
+  const propias = await ejecutarReglas().catch(() => 0);
+  return NextResponse.json({ propias, descongelados, diaDeEntreno, minimos, porCaducar, agotados, recordatorios, caducanAdmin });
 }

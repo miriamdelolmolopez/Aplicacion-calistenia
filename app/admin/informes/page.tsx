@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { yo } from "@/lib/yo";
 import { euro, fecha } from "@/lib/dia";
 import { Pestanas } from "../../ui";
 import Anillo, { type Parte } from "./Anillo";
@@ -25,6 +26,7 @@ const primerNombre = (n: string) => n.split(" ")[0];
 
 export default async function Informes({ searchParams }: PageProps<"/admin/informes">) {
   const d = await cargar(await searchParams);
+  const { esAdmin } = await yo();
   const { tab, r, serv, desde, hasta } = d;
   const q = (o: Record<string, string>) => `/admin/informes?${new URLSearchParams({ t: tab, r, ...(serv ? { s: serv } : {}), ...(r === "custom" ? { d: desde, h: hasta } : {}), ...o }).toString()}`;
   const fmt = (x: string) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(x + "T12:00:00Z"));
@@ -41,6 +43,7 @@ export default async function Informes({ searchParams }: PageProps<"/admin/infor
       {tab === "ingresos" && <Ingresos d={d} />}
       {tab === "reservas" && <Reservas d={d} />}
       {tab === "entreno" && <Entreno d={d} />}
+      {esAdmin && <div className="tarj" style={{ marginTop: 14 }}><b style={{ display: "block" }}>Descargar todos los datos</b><p><small>Copia completa. Guárdala en un sitio seguro: lleva datos personales.</small></p><a className="b s" href="/admin/ajustes/copia" download style={{ display: "inline-block" }}>Descargar</a></div>}
     </>
   );
 }

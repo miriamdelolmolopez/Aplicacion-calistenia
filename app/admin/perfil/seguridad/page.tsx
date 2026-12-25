@@ -14,7 +14,7 @@ export default async function Seguridad() {
       <Atras href="/admin/perfil" t="Mi perfil" />
       <h1>Seguridad</h1>
       <h2>Registro</h2>
-      <Lista><Fila t={abierto ? "Cualquiera puede registrarse" : "Solo entra quien tú das de alta"} d={<form action={accesos}><input type="hidden" name="que" value={abierto ? "registro_no" : "registro_si"} /><Boton clase="b s">{abierto ? "Cerrar registro" : "Abrir registro"}</Boton></form>} /></Lista>
+      <Lista><Fila t="Registro abierto" s={abierto ? "Cualquiera puede registrarse" : "Solo entra quien tú das de alta"} d={<form action={accesos}><input type="hidden" name="que" value={abierto ? "registro_no" : "registro_si"} /><Boton clase={"interruptor" + (abierto ? " on" : "")} etiqueta={abierto ? "Registro abierto: pulsa para cerrarlo" : "Registro cerrado: pulsa para abrirlo"}><i /></Boton></form>} /></Lista>
       <h2>Copia de seguridad</h2>
       <Lista><Fila t="Descargar todos los datos" s="Guárdala en un sitio seguro: lleva datos personales." d={<a className="b s" href="/admin/ajustes/copia" download>Descargar</a>} /></Lista>
       <h2>Protección de datos</h2>

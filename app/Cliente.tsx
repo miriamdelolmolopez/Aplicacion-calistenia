@@ -42,6 +42,7 @@ const I: Record<string, string> = {
   pesa: "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12",
   saco: "M9 3h6l-2 4h-2zM11 7c-4 2-6.500 6-6.500 9.500S7 21 12 21s7.500-1 7.500-4.500S17 9 13 7zM14.200 12.300c-2-1.200-4.200.200-4.200 2.500s2.200 3.700 4.200 2.500M8.800 14h3.500M8.800 15.800h3.500",
   bolsa: "M5 8h14l-1 12H6zM9 8a3 3 0 016 0",
+  rayo: "M13 3L5 14h6l-1 7 8-11h-6z",
   yo: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 5-6 8-6s7 2 8 6",
   gente: "M9 5a3 3 0 100 6 3 3 0 000-6zM2 20c1-4 4-5 7-5s6 1 7 5M16 5a3 3 0 010 6M18 15c2 .6 3.4 2 4 5",
   graf: "M4 20h16M7 16v-5M12 16V6M17 16v-8",
@@ -68,7 +69,7 @@ export function Menu({ items }: { items: [string, string, string, ("pc" | "movil
   return (
     <nav className="menu">
       {items.map(([href, texto, icono, modo]) => (
-        <a key={href} href={href} className={modo} aria-current={ruta === href || ruta.startsWith(href + "/") || (modo === "movil" && ["/admin/leads", "/admin/entreno", "/admin/tarifas", "/admin/pagos", "/admin/perfil", "/admin/equipo"].some((r) => ruta.startsWith(r))) ? "page" : undefined}>
+        <a key={href} href={href} className={modo} aria-current={ruta === href || ruta.startsWith(href + "/") || (modo === "movil" && ["/admin/leads", "/admin/entreno", "/admin/tarifas", "/admin/informes", "/admin/automatizaciones", "/admin/perfil", "/admin/equipo"].some((r) => ruta.startsWith(r))) ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={I[icono]} /></svg>
           {texto}
         </a>

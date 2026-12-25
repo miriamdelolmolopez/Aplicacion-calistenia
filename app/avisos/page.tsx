@@ -4,6 +4,7 @@ import { volver } from "@/lib/volver";
 import { diaLargo, hora } from "@/lib/dia";
 import { Fila, Lista } from "../ui";
 import { Boton } from "../Cliente";
+import VolverAtras from "../VolverAtras";
 
 async function vaciar() {
   "use server";
@@ -22,6 +23,7 @@ export default async function Avisos() {
   if (nuevos.length) await db.from("notificaciones").update({ leida: true }).in("id", nuevos).eq("user_id", q.id);
   return (
     <>
+      <VolverAtras texto={t("Volver", "Back")} />
       <h1>{t("Avisos", "Notices")}</h1>
       <Lista vacio={t("No tienes avisos", "No notices")}>
         {(data ?? []).map((n) => (

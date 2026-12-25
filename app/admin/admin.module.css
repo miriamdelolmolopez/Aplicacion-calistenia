@@ -26,7 +26,7 @@
 
 /* Enlace de texto sobre el fondo normal (no sobre la cabecera oscura) */
 .enlaceTexto {
-  color: var(--acento-oscuro);
+  color: var(--az-texto);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -112,7 +112,7 @@
   font: inherit;
   font-size: var(--letra-s);
   font-weight: 500;
-  color: var(--blanco);
+  color: #fff;
   background: var(--acento);
   border: 1px solid transparent;
   border-radius: var(--radio-s);
@@ -137,7 +137,7 @@
 }
 
 .botonSecundario:hover:not(:disabled) {
-  background: #f1f2f4;
+  background: var(--suave);
   color: var(--carbon);
   box-shadow: none;
 }
@@ -213,7 +213,7 @@
 
 .etiqueta {
   background: color-mix(in srgb, var(--acento) 14%, transparent);
-  color: var(--oliva-oscuro);
+  color: var(--az-texto);
   font-family: var(--font-jakarta), var(--font-outfit), system-ui, sans-serif;
   font-size: 0.7rem;
   font-weight: 500;
@@ -243,7 +243,7 @@
   display: flex;
   align-items: center;
   cursor: pointer;
-  color: var(--oliva-oscuro);
+  color: var(--az-texto);
   font-weight: 600;
 }
 
@@ -301,7 +301,7 @@
 
 .estadoPublicada {
   background: var(--oliva-oscuro);
-  color: var(--blanco);
+  color: #fff;
 }
 
 .estadoBorrador {
@@ -357,7 +357,7 @@
   padding: 1px 8px;
   border-radius: var(--radio-s);
   background: var(--oliva-oscuro);
-  color: var(--blanco);
+  color: #fff;
   font-size: 0.75rem;
 }
 
@@ -476,7 +476,7 @@
 .chipActivo {
   background: var(--acento);
   border-color: var(--acento);
-  color: var(--blanco);
+  color: #fff;
   font-weight: 600;
 }
 
@@ -495,7 +495,7 @@
 }
 
 .alerta {
-  background: #f1f2f4;
+  background: var(--suave);
   color: #3a3a3c;
   font-size: 0.85rem;
   font-weight: 600;
@@ -644,7 +644,7 @@
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--oliva-oscuro);
+  color: var(--az-texto);
 }
 
 .cuadricula {
@@ -670,7 +670,7 @@
 
 a.opcion:hover {
   border-color: color-mix(in srgb, var(--acento) 45%, transparent);
-  background: #fbfdfe;
+  background: var(--suave);
 }
 
 .opcion:focus-visible {
@@ -808,7 +808,7 @@ a.opcion:hover {
 
 .chip:hover {
   color: var(--ui-title);
-  background: #f1f1f4;
+  background: var(--suave);
 }
 
 .chipActivo, .chipActivo:hover {
@@ -894,7 +894,7 @@ a.opcion:hover {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
-  color: var(--acento-oscuro);
+  color: var(--az-texto);
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -926,7 +926,7 @@ a.opcion:hover {
 
 .barra .enlaceBarra:hover {
   color: var(--carbon);
-  background: #f1f2f4;
+  background: var(--suave);
 }
 
 .barra:has(.enlaceBarra) {
@@ -939,7 +939,7 @@ a.opcion:hover {
   padding: 11px 20px;
   font-size: var(--letra-s);
   font-weight: 600;
-  background: #fafafa;
+  background: var(--suave);
   border-bottom: 1px solid var(--linea);
   border-radius: var(--radio-l) var(--radio-l) 0 0;
 }
@@ -947,12 +947,12 @@ a.opcion:hover {
 /* Botones con distinta prioridad: .boton (color, el principal), .botonSecundario (contorno), .botonSuave (gris), .botonOscuro, .botonPeligro y .botonPildora */
 .botonSuave {
   color: var(--carbon);
-  background: #f1f2f4;
+  background: var(--suave);
   border: 1px solid transparent;
 }
 
 .botonSuave:hover:not(:disabled) {
-  background: #e6e8eb;
+  background: var(--suave);
 }
 
 .botonOscuro {
@@ -1017,7 +1017,7 @@ a.opcion:hover {
   min-height: 34px;
   padding: 0 12px 0 34px;
   font-size: var(--letra-s);
-  background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23718096' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center;
+  background: var(--blanco) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23718096' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center;
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radio-s);
 }
@@ -1054,4 +1054,8 @@ a.opcion:hover {
   .pagina {
     padding-inline: 12px;
   }
+}
+
+:global(html[data-tema="oscuro"]) .botonOscuro {
+  border-color: #6b7080;
 }

@@ -40,7 +40,7 @@ function Modal({ titulo, cerrar, ancho, children }: { titulo: string; cerrar: ()
 
 const Mas = () => <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M7 1.5v11M1.5 7h11" /></svg>;
 
-function Ranura({ i, n, unido, alternar }: { i: number; n: number; unido: boolean; alternar: () => void }) {
+function Ranura({ i, n, unido, alternar, anadir }: { i: number; n: number; unido: boolean; alternar: () => void; anadir: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: `ranura:${i}` });
   return (
     <div ref={setNodeRef} className={"ed-ranura" + (isOver ? " sobre" : "") + (i === 0 ? " primera" : "")}>
@@ -50,6 +50,7 @@ function Ranura({ i, n, unido, alternar }: { i: number; n: number; unido: boolea
           <Cadena />{unido && <small>Superserie</small>}
         </button>
       )}
+      {n > 0 && i > 0 && <button type="button" className="ed-cadena ed-suma" onClick={anadir} title="Añadir ejercicio aquí" aria-label="Añadir ejercicio aquí"><Mas /></button>}
     </div>
   );
 }
@@ -164,7 +165,7 @@ function TarjetaEjercicio({ it, e, cat, onCambia, onQuita, enlazado }: { it: Ite
   );
 }
 
-function VistaSesion({ s, cat, etq, onCambia }: { s: Sesion; cat: Cat[]; etq: string[]; onCambia: (s: Sesion) => void }) {
+function VistaSesion({ s, cat, etq, onCambia, onAnadir }: { s: Sesion; cat: Cat[]; etq: string[]; onCambia: (s: Sesion) => void; onAnadir: (i: number) => void }) {
   const porId = useMemo(() => new Map(cat.map((e) => [e.id, e])), [cat]);
   return (
     <div className="ed-sesion">
@@ -172,15 +173,15 @@ function VistaSesion({ s, cat, etq, onCambia }: { s: Sesion; cat: Cat[]; etq: st
       <textarea className="ampliable" rows={2} placeholder="Descripción (opcional)" maxLength={1000} value={s.nota} onChange={(e) => onCambia({ ...s, nota: e.target.value })} aria-label="Descripción" />
       <div className="ed-datos"><span><Reloj /> {s.items.length ? `${minutosDe(s.items)} min` : "— min"}</span><span className="ed-sep" /><span><Pesa /> {s.items.length} {s.items.length === 1 ? "ejercicio" : "ejercicios"}</span></div>
       <EtiquetasLibres valor={s.etiquetas} onChange={(v) => onCambia({ ...s, etiquetas: v })} todas={etq} />
-      {s.items.length === 0 && <Ranura i={0} n={0} unido={false} alternar={() => {}} />}
-      {s.items.length === 0 && <div className="ed-vacio"><b>+ Añadir ejercicio</b><small>Arrastra uno desde el panel de ejercicios o pulsa su «+».</small></div>}
+      {s.items.length === 0 && <Ranura i={0} n={0} unido={false} alternar={() => {}} anadir={() => onAnadir(0)} />}
+      {s.items.length === 0 && <button type="button" className="ed-vacio" onClick={() => onAnadir(0)}><b>+ Añadir ejercicio</b><small>Púlsalo para elegir el primero.</small></button>}
       {s.items.map((it, i) => (
         <div key={it.id}>
-          <Ranura i={i} n={s.items.length} unido={it.unido} alternar={() => onCambia({ ...s, items: s.items.map((x, j) => (j === i ? { ...x, unido: !x.unido } : x)) })} />
+          <Ranura anadir={() => onAnadir(i)} i={i} n={s.items.length} unido={it.unido} alternar={() => onCambia({ ...s, items: s.items.map((x, j) => (j === i ? { ...x, unido: !x.unido } : x)) })} />
           <TarjetaEjercicio enlazado={!!s.items[i + 1]?.unido} it={it} e={porId.get(it.ejercicio_id)} cat={cat} onCambia={(x) => onCambia({ ...s, items: s.items.map((y) => (y.id === x.id ? x : y)) })} onQuita={() => onCambia({ ...s, items: s.items.filter((y) => y.id !== it.id).map((y, j) => (j === i ? { ...y, unido: false } : y)) })} />
         </div>
       ))}
-      {s.items.length > 0 && <Ranura i={s.items.length} n={s.items.length} unido={false} alternar={() => {}} />}
+      {s.items.length > 0 && <Ranura i={s.items.length} n={s.items.length} unido={false} alternar={() => {}} anadir={() => onAnadir(s.items.length)} />}
     </div>
   );
 }
@@ -199,6 +200,7 @@ export default function EditorPrograma({ modo, rutinaId, inicial, catalogo, etiq
   const [nombreNueva, setNombreNueva] = useState("");
   const [biblio, setBiblio] = useState<{ id: string; nombre: string; etiquetas: string[]; ejercicios: number }[] | null>(null);
   const [qb, setQb] = useState("");
+  const [sitio, setSitio] = useState<number | null>(null);
   const [arrastrando, setArrastrando] = useState<string | null>(null);
   const dndId = useId();
   const sel = visibles.find((s) => s.id === selId) ?? visibles[0];
@@ -281,7 +283,7 @@ export default function EditorPrograma({ modo, rutinaId, inicial, catalogo, etiq
           )}
           {modo === "sesion" && <PanelEjercicios cat={cat} onAnadir={alFinal} onCreado={(e) => setCat((c) => [...c, e].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")))} />}
           <div className="ed-centro">
-            {sel ? <VistaSesion s={sel} cat={cat} etq={todasEtq} onCambia={cambiaSesion} /> : <p className="gris">No hay ninguna sesión.</p>}
+            {sel ? <VistaSesion s={sel} cat={cat} etq={todasEtq} onCambia={cambiaSesion} onAnadir={setSitio} /> : <p className="gris">No hay ninguna sesión.</p>}
             <div className="ed-guardar">
               {aviso && <small className={aviso.ok ? "ok" : "mal"} role="status">{aviso.t}</small>}
               <button type="button" className="b ancho" disabled={guardando} onClick={hacerGuardar}>{guardando ? "Guardando…" : sucio ? "Guardar" : "Guardado"}</button>
@@ -292,6 +294,12 @@ export default function EditorPrograma({ modo, rutinaId, inicial, catalogo, etiq
         <DragOverlay>{nombreArr ? <div className="ed-flota">{nombreArr}</div> : null}</DragOverlay>
       </DndContext>
 
+      {sitio !== null && (
+        <Modal titulo="Añadir ejercicio" cerrar={() => setSitio(null)}>
+          <div className="flechas"><h3>Añadir ejercicio</h3><button type="button" className="b s" onClick={() => setSitio(null)}>Cerrar</button></div>
+          <PanelEjercicios cat={cat} onAnadir={(e) => { insertar(sitio, e); setSitio(null); }} onCreado={(e) => setCat((c) => [...c, e].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")))} />
+        </Modal>
+      )}
       {agregar === "elegir" && (
         <Modal titulo="Añadir sesión" cerrar={() => setAgregar(null)}>
           <h3>Añadir sesión</h3>

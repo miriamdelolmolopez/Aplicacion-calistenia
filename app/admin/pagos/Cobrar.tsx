@@ -5,12 +5,12 @@ import { Boton } from "../../Cliente";
 import { cobrar } from "../clientes/acciones";
 import { Metodo } from "../clientes/Campos";
 
-// Botón «Pagado»: al pulsarlo se abre una ventana con la forma de pago, el día, la hora y el importe.
+// Botón «Marcar pagado»: al pulsarlo se abre una ventana con la forma de pago, el día, la hora y el importe.
 export default function Cobrar({ persona, id, importe, hoy, ahora, desde }: { persona: string; id: string; importe: number; hoy: string; ahora: string; desde?: "pagos" }) {
   const ventana = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <span className="arriba"><button type="button" className="b s igual" onClick={() => ventana.current?.showModal()}>Pagado</button></span>
+      <span className="arriba"><button type="button" className="b s igual" onClick={() => ventana.current?.showModal()}>Marcar pagado</button></span>
       <dialog ref={ventana} className="ventana" onClick={(e) => { if (e.target === e.currentTarget) ventana.current?.close(); }}>
         <div className="flechas"><h2>Marcar como pagado</h2><button type="button" className="b s" onClick={() => ventana.current?.close()}>Cerrar</button></div>
         <form action={cobrar}>

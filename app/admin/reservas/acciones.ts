@@ -8,15 +8,36 @@ import { exigirCliente, exigirDuenoDe, admin } from "@/lib/yo";
 import { entero, texto, uuid, volver } from "@/lib/volver";
 import { instanteMadrid } from "@/lib/fechas";
 import { hoy, mas } from "@/lib/dia";
+import { alOcurrir } from "@/lib/reglas";
 import { avisarClaseCancelada, avisarReserva, personasEnEspera } from "@/lib/avisos";
 import { plazaLibre } from "@/lib/reglas-clase";
-import { leerAjustes } from "@/lib/config-reservas";
+import { deTipo, leerAjustes } from "@/lib/config-reservas";
+import { motivosPropios } from "@/lib/motivos";
 
 const limpio = (s: string) => s.replace(/[^a-z0-9=&-]/gi, "");
 const ruta = (f: FormData) => "/admin/reservas?" + limpio(texto(f, "r", 120));
 const fecha = (f: FormData, k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(texto(f, k)) ? texto(f, k) : null);
 // Los ajustes de una clase tal como se guardan (en blanco = como su tipo de reserva).
 const ajustesDe = (f: FormData) => { const { plazas, plazas_prueba, ...resto } = leerAjustes(f); return { plazas, plazas_prueba, resto, ubicacion: texto(f, "ubicacion", 120) || null, coach_id: texto(f, "coach_id") ? uuid(f, "coach_id") : null }; };
+// Duración propia, si es online y su enlace.
+function extrasDe(f: FormData) {
+  const d = Number(texto(f, "duracion_min"));
+  const enlace = texto(f, "enlace", 300);
+  if (enlace && !/^https:\/\/\S+$/.test(enlace)) volver(ruta(f), "El enlace tiene que empezar por https://");
+  const online = f.get("online") === "on";
+  return { datos: { duracion_min: d >= 5 && d <= 600 ? Math.round(d) : null, online }, enlace: online ? enlace : "" };
+}
+async function guardarEnlaces(db: Db, tabla: "clase_enlaces" | "plantilla_enlaces", ids: string[], enlace: string) {
+  const col = tabla === "clase_enlaces" ? "sesion_id" : "plantilla_clase_id";
+  if (enlace) await db.from(tabla).upsert(ids.map((id) => ({ [col]: id, enlace })), { onConflict: col });
+  else await db.from(tabla).delete().in(col, ids);
+}
+// Lo que coincide con el tipo de reserva no se guarda, para que siga cambiando con él.
+function comoElTipo<T extends { espera_activa: number | null; espera_auto: number | null }>(x: T, t: Record<string, unknown> | null) {
+  const g = deTipo(t);
+  return { ...x, espera_activa: x.espera_activa === g.espera_activa ? null : x.espera_activa, espera_auto: x.espera_auto === g.espera_auto ? null : x.espera_auto };
+}
+const tipoEntero = async (db: Db, id: string) => (await db.from("tipos_clase").select("*").eq("id", id).maybeSingle()).data;
 // Los fijos en vigor son los de la plantilla actual (la publicada en fechas que incluyen hoy).
 type Db = Awaited<ReturnType<typeof admin>>["db"];
 async function sincronizarFijas(db: Db, plantilla: string) {
@@ -45,7 +66,10 @@ export async function apuntar(f: FormData) {
   const { error } = await q.db.rpc("reservar_clase", { p_user: uuid(f, "persona"), p_sesion: sesion, p_admin: q.id });
   if (!error) {
     await q.db.from("lista_espera").delete().eq("sesion_id", sesion).eq("user_id", persona);
-    after(() => avisarReserva(persona, sesion));
+    after(async () => {
+      await avisarReserva(persona, sesion);
+      await alOcurrir(persona, "reserva");
+    });
   }
   await anotar("Apuntó a una clase", { persona, detalle: await nombreClase(sesion), si: !error });
   volver(ruta(f), error ? error.message : "Apuntado/a");
@@ -77,12 +101,19 @@ export async function quitarEspera(f: FormData) {
   volver(ruta(f), "Quitado/a de la lista");
 }
 
+async function guardarMotivo(db: Db, motivo: string) {
+  const antes = await motivosPropios(db);
+  if (!antes.includes(motivo)) await db.from("ajustes").upsert({ clave: "motivos_cancelacion", valor: JSON.stringify([...antes, motivo]), actualizado_en: new Date().toISOString() }, { onConflict: "clave" });
+}
+
 export async function cancelarClase(f: FormData) {
   const q = await admin("Reservas", "editar");
   const sesion = uuid(f, "sesion");
   const dias = entero(f, "dias", 0, 60) ?? 0;
   const enEspera = await personasEnEspera(sesion);
-  const { error } = await q.db.rpc("cancelar_clase", { p_sesion: sesion, p_motivo: [texto(f, "motivo_tipo"), texto(f, "motivo")].filter(Boolean).join(" · ") || null, p_dias: dias, p_admin: q.id });
+  const propio = texto(f, "motivo_nuevo", 60);
+  if (propio && f.get("guardar_motivo")) await guardarMotivo(q.db, propio);
+  const { error } = await q.db.rpc("cancelar_clase", { p_sesion: sesion, p_motivo: [propio || texto(f, "motivo_tipo"), texto(f, "motivo")].filter(Boolean).join(" · ") || null, p_dias: dias, p_admin: q.id });
   if (!error) after(() => avisarClaseCancelada(sesion, dias, enEspera));
   await anotar("Canceló una clase", { detalle: await nombreClase(sesion), si: !error });
   volver(ruta(f), error ? error.message : "Clase cancelada y créditos devueltos");
@@ -96,15 +127,16 @@ export async function configurarClase(f: FormData) {
   const hora = horaDe(f);
   if (!dia || !hora) volver(ruta(f), "Falta la hora");
   const tipo = uuid(f, "tipo");
-  const { data: t } = await db.from("tipos_clase").select("plazas_max, plazas_prueba").eq("id", tipo).single();
-  const x = leerAjustes(f);
+  const t = await tipoEntero(db, tipo);
+  const x = comoElTipo(leerAjustes(f), t);
+  const extra = extrasDe(f);
   const plazas = x.plazas ?? t?.plazas_max ?? 10;
   if (plazas < 1) volver(ruta(f), "Tiene que haber alguna plaza");
   const { plazas: _p, plazas_prueba: _pp, ...resto } = x;
   const { error } = await db.from("sesiones_clase").update({
-    tipo_id: tipo, empieza_en: instanteMadrid(dia, hora)!.toISOString(), plazas, plazas_prueba: Math.min(x.plazas_prueba ?? t?.plazas_prueba ?? 0, plazas), ...resto, ubicacion: texto(f, "ubicacion", 120) || null, coach_id: texto(f, "coach_id") ? uuid(f, "coach_id") : null,
+    tipo_id: tipo, empieza_en: instanteMadrid(dia, hora)!.toISOString(), plazas, plazas_prueba: Math.min(x.plazas_prueba ?? t?.plazas_prueba ?? 0, plazas), ...resto, ...extra.datos, ubicacion: texto(f, "ubicacion", 120) || null, coach_id: texto(f, "coach_id") ? uuid(f, "coach_id") : null,
   }).eq("id", sesion);
-  if (!error) await plazaLibre(sesion);
+  if (!error) { await guardarEnlaces(db, "clase_enlaces", [sesion], extra.enlace); await plazaLibre(sesion); }
   await anotar("Cambió una clase", { detalle: `${dia} ${hora}`, si: !error });
   volver(ruta(f), error ? "No se ha podido guardar. ¿Ya hay esa clase a esa hora?" : "Guardado");
 }
@@ -154,8 +186,11 @@ export async function anadirHora(f: FormData) {
   if (!hora || !dias.length) volver(ruta(f), "Elige la hora y algún día");
   const tipo = uuid(f, "tipo");
   const aj = ajustesDe(f);
-  const { error } = await db.from("plantilla_clases").insert(dias.map((d) => ({ plantilla_id: uuid(f, "plantilla"), tipo_id: tipo, dia_semana: d, hora, plazas: aj.plazas, plazas_prueba: aj.plazas_prueba, ...aj.resto, ubicacion: aj.ubicacion, coach_id: aj.coach_id })));
+  const extra = extrasDe(f);
+  const resto = comoElTipo(aj.resto, await tipoEntero(db, tipo));
+  const { data: creadas, error } = await db.from("plantilla_clases").insert(dias.map((d) => ({ plantilla_id: uuid(f, "plantilla"), tipo_id: tipo, dia_semana: d, hora, plazas: aj.plazas, plazas_prueba: aj.plazas_prueba, ...resto, ...extra.datos, ubicacion: aj.ubicacion, coach_id: aj.coach_id }))).select("id");
   if (error) volver(ruta(f), "Alguna de esas horas ya está");
+  await guardarEnlaces(db, "plantilla_enlaces", (creadas ?? []).map((c) => c.id as string), extra.enlace);
   const fijos = f.getAll("fijos").map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   if (fijos.length) {
     await db.from("plantilla_fijas").upsert(dias.flatMap((d) => fijos.map((u) => ({ plantilla_id: uuid(f, "plantilla"), user_id: u, tipo_id: tipo, dia_semana: d, hora }))), { onConflict: "plantilla_id,user_id,tipo_id,dia_semana,hora", ignoreDuplicates: true });
@@ -175,8 +210,11 @@ export async function editarHora(f: FormData) {
   const { data: h } = await db.from("plantilla_clases").select("plantilla_id, tipo_id, dia_semana, hora").eq("id", id).single();
   const tipo = uuid(f, "tipo");
   const aj = ajustesDe(f);
-  const { error } = await db.from("plantilla_clases").update({ tipo_id: tipo, dia_semana: dia, hora, plazas: aj.plazas, plazas_prueba: aj.plazas_prueba, ...aj.resto, ubicacion: aj.ubicacion, coach_id: aj.coach_id }).eq("id", id);
+  const extra = extrasDe(f);
+  const resto = comoElTipo(aj.resto, await tipoEntero(db, tipo));
+  const { error } = await db.from("plantilla_clases").update({ tipo_id: tipo, dia_semana: dia, hora, plazas: aj.plazas, plazas_prueba: aj.plazas_prueba, ...resto, ...extra.datos, ubicacion: aj.ubicacion, coach_id: aj.coach_id }).eq("id", id);
   if (error) volver(ruta(f), "Ya hay una clase así en la plantilla");
+  await guardarEnlaces(db, "plantilla_enlaces", [id], extra.enlace);
   await db.from("plantilla_fijas").update({ tipo_id: tipo, dia_semana: dia, hora }).match({ plantilla_id: h!.plantilla_id, tipo_id: h!.tipo_id, dia_semana: h!.dia_semana, hora: h!.hora });
   await sincronizarFijas(db, h!.plantilla_id);
   await anotar("Cambió una clase de la plantilla", { detalle: hora });
@@ -206,11 +244,13 @@ export async function crearClase(f: FormData) {
   const hora = horaDe(f);
   if (!dia || !hora) volver(ruta(f), "Falta el día o la hora");
   const tipo = uuid(f, "tipo");
-  const { data: t } = await db.from("tipos_clase").select("plazas_max, plazas_prueba").eq("id", tipo).single();
-  const x = leerAjustes(f);
+  const t = await tipoEntero(db, tipo);
+  const x = comoElTipo(leerAjustes(f), t);
+  const extra = extrasDe(f);
   const plazas = x.plazas ?? t?.plazas_max ?? 10;
   const { plazas: _p, plazas_prueba: _pp, ...resto } = x;
-  const { error } = await db.from("sesiones_clase").insert({ tipo_id: tipo, empieza_en: instanteMadrid(dia, hora)!.toISOString(), plazas, plazas_prueba: Math.min(x.plazas_prueba ?? t?.plazas_prueba ?? 0, plazas), ...resto, ubicacion: texto(f, "ubicacion", 120) || null, coach_id: texto(f, "coach_id") ? uuid(f, "coach_id") : null });
+  const { data: nueva, error } = await db.from("sesiones_clase").insert({ ...extra.datos, tipo_id: tipo, empieza_en: instanteMadrid(dia, hora)!.toISOString(), plazas, plazas_prueba: Math.min(x.plazas_prueba ?? t?.plazas_prueba ?? 0, plazas), ...resto, ubicacion: texto(f, "ubicacion", 120) || null, coach_id: texto(f, "coach_id") ? uuid(f, "coach_id") : null }).select("id").single();
+  if (nueva) await guardarEnlaces(db, "clase_enlaces", [nueva.id as string], extra.enlace);
   await anotar("Creó una clase", { detalle: `${dia} ${hora}`, si: !error });
   volver(`/admin/reservas?v=horarios&s=${dia}`, error ? "No se ha podido. ¿Ya hay esa clase a esa hora?" : "Clase añadida");
 }
@@ -237,12 +277,16 @@ export async function nuevaPlantilla(f: FormData) {
   const origen = texto(f, "copiar");
   if (origen) {
     const { data: filas } = await db.from("plantilla_clases").select("*").eq("plantilla_id", origen);
-    if (filas?.length) await db.from("plantilla_clases").insert(filas.map(({ id: _id, creado_en: _c, ...x }) => ({ ...x, plantilla_id: data.id })));
+    for (const { id: viejo, creado_en: _c, ...x } of filas ?? []) {
+      const { data: copia } = await db.from("plantilla_clases").insert({ ...x, plantilla_id: data.id }).select("id").single();
+      const { data: e } = await db.from("plantilla_enlaces").select("enlace").eq("plantilla_clase_id", viejo).maybeSingle();
+      if (copia && e) await db.from("plantilla_enlaces").insert({ plantilla_clase_id: copia.id, enlace: e.enlace });
+    }
     const { data: fijos } = await db.from("plantilla_fijas").select("user_id, tipo_id, dia_semana, hora").eq("plantilla_id", origen);
     if (fijos?.length) await db.from("plantilla_fijas").insert(fijos.map((x) => ({ ...x, plantilla_id: data.id })));
   }
   await anotar("Creó una plantilla de horario", { detalle: nombre });
-  redirect(`/admin/reservas?v=horario&p=${data.id}`);
+  redirect(`/admin/reservas?v=plantillas&p=${data.id}`);
 }
 
 export async function borrarPlantilla(f: FormData) {
@@ -250,7 +294,7 @@ export async function borrarPlantilla(f: FormData) {
   const cual = await nombreDe("plantillas_horario", uuid(f, "plantilla"));
   const { error } = await db.from("plantillas_horario").delete().eq("id", uuid(f, "plantilla"));
   await anotar("Borró una plantilla de horario", { detalle: cual, si: !error });
-  volver("/admin/reservas?v=horario", error ? "No se ha podido" : "Plantilla borrada");
+  volver("/admin/reservas?v=plantillas", error ? "No se ha podido" : "Plantilla borrada");
 }
 
 export async function ponerFija(f: FormData) {
@@ -282,15 +326,4 @@ export async function quitarFija(f: FormData) {
   if (x) await sincronizarFijas(db, x.plantilla_id);
   await anotar("Quitó una plaza fija", { persona });
   volver(ruta(f), "Plaza fija quitada. Sus reservas hechas se mantienen.");
-}
-
-// El enlace de videollamada de una reserva: lo ve solo esa persona en sus reservas.
-export async function guardarEnlace(f: FormData) {
-  const q = await admin("Reservas", "editar");
-  const id = uuid(f, "id");
-  await exigirDuenoDe(q, "reservas", id);
-  const enlace = texto(f, "enlace", 300);
-  if (enlace && !/^https:\/\/\S+$/.test(enlace)) volver(ruta(f), "El enlace tiene que empezar por https://");
-  const { error } = await q.db.from("reservas").update({ enlace_video: enlace || null }).eq("id", id);
-  volver(ruta(f), error ? "No se ha podido guardar el enlace" : enlace ? "Enlace guardado" : "Enlace quitado");
 }

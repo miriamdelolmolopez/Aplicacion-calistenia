@@ -6,6 +6,7 @@ import { uuid, volver } from "@/lib/volver";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { estaCongelado } from "@/lib/congelados";
 import { enSoloLectura } from "@/lib/como";
+import { alOcurrir } from "@/lib/reglas";
 import { avisarAdminCancelacion, avisarAdminReserva, avisarCancelacionAlumno, avisarReserva } from "@/lib/avisos";
 import { avanzar, plazaLibre } from "@/lib/reglas-clase";
 
@@ -46,6 +47,7 @@ export async function reservar(f: FormData) {
   after(async () => {
     await avisarReserva(q.id, sesion);
     await avisarAdminReserva(q.id, sesion);
+    await alOcurrir(q.id, "reserva");
   });
   volver(vuelta, q.t("Plaza reservada", "Spot booked"));
 }
@@ -61,6 +63,7 @@ export async function cancelar(f: FormData) {
     await avisarCancelacionAlumno(q.id, sesion, devuelta);
     await avisarAdminCancelacion(q.id, sesion, devuelta);
     await plazaLibre(sesion);
+    await alOcurrir(q.id, "cancelacion");
   });
   volver(vuelta, devuelta ? q.t("Cancelada. Crédito devuelto", "Cancelled. Credit returned") : q.t("Cancelada. La clase cuenta", "Cancelled. The class counts"));
 }
