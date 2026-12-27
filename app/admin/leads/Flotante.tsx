@@ -75,6 +75,7 @@ export default function Flotante({
       className={estilos.flotante}
       style={{ top: posicion.arriba, bottom: posicion.abajo, left: posicion.izquierda, width: ancho, maxHeight: Math.min(520, posicion.alto) }}
       role="dialog"
+      data-flotante
       aria-label={etiqueta}
       onMouseDown={() => {
         dentro.current = true;

@@ -5,6 +5,8 @@ import { useEffect } from "react";
 export default function CierraDesplegables() {
   useEffect(() => {
     const cierra = (e: MouseEvent) => {
+      // Las listas flotantes (tipo de lead, etiquetas…) se dibujan fuera, pero son parte de lo que está abierto.
+      if ((e.target as Element).closest?.("[data-flotante]")) return;
       document.querySelectorAll<HTMLDetailsElement>("details.mn[open], details.mas2[open], details.capsula[open], details.elegir[open]").forEach((d) => {
         if (!d.contains(e.target as Node)) d.open = false;
       });
