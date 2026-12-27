@@ -6,6 +6,9 @@ import Link from "next/link";
 import { clave, diaLargo, hoy } from "@/lib/dia";
 import { VALORACIONES } from "@/lib/valoraciones";
 import { Fila, Lista, Pestanas } from "../ui";
+import { Boton } from "../Cliente";
+import { guardarDias } from "./acciones";
+import { onlinePendienteDePago } from "@/lib/pendientePago";
 
 export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
   const q = await yo();
@@ -16,10 +19,13 @@ export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
   if (!q.online) redirect("/inicio");
   if (q.planOnline === "bloqueado") return <><h1>{t("Entreno", "Training")}</h1><p className="nota-acceso">{aviso(q.planOnline, q.en)}</p></>;
   const db = createAdminClient();
-  const [{ data: rutinas }, { data: entrenos }] = await Promise.all([
+  const [{ data: rutinas }, { data: entrenos }, { data: perfil }, sinPagar] = await Promise.all([
     db.from("rutinas").select("id, nombre, rutina_sesiones(id, nombre, orden, archivada, rutina_items(id))").eq("user_id", q.id).eq("estado", "publicada").order("publicada_en", { ascending: false }),
     db.from("entrenos").select("id, nombre_sesion, estado, empezado_en, terminado_en, duracion_seg, resumen").eq("user_id", q.id).in("estado", ["en_curso", "terminado"]).order("empezado_en", { ascending: false }).limit(100),
+    db.from("profiles").select("dias_entreno").eq("id", q.id).maybeSingle(),
+    onlinePendienteDePago(q.id),
   ]);
+  const misDias = new Set((perfil?.dias_entreno as number[] | null) ?? []);
   // Un entreno recién terminado hay que valorarlo antes de seguir.
   // eslint-disable-next-line react-hooks/purity
   const sinValorar = entrenos?.find((e) => e.estado === "terminado" && !(e.resumen as { valoracion?: string } | null)?.valoracion && Date.now() - Date.parse(e.terminado_en) < 864e5);
@@ -45,6 +51,7 @@ export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
     <>
       <h1>{t("Entreno", "Training")}</h1>
       {aviso(q.planOnline, q.en) && <p className="nota-acceso">{aviso(q.planOnline, q.en)}</p>}
+      {sinPagar && <p className="nota-acceso">{t("Tu tarifa online está pendiente de pago. En cuanto se confirme, podrás empezar los entrenamientos.", "Your online plan is awaiting payment. You can start your workouts as soon as it is confirmed.")}</p>}
       <Pestanas actual={historial ? "h" : "m"} items={[["m", t("Mis entrenamientos", "My workouts"), "/rutina"], ["h", t("Historial", "History"), "/rutina?v=historial"]]} />
       {abierto && <Lista><Fila t={t("Tienes un entreno a medias", "Workout in progress")} s={abierto.nombre_sesion} href={`/entreno/${abierto.id}`} /></Lista>}
       {historial && (
@@ -73,7 +80,16 @@ export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
       ) : historial ? (
         <Lista vacio={t("Todavía no has terminado ningún entreno", "No workouts yet")}>{hechos.map(fila)}</Lista>
       ) : (
-        (rutinas?.length ? rutinas : [null]).map((r) =>
+        <>
+        <form action={guardarDias} className="tarj">
+          <b>{t("Qué días quieres entrenar", "Which days you want to train")}</b>
+          <div className="dias-entreno">
+            {(q.en ? "MTWTFSS" : "LMXJVSD").split("").map((l, i) => <label key={i}><input type="checkbox" name="dia" value={i + 1} defaultChecked={misDias.has(i + 1)} /><span>{l}</span></label>)}
+          </div>
+          <p><small className="gris">{t("Esos días te avisaremos por la mañana de que toca entrenar.", "On those days we will remind you in the morning.")}</small></p>
+          <Boton clase="b s">{t("Guardar", "Save")}</Boton>
+        </form>
+        {(rutinas?.length ? rutinas : [null]).map((r) =>
           r === null ? <Lista key="x" vacio={t("Todavía no tienes rutina", "No routine yet")} /> : (
             <div key={r.id}>
               <h2>{r.nombre}</h2>
@@ -82,7 +98,8 @@ export default async function Entreno({ searchParams }: PageProps<"/rutina">) {
               </Lista>
             </div>
           ),
-        )
+        )}
+        </>
       )}
     </>
   );

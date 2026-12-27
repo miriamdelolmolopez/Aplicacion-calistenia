@@ -181,6 +181,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
         dentro = (
           <>
             <CrearRutina persona={id} modelos={(modelos ?? []).map((m) => ({ id: m.id as string, nombre: m.nombre as string, etiquetas: (m.etiquetas as string[] | null) ?? [] }))} />
+            <p><small>Días en los que quiere entrenar: <b>{await db.from("profiles").select("dias_entreno").eq("id", id).maybeSingle().then(({ data }) => ((data?.dias_entreno as number[] | null) ?? []).map((d) => ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][d - 1]).join(", ") || "sin elegir")}</b></small></p>
             <h2>Activas</h2>
             <Lista vacio="Sin rutina activa">{(suyas ?? []).filter((r) => r.estado === "publicada").map(fila)}</Lista>
             {otras.length > 0 && <details><summary>Borradores y antiguas ({otras.length})</summary><Lista>{otras.map(fila)}</Lista></details>}
