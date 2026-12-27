@@ -99,8 +99,8 @@ main{position:relative}
 
 /* Ordenador: menú lateral a la izquierda y contenido más ancho. */
 @media (min-width:600px){
-  body{padding-left:180px}
-  .menu{top:0;bottom:0;left:0;transform:none;width:180px;max-width:none;flex-direction:column;justify-content:flex-start;gap:2px;padding:20px 10px;border-top:0;border-right:1px solid var(--ln)}
+  body{padding-left:204px}
+  .menu{top:0;bottom:0;left:0;transform:none;width:204px;max-width:none;flex-direction:column;justify-content:flex-start;gap:2px;padding:20px 10px;border-top:0;border-right:1px solid var(--ln)}
   .menu a{flex:none;display:flex;align-items:center;gap:12px;padding:11px 14px;font-size:14px;text-align:left;border-radius:10px}
   .menu a:hover{background:var(--fo)}
   .menu a[aria-current]{background:var(--az2)}

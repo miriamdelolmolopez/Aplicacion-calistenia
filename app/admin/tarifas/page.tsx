@@ -11,13 +11,13 @@ import CabTarifas from "./Cab";
 export default async function Servicios() {
   const { db } = await admin("Tarifas");
   const [{ data }, { data: cred }, { data: discs }] = await Promise.all([
-    db.from("tipos_bono").select("id, nombre, validez_dias, precio_centimos, activo, servicio, servicio2, bloque").eq("activo", true).neq("requiere_pago", false).order("orden").order("precio_centimos"),
+    db.from("tipos_bono").select("id, nombre, validez_dias, precio_centimos, activo, servicio, servicio2, bloque").eq("activo", true).not("nombre", "like", "Regalo · %").not("nombre", "like", "Prueba gratuita · %").order("orden").order("precio_centimos"),
     db.from("tarifa_creditos").select("tarifa_id, disciplina_id, creditos"),
     db.from("disciplinas").select("id, nombre"),
   ]);
   const nombre = new Map((discs ?? []).map((d) => [d.id as string, d.nombre as string]));
   const resumen = (id: string) => (cred ?? []).filter((c) => c.tarifa_id === id).map((c) => `${c.creditos} ${c.disciplina_id ? nombre.get(c.disciplina_id) : "libres"}`).join(" + ");
-  const { data: apagadas } = await db.from("tipos_bono").select("id, nombre").eq("activo", false).neq("requiere_pago", false).order("nombre");
+  const { data: apagadas } = await db.from("tipos_bono").select("id, nombre").eq("activo", false).not("nombre", "like", "Regalo · %").not("nombre", "like", "Prueba gratuita · %").order("nombre");
   const fila = (s: NonNullable<typeof data>[number]) => (
     <Tarjeta key={s.id} href={`/admin/tarifas/${s.id}`} t={s.nombre} s={`${euro(s.precio_centimos)} · ${s.servicio === "online" ? "Sin reservas" : (resumen(s.id) || "Sin créditos puestos") + (s.servicio2 === "online" ? " + plan online" : "")}`}>
       <Link href={`/admin/tarifas/${s.id}`}>Editar</Link>
