@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import Apuntados from "./Apuntados";
+import { apuntadosDe } from "@/lib/apuntados";
 import { nombreVisible } from "@/lib/regalos";
 import { recuperables } from "@/lib/recuperar";
 import { porVenir } from "@/lib/porVenir";
@@ -39,6 +41,7 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
     db.from("sesiones_clase").select("*, tipos_clase(*)").in("id", clases.map((c) => c.id)),
     db.from("lista_espera").select("*").eq("user_id", q.id),
   ]);
+  const apuntados = await apuntadosDe(clases.map((c) => c.id));
   // Los enlaces de videollamada de mis reservas.
   const { data: conEnlace } = await db.from("clase_enlaces").select("sesion_id, enlace").in("sesion_id", clases.filter((c) => c.mi_reserva).map((c) => c.id));
   const enlaces = new Map((conEnlace ?? []).map((x) => [x.sesion_id as string, x.enlace as string]));
@@ -94,7 +97,7 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
     } else acc = boton(apuntarEspera, t("Lista de espera", "Waiting list"), "b s");
     // Las online enseñan además la hora de donde vive la persona.
     if (online.has(c.id) && zona && zona !== "Europe/Madrid") info += ` · Online · ${t("tu hora", "your time")} ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: zona }).format(empieza)}`;
-    return <Fila key={c.id} t={`${hora(c.empieza_en)} · ${c.tipo}`} s={(conDia ? diaLargo(c.empieza_en, q.en) + " · " : "") + info} d={<span className="acc">{acc}</span>} />;
+    return <Fila key={c.id} t={`${hora(c.empieza_en)} · ${c.tipo}`} s={<>{(conDia ? diaLargo(c.empieza_en, q.en) + " · " : "") + info}<Apuntados gente={apuntados.get(c.id) ?? []} /></>} d={<span className="acc">{acc}</span>} />;
   }
 
   const cabecera = (

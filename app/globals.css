@@ -713,3 +713,4 @@ main>h1:not(:first-child):not(.atras+h1)+.tabs{background:none;margin:0 0 14px;p
 .enlace-texto{background:none;border:0;padding:0;font:inherit;color:var(--az);text-decoration:underline;cursor:pointer}
 button.doc-legal{width:100%;font:inherit;font-weight:600;cursor:pointer;text-align:left}
 .casilla{display:flex;gap:10px;align-items:flex-start;margin:14px 0 6px;text-align:left}.casilla input{width:20px;height:20px;flex:none;margin:2px 0 0}
+.apuntados{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}.apuntados button{background:none;border:0;padding:0;margin:0;cursor:pointer;border-radius:50%;line-height:0}.apuntados button[aria-pressed=true]{outline:2px solid var(--az)}.apuntados .cara{width:28px;height:28px;font-size:11px;line-height:1}.apuntados b{font-size:13px;margin-left:4px}

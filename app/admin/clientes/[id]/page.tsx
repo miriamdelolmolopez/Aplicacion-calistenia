@@ -238,7 +238,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
           </div>
         );
       })}
-      <details className="capsula"><summary>+ Añadir pago</summary>
+      <details className="capsula"><summary>+ Añadir tarifa o pago</summary>
         <form action={nuevoPago} className="tarj">{oculto}<CamposTarifa tarifas={tarifas} hoy={hoy()} descuentos={await descuentosActivos()} huecos={await huecosFijos()} marcados={await huecosDe(id)} /><Boton clase="b ancho">Guardar</Boton></form>
       </details>
       <Fechas desde={desdeP} hasta={hastaP} ocultos={{ v: "pagos" }} quitar={`/admin/clientes/${id}?v=pagos`} />
