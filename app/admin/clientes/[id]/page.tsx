@@ -95,6 +95,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
           });
         })}
         {(!bonos.length || bonos.some((b) => b.servicio === "online")) && <Lista vacio="Sin tarifa">{bonos.filter((b) => b.servicio === "online").map((b) => <Fila key={b.id} href={`/admin/clientes/${id}?v=pagos`} t={b.tipos_bono?.nombre} s={(b.estado === "en_cola" && b.activo_desde && Date.parse(b.activo_desde) > Date.now() ? `Empieza el ${fecha(b.activo_desde)} · ` : "") + desc(b)} />)}</Lista>}
+        <Link className="b" href={`/admin/clientes/${id}?v=pagos&nueva=1`} style={{ display: "inline-block", margin: "4px 0 12px" }}>{bonos.length ? "+ Añadir otra tarifa" : "+ Añadir tarifa"}</Link>
         <h2>Notas privadas (lesiones, etc.)</h2>
         <details className="capsula"><summary>+ Nota nueva</summary>
           <form action={ponerNota} className="linea" style={{ marginBottom: 10 }}>{oculto}<input className="in" name="texto" placeholder="Escribe la nota" aria-label="Nueva nota" required /><Boton clase="b s">Guardar</Boton></form>
@@ -238,7 +239,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
           </div>
         );
       })}
-      <details className="capsula"><summary>+ Añadir tarifa o pago</summary>
+      <details className="capsula" open={sp.nueva === "1"}><summary>+ Añadir tarifa o pago</summary>
         <form action={nuevoPago} className="tarj">{oculto}<CamposTarifa tarifas={tarifas} hoy={hoy()} descuentos={await descuentosActivos()} huecos={await huecosFijos()} marcados={await huecosDe(id)} /><Boton clase="b ancho">Guardar</Boton></form>
       </details>
       <Fechas desde={desdeP} hasta={hastaP} ocultos={{ v: "pagos" }} quitar={`/admin/clientes/${id}?v=pagos`} />
@@ -270,11 +271,12 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
     cuerpo = (
       <>
         <h2>Qué tiene</h2>
-        {bonos.length === 0 && <Lista vacio="Sin tarifa. Añádela en Pagos." />}
+        {bonos.length === 0 && <Lista vacio="Sin tarifa" />}
         {bonos.map((b) => (
           <Bono key={b.id} persona={id} b={{ id: b.id, nombre: b.tipos_bono?.nombre ?? "Tarifa", resumen: desc(b), tipo: b.tipo_bono_id, desde: b.activo_desde ? clave(b.activo_desde) : "", hasta: b.caduca_en ? clave(b.caduca_en) : "", quedan: b.clases_restantes + (futuras.get(b.id) ?? 0), online: b.servicio === "online", pools: (pools.get(b.id) ?? []).map((p) => ({ ...p, quedan: p.quedan + (futuras.get(`${b.id}|${p.clave}`) ?? 0) })) }}
             tarifas={lista.some((t) => t.id === b.tipo_bono_id) ? lista : [{ id: b.tipo_bono_id, nombre: b.tipos_bono?.nombre ?? "Actual", online: b.servicio === "online" }, ...lista]} />
         ))}
+        <Link className="b" href={`/admin/clientes/${id}?v=pagos&nueva=1`} style={{ display: "inline-block", margin: "4px 0 12px" }}>{bonos.length ? "+ Añadir otra tarifa" : "+ Añadir tarifa"}</Link>
         <h2>Ubicación</h2>
         <form action={guardarUbicacion}>{oculto}<span className="in-l"><select name="ubicacion_id" defaultValue={miCentro} aria-label="Ubicación"><option value="">Sin ubicación</option>{(await ubicacionesActivas()).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select></span><Boton clase="b s">Guardar</Boton></form>
         <h2>Textos legales aceptados</h2>

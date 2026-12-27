@@ -72,14 +72,16 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
         <Boton clase={clase} confirma={confirma}>{texto}</Boton>
       </form>
     );
-    let info = libres ? `${libres} ${libres === 1 ? t("plaza libre", "spot left") : t("plazas libres", "spots left")}` : t("Completa", "Full") + (c.hay_espera ? ` · ${c.hay_espera} ${t("en espera", "waiting")}` : "");
+    let info = libres ? t(`Quedan ${libres} de ${c.plazas} plazas`, `${libres} of ${c.plazas} spots left`) : t(`Completa (${c.plazas} plazas)`, `Full (${c.plazas} spots)`) + (c.hay_espera ? ` · ${c.hay_espera} ${t("en espera", "waiting")}` : "");
     let acc: React.ReactNode = null;
     const enlace = c.mi_reserva ? enlaces.get(c.id) : undefined;
     if (c.estado !== "programada") return <Fila key={c.id} t={`${hora(c.empieza_en)} · ${c.tipo}`} s={conDia ? diaLargo(c.empieza_en, q.en) : ""} d={<span className="pill mal">{t("Cancelada", "Cancelled")}</span>} />;
     if (empieza <= ahora) info = t("Ya ha empezado", "Already started");
     else if (c.mi_reserva) {
       const tarde = ahora > limite;
+      const quedan = info;
       info = tarde ? t("Apuntado/a · si cancelas ahora, la clase cuenta", "Booked · cancelling now still counts") : t("Apuntado/a · cancela gratis hasta ", "Booked · free cancel until ") + `${diaLargo(new Date(limite).toISOString(), q.en)}, ${hora(new Date(limite).toISOString())}`;
+      info = `${quedan} · ${info}`;
       acc = <>{enlace && <a className="b s" href={enlace} target="_blank" rel="noreferrer">{t("Videollamada", "Video call")}</a>}{boton(cancelar, t("Cancelar", "Cancel"), "b x", tarde ? t("Fuera de plazo: la clase te va a contar. ¿Cancelar?", "Too late: the class will still count. Cancel?") : t("¿Cancelar la reserva?", "Cancel booking?"))}</>;
     } else if (miTurno) {
       info = t("Hay plaza para ti · acepta antes de las ", "Your turn · accept before ") + hora(ofrecida);
