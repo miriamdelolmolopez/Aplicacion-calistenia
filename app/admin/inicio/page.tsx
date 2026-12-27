@@ -89,8 +89,12 @@ export default async function InicioGestion() {
           </Lista>
         </>
       )}
-      {verClientes && <Agenda titulo="Cumpleaños" citas={cumples} hoy={dia} hasta={mas(dia, 30)} vacio="Ningún cumpleaños en los próximos 30 días" />}
-      {verClientes && <Agenda titulo="Bonos a caducar" citas={caducan} hoy={dia} hasta={mas(dia, 30)} vacio="Ningún bono caduca en los próximos 30 días" />}
+      {verClientes && (
+        <div className="ag-dos">
+          <div><Agenda titulo="Cumpleaños" citas={cumples} hoy={dia} hasta={mas(dia, 30)} vacio="Ningún cumpleaños en los próximos 30 días" /></div>
+          <div><Agenda titulo="Bonos a caducar" citas={caducan} hoy={dia} hasta={mas(dia, 30)} vacio="Ningún bono caduca en los próximos 30 días" /></div>
+        </div>
+      )}
       {verPagos && (
         <>
           <h2>Pagos pendientes{pagos.length ? ` · ${pagos.length} · ${euro(total)}` : ""}</h2>

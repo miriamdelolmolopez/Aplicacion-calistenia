@@ -18,7 +18,7 @@ const ORDENES: Record<string, [string, (a: Fila, b: Fila) => number]> = {
 const limpio = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // Se filtra mientras se escribe, sin botón de buscar.
-export default function Tabla({ filas, servicios, ubicaciones }: { filas: FilaCliente[]; servicios: string[]; ubicaciones: { id: string; nombre: string }[] }) {
+export default function Tabla({ antes, filas, servicios, ubicaciones }: { antes?: React.ReactNode; filas: FilaCliente[]; servicios: string[]; ubicaciones: { id: string; nombre: string }[] }) {
   const [q, setQ] = useState("");
   const [abierto, setAbierto] = useState(false);
   const [tipo, setTipo] = useState("");
@@ -35,6 +35,7 @@ export default function Tabla({ filas, servicios, ubicaciones }: { filas: FilaCl
   return (
     <>
       <div className="linea herramientas">
+        {antes}
         <input className="in" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" aria-label="Buscar" />
         <button type="button" className="b s" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>Filtros{n ? ` (${n})` : ""}</button>
         <select className="in" style={{ flex: "0 0 auto", width: "auto" }} value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar">{Object.entries(ORDENES).map(([v, [t]]) => <option key={v} value={v}>{t}</option>)}</select>

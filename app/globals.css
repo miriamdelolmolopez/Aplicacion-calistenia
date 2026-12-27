@@ -661,3 +661,20 @@ main>a.atras:not(:has(+h1)){margin-bottom:14px;padding-bottom:14px;border-bottom
 /* «+ Añadir pago» y similares: cerrados son solo el botón; al abrir, el formulario va en una tarjeta blanca. */
 main details.capsula[open]{background:var(--bl);border:1px solid var(--ln);border-radius:14px;padding:12px}
 .rejilla{background:var(--bl)}
+/* Cumpleaños y bonos: en ordenador, uno al lado del otro y más pequeños. */
+@media (min-width:900px){.ag-dos{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.ag-dos .tarj{max-width:none;padding:10px}.ag-dos .ag-rejilla button{min-height:30px;font-size:12px}.ag-dos .ag-rejilla i{display:inline;margin-left:3px}.ag-dos .lista{max-height:250px;overflow-y:auto}.ag-dos .ag-modo .b{padding:3px 10px;font-size:12px}}
+/* Botones redondos de Leads y Clientes. */
+.paneles{display:flex;gap:8px;position:relative;flex:none}
+.redondo{width:40px;height:40px;border-radius:50%;border:1px solid var(--gr);color:var(--gr);display:grid;place-items:center;flex:none}
+.redondo[aria-expanded=true]{background:var(--az2);border-color:var(--az);color:var(--az)}
+.redondo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.panel{position:absolute;top:48px;left:0;z-index:20;background:var(--bl);border:1px solid var(--ln);border-radius:16px;box-shadow:0 12px 32px #0002;padding:14px;max-height:70vh;overflow:auto;text-align:left}
+.panel-cal{width:min(330px,calc(100vw - 32px))}.panel-cal .dia{min-height:38px;display:grid;place-content:center;border-radius:10px;font-size:13px}.panel-cal .dia.hay{background:var(--az2);color:var(--az);font-weight:700}.panel-cal .dia.hoy{box-shadow:inset 0 0 0 1px var(--az)}.panel-cal .dia i{display:block;font-style:normal;font-size:10px}
+.panel-graf{width:min(720px,calc(100vw - 32px));display:grid;gap:22px}
+@media (min-width:900px){.panel-graf{grid-template-columns:1fr 1fr}}
+.panel-graf h3{font-size:15px;margin-bottom:2px}.panel-graf section{min-width:0}
+.g-meses{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin-top:8px;text-align:center}.g-meses small{font-size:10px;display:block}.g-meses span{display:flex;align-items:flex-end;justify-content:center;height:90px}.g-meses i{display:block;width:70%;max-width:22px;min-height:2px;background:var(--az);border-radius:4px 4px 0 0}
+.g-filas{display:grid;gap:8px;margin-top:8px}.g-filas>div{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;font-size:13px}.g-filas>div>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g-filas>div>span:nth-child(2){height:10px;border-radius:99px;background:var(--fo)}.g-filas i{display:block;height:10px;border-radius:99px;background:var(--az)}.g-filas b{text-align:right}
+.linea.herramientas{flex-wrap:wrap}.linea.herramientas input{min-width:140px}
+.g-cifra{display:block;font-size:24px;color:var(--az)}
+.g-nota{grid-column:1/-1;font-size:13px;color:var(--gr)}

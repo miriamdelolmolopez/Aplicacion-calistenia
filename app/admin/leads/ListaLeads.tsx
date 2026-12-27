@@ -39,7 +39,7 @@ const META: Record<ColId, { titulo: string; descripcion: string; filtro: "opcion
 };
 
 // Lista de leads: buscador arriba y, en cada columna, un menú (como en Notion) para ver qué es, editar sus opciones, filtrar y ordenar.
-export default function ListaLeads({ leads, estados, etiquetas, tipos, origenes, tarifas }: { leads: Lead[]; estados: EstadoLead[]; etiquetas: ItemColor[]; tipos: ItemColor[]; origenes: ItemColor[]; tarifas: TarifaLead[] }) {
+export default function ListaLeads({ antes, leads, estados, etiquetas, tipos, origenes, tarifas }: { antes?: React.ReactNode; leads: Lead[]; estados: EstadoLead[]; etiquetas: ItemColor[]; tipos: ItemColor[]; origenes: ItemColor[]; tarifas: TarifaLead[] }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtros, setFiltros] = useState<Partial<Record<ColId, FiltroOpciones>>>({});
   const [textos, setTextos] = useState<{ nombre: string; telefono: string }>({ nombre: "", telefono: "" });
@@ -173,6 +173,7 @@ export default function ListaLeads({ leads, estados, etiquetas, tipos, origenes,
   return (
     <>
       <div className={estilos.barra}>
+        {antes}
         <div className={estilos.buscador}>
           <Icono nombre="lupa" tamano={18} />
           <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por nombre o teléfono…" aria-label="Buscar leads" />
