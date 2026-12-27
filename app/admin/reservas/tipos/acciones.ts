@@ -8,6 +8,12 @@ import { leerAjustes } from "@/lib/config-reservas";
 
 const AQUI = "/admin/reservas/tipos";
 
+// ¿Hay otras clases que usen este mismo apartado de créditos?
+async function comparten(db: Awaited<ReturnType<typeof admin>>["db"], disciplina: string, menos: string) {
+  const { count } = await db.from("tipos_clase").select("id", { count: "exact", head: true }).eq("disciplina_id", disciplina).neq("id", menos);
+  return !!count;
+}
+
 export async function guardarTipo(f: FormData) {
   const { db } = await admin("Reservas", "editar");
   const id = texto(f, "id") ? uuid(f, "id") : null;
@@ -34,7 +40,8 @@ export async function guardarTipo(f: FormData) {
     const { data: t } = await db.from("tipos_clase").select("disciplina_id").eq("id", id).single();
     const { error } = await db.from("tipos_clase").update(v).eq("id", id);
     if (error) volver(vuelta, error.code === "23505" ? "Ya hay uno con ese nombre" : "No se ha podido guardar");
-    if (t?.disciplina_id) await db.from("disciplinas").update({ nombre }).eq("id", t.disciplina_id);
+    // Solo si el apartado de créditos es suyo: el de «Pino» lo comparten varias clases y no cambia de nombre.
+    if (t?.disciplina_id && !(await comparten(db, t.disciplina_id, id))) await db.from("disciplinas").update({ nombre }).eq("id", t.disciplina_id);
   } else {
     // Cada tipo de reserva lleva su propio apartado de créditos.
     const { data: d, error: e1 } = await db.from("disciplinas").insert({ nombre }).select("id").single();
@@ -64,10 +71,11 @@ export async function eliminarTipo(f: FormData) {
   const { db } = await admin("Reservas", "editar");
   const id = uuid(f, "id");
   const { data: t } = await db.from("tipos_clase").select("disciplina_id").eq("id", id).single();
+  const suya = t?.disciplina_id && !(await comparten(db, t.disciplina_id, id)) ? (t.disciplina_id as string) : null;
   const [{ count: clases }, { count: plant }, { count: tarifas }] = await Promise.all([
     db.from("sesiones_clase").select("id", { count: "exact", head: true }).eq("tipo_id", id),
     db.from("plantilla_clases").select("id", { count: "exact", head: true }).eq("tipo_id", id),
-    t?.disciplina_id ? db.from("tarifa_creditos").select("tarifa_id", { count: "exact", head: true }).eq("disciplina_id", t.disciplina_id) : Promise.resolve({ count: 0 }),
+    suya ? db.from("tarifa_creditos").select("tarifa_id", { count: "exact", head: true }).eq("disciplina_id", suya) : Promise.resolve({ count: 0 }),
   ]);
   if (clases) volver(AQUI, "Tiene clases publicadas o pasadas: no se puede eliminar para no perder el historial");
   if (plant) volver(AQUI, "Está en una plantilla de horario: quítalo de ahí primero");
@@ -75,7 +83,7 @@ export async function eliminarTipo(f: FormData) {
   const cual = await nombreDe("tipos_clase", id);
   const { error } = await db.from("tipos_clase").delete().eq("id", id);
   if (error) volver(AQUI, "No se ha podido eliminar");
-  if (t?.disciplina_id) await db.from("disciplinas").delete().eq("id", t.disciplina_id);
+  if (suya) await db.from("disciplinas").delete().eq("id", suya);
   await anotar("Eliminó un tipo de reserva", { detalle: cual });
   volver(AQUI, "Eliminado");
 }

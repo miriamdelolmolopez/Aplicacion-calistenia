@@ -56,7 +56,8 @@ async function guardar(f: FormData) {
     // Con clases de grupo y 1 a 1 a la vez, la tarifa cuenta como de grupo y vale para las dos.
     servicio = elegidos.some((t) => t.servicio === "grupal") ? "grupal" : "individual";
     if (bloque === "bono" && fijo) {
-      for (const t of elegidos) { const n = entero(f, "c_" + t.disciplina_id, 0, 100) ?? 0; if (n > 0) creditos.push({ disciplina_id: t.disciplina_id, creditos: n }); }
+      // Varias clases pueden compartir créditos (las tres de pino): se apuntan una sola vez.
+      for (const d of new Set(elegidos.map((t) => t.disciplina_id as string | null))) { const n = entero(f, "c_" + d, 0, 100) ?? 0; if (n > 0) creditos.push({ disciplina_id: d, creditos: n }); }
       if (!creditos.length) volver(vuelta, "Pon los créditos de cada tipo marcado, aunque sea 1");
     } else {
       const n = entero(f, bloque === "suelta" ? "c_suelta" : "c_libre", 0, 100) ?? 0;
@@ -66,8 +67,13 @@ async function guardar(f: FormData) {
   }
   const total = creditos.reduce((n, c) => n + c.creditos, 0);
   const modalidad = !conReservas ? null : bloque === "suelta" ? "suelta" : fijo ? "fijo" : "flexible";
+  // Si es toda de una sola cosa (pino o calistenia), se apunta: así se puede tener a la vez un bono de cada.
+  const deQue = new Set(creditos.some((c) => c.disciplina_id === null) ? elegidos.map((t) => t.disciplina_id as string | null) : creditos.map((c) => c.disciplina_id));
+  const unica = deQue.size === 1 ? [...deQue][0] : null;
+  const suNombre = unica ? String((await db.from("disciplinas").select("nombre").eq("id", unica).maybeSingle()).data?.nombre ?? "").toLowerCase() : "";
+  const disciplina = suNombre === "pino" || suNombre === "calistenia" ? suNombre : null;
   const v = {
-    disciplina: null, modalidad, bloque, nombre, nombre_en: null, servicio, precio_centimos: precio, descripcion: texto(f, "descripcion", 600) || null,
+    disciplina, modalidad, bloque, nombre, nombre_en: null, servicio, precio_centimos: precio, descripcion: texto(f, "descripcion", 600) || null,
     clases: Math.max(1, total), validez_dias: suscripcion ? ((fijoPeriodo?.periodo ?? periodo) === "semanas" ? cada * 7 : Math.round(cada * 30.5) + 1) : (entero(f, conReservas ? "validez_dias" : "validez_online", 1, 1095) ?? 30), tipos_clase_permitidos: null,
     facturacion, facturacion_cada: suscripcion ? cada : null, facturacion_periodo: suscripcion ? (fijoPeriodo?.periodo ?? periodo) : null,
     renovacion_meses: suscripcion && texto(f, "dura") ? (texto(f, "dura") === "otra" ? (entero(f, "dura_meses", 1, 120) ?? null) : (entero(f, "dura", 1, 120) ?? null)) : null, num_pagos: numPagos,
@@ -107,8 +113,11 @@ export default async function Tarifa({ params }: { params: Promise<{ id: string 
   if (!nuevo && !s) notFound();
   const tiene = new Map((cred ?? []).map((c) => [c.disciplina_id as string | null, c.creditos as number]));
   const libre = tiene.has(null);
+  // La casilla de créditos sale una vez por cada cosa; las clases que la comparten no la repiten.
+  const primera = new Map<string, string>();
   const marcado = (t: { id: string; disciplina_id: string | null }) => (libre ? !(acceso ?? []).length || (acceso ?? []).some((a) => a.tipo_id === t.id) : t.disciplina_id != null && tiene.has(t.disciplina_id));
   const grupos = (await tiposServicio()).map(({ clave: k, nombre: nom }) => [nom, (tipos ?? []).filter((t) => (t.servicio_tipo ?? (t.servicio === "individual" ? "personal_presencial" : "grupal_presencial")) === k)] as const);
+  for (const [, lista] of grupos) for (const t of lista) if (!primera.has(String(t.disciplina_id))) primera.set(String(t.disciplina_id), t.id);
   return (
     <>
       <Atras href="/admin/tarifas" t="Tarifas" />
@@ -194,7 +203,7 @@ export default async function Tarifa({ params }: { params: Promise<{ id: string 
                     {lista.map((t) => (
                       <div className="tipo-fila" key={t.id}>
                         <label className="onoff"><input type="checkbox" name={"t_" + t.id} defaultChecked={marcado(t)} /><i /> {t.nombre}</label>
-                        <input className="cn" type="number" name={"c_" + t.disciplina_id} min={0} defaultValue={tiene.get(t.disciplina_id) ?? ""} placeholder="Créditos" aria-label={`Créditos de ${t.nombre}`} />
+                        {primera.get(String(t.disciplina_id)) === t.id && <input className="cn" type="number" name={"c_" + t.disciplina_id} min={0} defaultValue={tiene.get(t.disciplina_id) ?? ""} placeholder="Créditos" aria-label={`Créditos de ${t.nombre}`} />}
                       </div>
                     ))}
                     {!lista.length && <p><small className="gris">Todavía no hay ninguna clase de este tipo. <Link href="/admin/reservas/tipos">Créala en Reservas</Link></small></p>}
