@@ -107,11 +107,11 @@ export async function guardarMiembro(f: FormData) {
     if (ya && ya.rol !== "coach") volver(vuelta, "Ese correo ya tiene cuenta de cliente: usa otro");
   }
   const marcados = uuids(f, "rol_ids");
-  const elegidos = (roles ?? []).filter((r) => (esAdministrador ? (actual!.rol_ids as string[]) : marcados).includes(r.id as string) && r.id !== superId);
+  const elegidos = (roles ?? []).filter((r) => marcados.includes(r.id as string) && r.id !== superId);
   const base = combinar(elegidos.map((r) => r.permisos));
   const puesto: Permisos = limpiarPermisos(leerMatriz(f));
   const propios = !esSuper && !esAdministrador && SECCIONES.some((s) => puesto[s] !== base[s]);
-  const todos = esSuper || esAdministrador || f.has("todos_clientes");
+  const todos = esSuper || f.has("todos_clientes");
   const datos = {
     nombre, email, telefono: texto(f, "telefono", 30), rol_ids: esSuper ? [superId!] : elegidos.map((r) => r.id as string),
     accesos: propios ? puesto : null, solo_asignados: !esSuper && !esAdministrador && f.has("solo_asignados"), todos_clientes: todos, clientes: todos ? [] : uuids(f, "clientes"),

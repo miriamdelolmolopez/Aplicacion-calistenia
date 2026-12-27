@@ -1,4 +1,4 @@
-import Ordenable from "../../../Ordenar";
+import Tabla from "../Tabla";
 import Link from "next/link";
 import { admin } from "@/lib/yo";
 import { Boton } from "../../../Cliente";
@@ -21,13 +21,12 @@ export default async function Ubicaciones() {
       <CabEquipo actual="ubicaciones" />
       <p className="crear"><Link className="b" href="/admin/equipo/ubicaciones/nueva">+ Crear</Link></p>
       {(centros ?? []).length === 0 && <p className="gris">Todavía no hay ubicaciones.</p>}
-      <Ordenable cabecera={<div className="cab te te5"><span>Ubicación</span><span>Teléfono / Contacto</span><span>Equipo</span><span>Clientes activos</span><span>Estado</span></div>} buscar="ubicación" clase="" nombres={["A → Z", "Z → A"]}>
-      {(centros ?? []).map((c) => {
+      <Tabla clase="te5" buscar="ubicación" columnas={["Ubicación", "Teléfono / Contacto", "Equipo", "Clientes activos", "Estado"]} filas={(centros ?? []).map((c) => {
         const equipo = (enlaces ?? []).filter((e) => e.centro_id === c.id).map((e) => (miembros ?? []).find((m) => m.id === e.miembro_id)?.nombre as string).filter(Boolean);
         const n = (clientes ?? []).filter((x) => activos.has(x.user_id as string) && (x.todos || (x.centros as string[]).includes(c.id as string))).length;
         const href = `/admin/equipo/ubicaciones/${c.id}`;
-        return (
-          <div className="te te5 pers" data-busca="" key={c.id as string}>
+        return { id: c.id as string, claves: [c.nombre as string, (c.telefono as string) || "", equipo.length, n, c.activo ? "Activa" : "Desactivada"], fila: (
+          <div className="te te5 pers">
             <Link href={href}><b>{c.nombre as string}</b><small>{c.tipo === "online" ? "Online" : [c.direccion, c.poblacion].filter(Boolean).join(", ") || "Sin dirección"}</small></Link>
             <span>{(c.telefono as string) || "—"}<small>{c.email as string}</small></span>
             <span><Avatares nombres={equipo} uno="miembro" varios="miembros" /></span>
@@ -38,9 +37,8 @@ export default async function Ubicaciones() {
               <form action={activarUbicacion}><input type="hidden" name="id" value={c.id as string} /><Boton clase="">{c.activo ? "Desactivar" : "Activar"}</Boton></form>
             </div></details>
           </div>
-        );
-      })}
-      </Ordenable>
+        ) };
+      })} />
     </>
   );
 }

@@ -1,3 +1,5 @@
+import Lista from "../../page";
+import Link from "next/link";
 import Ventana from "../../Ventana";
 import { notFound } from "next/navigation";
 import { admin } from "@/lib/yo";
@@ -24,6 +26,8 @@ export default async function Miembro({ params }: { params: Promise<{ id: string
   const { data: cuenta } = m ? await db.from("profiles").select("rol").ilike("email", m.email as string).maybeSingle() : { data: null };
   const esAdministrador = !esSuper && cuenta?.rol === "admin";
   return (
+    <>
+    <Lista />
     <Ventana cerrar="/admin/equipo" titulo={m ? `Editar ${m.nombre}` : "Miembro nuevo"}>
       <FormMiembro esSuper={esSuper} esAdministrador={esAdministrador}
         m={m ? { id: m.id as string, nombre: m.nombre as string, email: m.email as string, telefono: m.telefono as string, rol_ids: m.rol_ids as string[], accesos: m.accesos as Permisos | null, centros: (enlaces ?? []).map((e) => e.centro_id as string), clientes: m.clientes as string[], todos_clientes: !!m.todos_clientes, solo_asignados: !!m.solo_asignados, da_clases: !!perfil?.es_coach } : null}
@@ -32,5 +36,6 @@ export default async function Miembro({ params }: { params: Promise<{ id: string
         clientes={(clientes ?? []).map((c) => ({ id: c.id as string, nombre: (c.nombre as string) || (c.email as string), centros: ((donde ?? []).find((d) => d.user_id === c.id)?.centros as string[] | undefined) ?? [] }))} />
       {m && !esSuper && !esAdministrador && <form action={borrarMiembro} style={{ marginTop: 10 }}><input type="hidden" name="id" value={m.id as string} /><Boton clase="b x ancho" confirma="¿Eliminar a esta persona del equipo?">Eliminar</Boton></form>}
     </Ventana>
+    </>
   );
 }

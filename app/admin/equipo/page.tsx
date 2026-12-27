@@ -1,4 +1,4 @@
-import Ordenable from "../../Ordenar";
+import Tabla from "./Tabla";
 import Link from "next/link";
 import { admin } from "@/lib/yo";
 import Avatar from "../../Avatar";
@@ -33,19 +33,18 @@ export default async function Miembros() {
     <>
       <CabEquipo actual="miembros" />
       <p className="crear"><Link className="b" href="/admin/equipo/miembros/nuevo">+ Crear</Link></p>
-      <Ordenable cabecera={<div className="cab te te5"><span>Miembro</span><span>Roles</span><span>Ubicaciones asignadas</span><span>Clientes asignados</span><span>Estado</span></div>} buscar="miembro" clase="" nombres={["A → Z", "Z → A"]}>
-      {(miembros ?? []).map((m) => {
+      <Tabla clase="te5" buscar="miembro" columnas={["Miembro", "Roles", "Ubicaciones asignadas", "Clientes asignados", "Estado"]} filas={(miembros ?? []).map((m) => {
         const suyos = (roles ?? []).filter((r) => (m.rol_ids as string[]).includes(r.id as string));
         const esSuper = suyos.some((r) => esFijo(r.permisos));
         const esAdministrador = !esSuper && conTodo.has(String(m.email).toLowerCase());
         const ids = (enlaces ?? []).filter((e) => e.miembro_id === m.id).map((e) => e.centro_id as string);
         const lugares = esSuper ? ["Todas"] : (centros ?? []).filter((c) => ids.includes(c.id as string)).map((c) => c.nombre as string);
         const asignados = (clientes ?? []).filter((c) =>
-          esSuper || esAdministrador ? true : m.todos_clientes ? ((donde ?? []).find((d) => d.user_id === c.id)?.centros as string[] | undefined)?.some((x) => ids.includes(x)) : (m.clientes as string[]).includes(c.id as string));
+          esSuper || (esAdministrador && m.todos_clientes) ? true : m.todos_clientes ? ((donde ?? []).find((d) => d.user_id === c.id)?.centros as string[] | undefined)?.some((x) => ids.includes(x)) : (m.clientes as string[]).includes(c.id as string));
         const estado = !m.activo ? ["mal", "Desactivado"] : esSuper || entro.has(m.email as string) ? ["ok", "Activo"] : ["am", "Invitación pendiente"];
         const href = `/admin/equipo/miembros/${m.id}`;
-        return (
-          <div className="te te5 pers" data-busca="" key={m.id as string}>
+        return { id: m.id as string, claves: [m.nombre as string, suyos.map((r) => r.nombre as string).join(" "), lugares.join(" "), asignados.length, estado[1], m.email as string], fila: (
+          <div className="te te5 pers">
             <Link href={href} className="quien"><Avatar nombre={m.nombre as string} /><span><b>{m.nombre as string}</b><small>{m.email as string}</small></span></Link>
             <span>{suyos.map((r) => <span className="pill" key={r.id as string}>{r.nombre as string}</span>)}</span>
             <span>{lugares.length ? lugares.map((l) => <span className="pill n" key={l}>{l}</span>) : <small>—</small>}</span>
@@ -61,9 +60,8 @@ export default async function Miembros() {
               )}
             </div></details>
           </div>
-        );
-      })}
-      </Ordenable>
+        ) };
+      })} />
     </>
   );
 }

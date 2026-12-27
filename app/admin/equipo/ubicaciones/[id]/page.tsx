@@ -1,3 +1,5 @@
+import Lista from "../page";
+import Link from "next/link";
 import Ventana from "../../Ventana";
 import { notFound } from "next/navigation";
 import { admin } from "@/lib/yo";
@@ -21,10 +23,12 @@ export default async function Ubicacion({ params }: { params: Promise<{ id: stri
   const clases = new Set((c?.tipos_clase as string[] | undefined) ?? []);
   const s = (k: string) => (c?.[k] as string | undefined) ?? "";
   return (
+    <>
+    <Lista />
     <Ventana cerrar="/admin/equipo/ubicaciones" titulo={c ? `Editar ${c.nombre}` : "Ubicación nueva"}>
       <form action={guardarUbicacion} className="tarifa-form">
         {c && <input type="hidden" name="id" value={c.id as string} />}
-        <Campo n="nombre" t="Nombre" v={s("nombre")} req />
+        <Campo n="nombre" t="Nombre de la ubicación *" v={s("nombre")} req />
         <div className="radios">Tipo
           <label><input type="radio" name="tipo" value="presencial" defaultChecked={s("tipo") !== "online"} /> Presencial / local físico</label>
           <label><input type="radio" name="tipo" value="online" defaultChecked={s("tipo") === "online"} /> Virtual / online</label>
@@ -36,9 +40,10 @@ export default async function Ubicacion({ params }: { params: Promise<{ id: stri
         {c && <label className="onoff"><input type="checkbox" name="activo" defaultChecked={c.activo as boolean} /><i /> Activa</label>}
         <Elegir n="miembros" t="Miembros del equipo" opciones={(miembros ?? []).map((m) => ({ id: m.id as string, nombre: m.nombre as string }))} elegidas={[...suyos]} />
         <Elegir n="tipos_clase" t="Tipos de clase" opciones={(tipos ?? []).map((t) => ({ id: t.id as string, nombre: t.nombre as string }))} elegidas={[...clases]} />
-        <Boton clase="b ancho">Guardar</Boton>
+        <div className="botones"><Boton clase="b">Guardar</Boton><Link className="b x" href="/admin/equipo/ubicaciones" scroll={false}>Cancelar</Link></div>
       </form>
       {c && <form action={borrarUbicacion} style={{ marginTop: 10 }}><input type="hidden" name="id" value={c.id as string} /><Boton clase="b x ancho" confirma="¿Eliminar esta ubicación? Los clientes que la tenían se quedan sin ella.">Eliminar</Boton></form>}
     </Ventana>
+    </>
   );
 }
