@@ -13,7 +13,7 @@ export default function InvitaPush({ en, persona }: { en: boolean; persona: stri
   const [error, setError] = useState(false);
   useEffect(() => {
     if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
-    Promise.resolve().then(() => setVer(Notification.permission === "default" && !localStorage.getItem(clave)));
+    Promise.resolve().then(() => setVer(Notification.permission === "default" && !(Date.now() - Number(localStorage.getItem(clave) ?? 0) < 3 * 864e5)));
   }, [clave]);
   if (!ver || (ruta !== "/inicio" && ruta !== "/admin/inicio")) return null;
   const activar = async () => {
@@ -31,7 +31,7 @@ export default function InvitaPush({ en, persona }: { en: boolean; persona: stri
       {error && <small role="alert">{en ? "Could not turn them on. Try again." : "No se han podido activar. Inténtalo de nuevo."}</small>}
       <div>
         <button type="button" className="b s" onClick={activar}>{en ? "Turn on" : "Activar"}</button>
-        <button type="button" className="b x" onClick={() => { localStorage.setItem(clave, "1"); setVer(false); }}>{en ? "Not now" : "Ahora no"}</button>
+        <button type="button" className="b x" onClick={() => { localStorage.setItem(clave, String(Date.now())); setVer(false); }}>{en ? "Not now" : "Ahora no"}</button>
       </div>
     </div>
   );

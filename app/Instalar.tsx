@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 
 // Cómo añadir CalisCoach a la pantalla de inicio. Sale solo en el móvil, mientras no esté añadida:
-// «Más tarde» la vuelve a enseñar a los 3 días y «Ya lo he hecho» no la enseña más en ese móvil.
+// «Más tarde» la vuelve a enseñar a los 3 días y «Ya lo he hecho» a los 30 si se sigue entrando desde el navegador.
+// Abierta desde el icono, no sale más.
 const ESPERA = 3 * 864e5;
 
 export function Pasos({ en, inicial }: { en: boolean; inicial: "iphone" | "android" }) {
@@ -43,9 +44,9 @@ export default function Instalar({ en, persona }: { en: boolean; persona: string
   useEffect(() => {
     try {
       const instalada = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-      if (instalada) return localStorage.setItem(CLAVE, "hecho");
+      if (instalada) return localStorage.setItem(CLAVE, "instalada");
       const g = localStorage.getItem(CLAVE);
-      if (g === "hecho" || (g && Date.now() - Number(g) < ESPERA)) return;
+      if (g === "instalada" || (g && Date.now() - Number(g) < ESPERA)) return;
       const ua = navigator.userAgent;
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (/iPhone|iPad|iPod/.test(ua)) setMovil("iphone");
@@ -66,7 +67,7 @@ export default function Instalar({ en, persona }: { en: boolean; persona: string
         <h2>{en ? "Add CalisCoach to your home screen" : "Añade CalisCoach a tu pantalla de inicio"}</h2>
         <Pasos en={en} inicial={movil} />
         <p>{en ? "Then open it from that icon: it is also how you can get notifications." : "Después ábrela desde ese icono: así además podrás recibir los avisos en el móvil."}</p>
-        <button type="button" className="b ancho" onClick={() => cerrar("hecho")}>{en ? "I have done it" : "Ya lo he hecho"}</button>
+        <button type="button" className="b ancho" onClick={() => cerrar(String(Date.now() + 27 * 864e5))}>{en ? "I have done it" : "Ya lo he hecho"}</button>
         <button type="button" className="b x ancho" onClick={() => cerrar(String(Date.now()))}>{en ? "Later" : "Más tarde"}</button>
       </div>
     </div>

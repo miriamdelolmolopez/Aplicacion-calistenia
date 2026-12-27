@@ -20,12 +20,16 @@ async function guardar(f: FormData) {
   if (!q) redirect("/entrar?error=cuenta");
   if (await enSoloLectura()) volver("/datos", q.t("Solo lectura", "Read only"));
   const db = createAdminClient();
-  const d = leerDatos(f);
+  // Si solo se le pedía lo que faltaba, se guardan esas respuestas y no se toca lo demás.
+  const leido = leerDatos(f);
+  const d = q.faltan.length ? Object.fromEntries(Object.entries(leido).filter(([k]) => f.has(k === "como_conocio" ? "conocio_visto" : k))) : leido;
   const { error } = await db.from("profiles").update(d).eq("id", q.id);
   if (error) volver("/datos", q.t("No se ha podido guardar", "Could not save"));
-  if (!q.completo) {
-    await darPrueba(q.id);
-    after(() => alOcurrir(q.id, "alta"));
+  if (!q.completo || q.faltan.length) {
+    if (!q.completo) {
+      await darPrueba(q.id);
+      after(() => alOcurrir(q.id, "alta"));
+    }
     // Para que aparezcan ya el menú y los avisos.
     revalidatePath("/", "layout");
     redirect("/inicio");
@@ -47,6 +51,7 @@ export default async function MisDatos() {
   const { t } = q;
   const db = createAdminClient();
   const { data } = await db.from("profiles").select(COLUMNAS).eq("id", q.id).single();
+  if (q.faltan.length) return <Alta id={q.id} datos={(data ?? {}) as Datos} foto={null} inicial="" accion={guardar} solo={q.faltan} />;
   if (!q.completo && !q.esAdmin && !q.equipo) {
     const foto = q.foto ? (await db.storage.from("avatares").createSignedUrl(q.foto, 3600)).data?.signedUrl ?? null : null;
     return <Alta id={q.id} datos={(data ?? {}) as Datos} foto={foto} inicial={(q.nombre[0] ?? "·").toUpperCase()} accion={guardar} />;

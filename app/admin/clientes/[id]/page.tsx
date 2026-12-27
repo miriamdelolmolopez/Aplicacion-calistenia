@@ -66,6 +66,11 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
   const hechas = (total: number, quedan: number, k: string) => Math.max(0, total - quedan - (futuras.get(k) ?? 0));
   const desc = (b: (typeof bonos)[number]) => (b.servicio === "online" ? "Online" : (pools.get(b.id)?.length ? pools.get(b.id)!.map((p) => `${p.nombre}: ${hechas(p.total, p.quedan, `${b.id}|${p.clave}`)} de ${p.total} realizadas · quedan ${p.total - hechas(p.total, p.quedan, `${b.id}|${p.clave}`)}`).join(" · ") : `${hechas(b.clases_total, b.clases_restantes, b.id)} de ${b.clases_total} realizadas · quedan ${b.clases_total - hechas(b.clases_total, b.clases_restantes, b.id)}`) + (futuras.get(b.id) ? ` (${futuras.get(b.id)} reservada${futuras.get(b.id) === 1 ? "" : "s"})` : "")) + (b.caduca_en ? ` · hasta el ${fecha(b.caduca_en)}` : "") + (b.estado === "en_cola" ? " · en espera" : "");
 
+  // «Del 19 nov al 18 dic»: desde cuándo hasta cuándo tiene la tarifa.
+  const periodo = (b: (typeof bonos)[number]) => b.activo_desde
+    ? (b.caduca_en ? `Del ${fecha(b.activo_desde)} al ${fecha(b.caduca_en)}` : `Desde el ${fecha(b.activo_desde)} · sin fecha de fin`)
+    : (b.caduca_en ? `Hasta el ${fecha(b.caduca_en)}` : "Sin fecha de fin");
+
   let cuerpo: React.ReactNode = null;
 
   if (v === "inicio") {
@@ -88,7 +93,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
                 <span>
                   <b>{b.tipos_bono?.nombre ?? "Tarifa"}{c.n ? ` · ${c.n}` : ""}</b>
                   <small>{usadas - perdidas} {usadas - perdidas === 1 ? "hecha" : "hechas"}{perdidas ? ` · ${perdidas} perdida${perdidas === 1 ? "" : "s"}` : ""}{reservadas ? ` · ${reservadas} reservada${reservadas === 1 ? "" : "s"}` : ""} · {libres} por reservar</small>
-                  <small>{b.estado === "en_cola" ? "En espera" : ""}{b.estado === "en_cola" && b.caduca_en ? " · " : ""}{b.caduca_en ? `Hasta el ${fecha(b.caduca_en)}` : "Sin fecha de fin"}</small>
+                  <small>{b.estado === "en_cola" ? "En espera" : ""}{b.estado === "en_cola" ? " · " : ""}{periodo(b)}</small>
                 </span>
               </Link>
             );
@@ -135,7 +140,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
       const titulo = b.estado === "en_cola" ? "Siguiente, en espera" : "Tarifa actual";
       const bolsa = pools.get(b.id);
       return (bolsa?.length ? bolsa.map((p) => ({ k: `${b.id}|${p.clave}`, t: `${nombre} · ${p.nombre}`, total: p.total, quedan: p.quedan })) : [{ k: b.id, t: nombre, total: b.clases_total, quedan: b.clases_restantes }])
-        .map((x) => ({ ...x, titulo, lleva: hechas(x.total, x.quedan, x.k), reservadas: futuras.get(x.k) ?? 0 }));
+        .map((x) => ({ ...x, titulo, periodo: periodo(b), lleva: hechas(x.total, x.quedan, x.k), reservadas: futuras.get(x.k) ?? 0 }));
     });
     cuerpo = (
       <>
@@ -143,11 +148,12 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
           <div className="tarj" key={c.k}>
             <small>{c.titulo}</small>
             <b style={{ display: "block" }}>{c.t}</b>
+            <small style={{ display: "block" }}>{c.periodo}</small>
             Lleva {c.lleva} de {c.total} reservas · le quedan {c.total - c.lleva}{c.reservadas ? ` (${c.reservadas} ya reservada${c.reservadas === 1 ? "" : "s"})` : ""}
             <div className="barra"><i style={{ width: `${(c.lleva / Math.max(1, c.total)) * 100}%` }} /></div>
           </div>
         ))}
-        <ReservasCliente persona={id} filas={filas} hoy={hoy()} tarifas={[...bonos].sort((a, b) => ["activo", "en_cola", "agotado"].indexOf(a.estado) - ["activo", "en_cola", "agotado"].indexOf(b.estado)).map((b) => ({ id: b.id, nombre: (b.tipos_bono?.nombre ?? "Tarifa") + (b.estado === "en_cola" ? " (en espera)" : "") }))} />
+        <ReservasCliente persona={id} filas={filas} hoy={hoy()} tarifas={[...bonos].sort((a, b) => ["activo", "en_cola", "agotado"].indexOf(a.estado) - ["activo", "en_cola", "agotado"].indexOf(b.estado)).map((b) => ({ id: b.id, nombre: (b.tipos_bono?.nombre ?? "Tarifa") + (b.estado === "en_cola" ? " (en espera)" : ""), desde: b.activo_desde ? clave(b.activo_desde) : "", hasta: b.caduca_en ? clave(b.caduca_en) : "" }))} />
       </>
     );
   }

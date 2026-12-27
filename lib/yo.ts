@@ -9,6 +9,8 @@ import { porFirmar } from "@/lib/firmas";
 import { usoImagen } from "@/lib/imagen";
 import { estadoDe } from "@/lib/acceso";
 import { hoy } from "@/lib/dia";
+import { enSoloLectura } from "@/lib/como";
+import { COLUMNAS_ALTA, queFalta, type Pantalla } from "@/lib/faltan";
 
 export type T = (es: string, en: string) => string;
 
@@ -34,6 +36,12 @@ export const quien = cache(async () => {
   const { data: pendientes } = await db.from("pagos").select("bono_id, vence_en, creado_en").eq("user_id", id).eq("estado", "pendiente");
   const plazos = (pendientes ?? []).map((x) => ({ bono_id: x.bono_id as string | null, vence_en: (x.vence_en as string | null) ?? String(x.creado_en).slice(0, 10) }));
   const ahora = new Date();
+  // A quien ya estaba dentro y le faltan datos nuevos se le piden, solo las pantallas que necesite.
+  let faltan: Pantalla[] = [];
+  if (p.datos_completos && p.rol !== "admin" && p.rol !== "coach" && !gestion && !(await enSoloLectura())) {
+    const { data: ficha } = await db.from("profiles").select(COLUMNAS_ALTA).eq("id", id).maybeSingle();
+    if (ficha) faltan = queFalta(ficha as unknown as Record<string, unknown>);
+  }
   const conReservas = estadoDe(false, bonos ?? [], plazos, ahora, hoy());
   let planOnline = estadoDe(true, bonos ?? [], plazos, ahora, hoy());
   // El plan online puede venir también por otra vía (regalo, combo): manda lo que diga la base de datos.
@@ -48,6 +56,7 @@ export const quien = cache(async () => {
     esAdmin: p.rol === "admin",
     // Alumnado con textos legales sin firmar (nuevos o cambiados).
     faltaFirmar: p.rol !== "admin" && p.rol !== "coach" && ((await porFirmar(id)).length > 0 || (await usoImagen(id)) === null),
+    faltan,
     equipo,
     gestion,
     reservas: conReservas !== "no" || !!futuras,
@@ -63,6 +72,7 @@ export async function yo() {
   const q = await quien();
   if (!q) redirect("/entrar?error=cuenta"); // sin sesión, o cuenta archivada
   if (q.faltaFirmar) redirect("/firmar");
+  if (q.faltan.length) redirect("/datos");
   return q;
 }
 

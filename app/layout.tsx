@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const q = await quien();
   const deEquipo = !!q && q.gestion;
   // Durante el alta no hay menú ni campana: solo la pantalla que toca.
-  const enAlta = !!q && !deEquipo && !q.completo;
+  const enAlta = !!q && !deEquipo && (!q.completo || q.faltan.length > 0);
   const menu: [string, string, string, ("pc" | "movil")?][] = !q || enAlta ? [] : deEquipo
     ? ([["/admin/inicio", "Inicio", "casa"], ["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj", "pc"], ["/admin/informes", "Informes", "graf", "pc"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/automatizaciones", "Automatizaciones", "rayo", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || texto === "Inicio" || puede(q, texto as Seccion))
     : [
@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         {menu.length > 0 && <Menu items={menu} numeros={numeros} destinos={{ "/admin/reservas": "/admin/reservas?v=historial" }} />}
         <Suspense><Aviso /></Suspense>
-        {q && (deEquipo || (q.completo && !q.faltaFirmar)) && <Instalar en={q.en} persona={q.id} />}
+        {q && (deEquipo || (q.completo && !q.faltaFirmar && !q.faltan.length)) && <Instalar en={q.en} persona={q.id} />}
         <CierraDesplegables />
         {pendientes.length > 0 && <Vistos pendientes={pendientes} />}
       </body>

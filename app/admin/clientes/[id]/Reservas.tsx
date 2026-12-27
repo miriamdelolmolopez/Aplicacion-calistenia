@@ -19,7 +19,7 @@ const MES = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", t
 const DIA = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const fechaDe = (dia: string) => new Date(dia + "T12:00:00Z");
 
-export default function Reservas({ persona, filas, tarifas, hoy }: { persona: string; filas: ReservaFila[]; tarifas: { id: string; nombre: string }[]; hoy: string }) {
+export default function Reservas({ persona, filas, tarifas, hoy }: { persona: string; filas: ReservaFila[]; tarifas: { id: string; nombre: string; desde: string; hasta: string }[]; hoy: string }) {
   const [abierta, setAbierta] = useState<"proximas" | "anuladas" | "canceladas" | null>(null);
   const [vista, setVista] = useState<"lista" | "cal">("lista");
   const [tarifa, setTarifa] = useState(tarifas[0]?.id ?? "");
@@ -64,9 +64,20 @@ export default function Reservas({ persona, filas, tarifas, hoy }: { persona: st
     </div>
   );
 
-  const [a, m] = mes.split("-").map(Number);
+  // Con «Tarifa actual» el calendario solo existe entre su inicio y su fin: fuera no se ve ningún día.
+  const rango = tarifas.find((t) => t.id === tarifa);
+  const inicio = rango?.desde ?? "";
+  const fin = rango?.hasta ?? "";
+  const dentro = (d: string) => (!inicio || d >= inicio) && (!fin || d <= fin);
+  const primero = inicio.slice(0, 7);
+  const ultimo = fin.slice(0, 7);
+  const enMes = primero && mes < primero ? primero : ultimo && mes > ultimo ? ultimo : mes;
+  const [a, m] = enMes.split("-").map(Number);
   const huecos = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
   const dias = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  const celdas = [...Array<string>(huecos).fill(""), ...Array.from({ length: dias }, (_, i) => `${enMes}-${String(i + 1).padStart(2, "0")}`)].map((d) => (d && dentro(d) ? d : ""));
+  // Las semanas que quedan enteras en blanco no ocupan sitio.
+  const casillas = Array.from({ length: Math.ceil(celdas.length / 7) }, (_, i) => celdas.slice(i * 7, i * 7 + 7)).filter((semana) => semana.some(Boolean)).flat();
   const mover = (n: number) => { setMes(new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7)); setElegido(""); };
   const delDia = (d: string) => deTarifa.filter((x) => x.dia === d);
 
@@ -108,26 +119,25 @@ export default function Reservas({ persona, filas, tarifas, hoy }: { persona: st
         <>
           {tarjetas}
           <div className="flechas">
-            <button type="button" className="b s" aria-label="Mes anterior" onClick={() => mover(-1)}>‹</button>
-            <b className="mayus">{MES.format(fechaDe(mes + "-01"))}</b>
-            <button type="button" className="b s" aria-label="Mes siguiente" onClick={() => mover(1)}>›</button>
+            <button type="button" className="b s" aria-label="Mes anterior" disabled={!!primero && enMes <= primero} onClick={() => mover(-1)}>‹</button>
+            <b className="mayus">{MES.format(fechaDe(enMes + "-01"))}</b>
+            <button type="button" className="b s" aria-label="Mes siguiente" disabled={!!ultimo && enMes >= ultimo} onClick={() => mover(1)}>›</button>
           </div>
           <div className="mes cal">
             {["L", "M", "X", "J", "V", "S", "D"].map((d) => <span key={d} className="gris">{d}</span>)}
-            {Array.from({ length: huecos }, (_, i) => <span key={"h" + i} />)}
-            {Array.from({ length: dias }, (_, i) => {
-              const d = `${mes}-${String(i + 1).padStart(2, "0")}`;
+            {casillas.map((d, i) => {
+              if (!d) return <span key={"h" + i} />;
               const suyas = delDia(d);
               return (
                 <button type="button" key={d} disabled={!suyas.length} aria-pressed={elegido === d} className={d === hoy ? "hoy" : ""} onClick={() => setElegido(elegido === d ? "" : d)}>
-                  {i + 1}
+                  {Number(d.slice(8))}
                   <span className="puntos">{suyas.map((x) => <i key={x.id} className={"p-" + x.estado + (x.estado === "proxima" || x.estado === "asistio" ? "" : " equis")} title={ESTADOS[x.estado][0]} />)}</span>
                 </button>
               );
             })}
           </div>
           <div className="leyenda">{(Object.keys(ESTADOS) as (keyof typeof ESTADOS)[]).map((k) => <span key={k}><i className={"p-" + k + (k === "proxima" || k === "asistio" ? "" : " equis")} />{ESTADOS[k][0]}</span>)}</div>
-          {elegido && (
+          {elegido && dentro(elegido) && (
             <>
               <h2 className="mayus">{DIA.format(fechaDe(elegido))}</h2>
               <div className="lista">{delDia(elegido).map((x) => linea(x))}</div>
