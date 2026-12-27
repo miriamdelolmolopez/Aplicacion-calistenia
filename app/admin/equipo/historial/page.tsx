@@ -11,12 +11,14 @@ export default async function Historial({ searchParams }: PageProps<"/admin/equi
   const autor = typeof sp.quien === "string" && /^[0-9a-f-]{36}$/i.test(sp.quien) ? sp.quien : "";
   const desde = dia(sp.desde);
   const hasta = dia(sp.hasta);
-  let consulta = db.from("registro_cambios").select("*").order("creado_en", { ascending: false }).limit(200);
+  // Aquí solo sale lo que hace el equipo; lo que hacen los clientes está en Clientes → Historial.
+  const { data: equipo } = await db.from("profiles").select("id, nombre, email").in("rol", ["admin", "coach"]).order("nombre");
+  let consulta = db.from("registro_cambios").select("*").in("autor_id", (equipo ?? []).map((p) => p.id as string)).order("creado_en", { ascending: false }).limit(200);
   if (autor) consulta = consulta.eq("autor_id", autor);
   // Un día de margen en la consulta y luego se ajusta al día de Madrid.
   if (desde) consulta = consulta.gte("creado_en", new Date(Date.parse(desde) - 86400000).toISOString());
   if (hasta) consulta = consulta.lt("creado_en", new Date(Date.parse(hasta) + 2 * 86400000).toISOString());
-  const [{ data }, { data: equipo }] = await Promise.all([consulta, db.from("profiles").select("id, nombre, email").in("rol", ["admin", "coach"]).order("nombre")]);
+  const { data } = await consulta;
   const diaMadrid = (d: string) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
   const cambios = ((data ?? []) as Cambio[]).filter((c) => (!desde || diaMadrid(c.creado_en) >= desde) && (!hasta || diaMadrid(c.creado_en) <= hasta));
   return (

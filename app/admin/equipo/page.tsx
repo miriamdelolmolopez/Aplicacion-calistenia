@@ -5,7 +5,7 @@ import Avatar from "../../Avatar";
 import { Boton } from "../../Cliente";
 import CabEquipo from "./Cab";
 import Avatares from "./Avatares";
-import { esFijo } from "./permisos";
+import { colorDe, estiloRol, esFijo } from "./permisos";
 import { asegurarEquipo } from "./rolAdministrador";
 import { activarMiembro, reenviarInvitacion } from "./acciones";
 
@@ -46,7 +46,7 @@ export default async function Miembros() {
         return { id: m.id as string, claves: [m.nombre as string, suyos.map((r) => r.nombre as string).join(" "), lugares.join(" "), asignados.length, estado[1], m.email as string], fila: (
           <div className="te te5 pers">
             <Link href={href} className="quien"><Avatar nombre={m.nombre as string} /><span><b>{m.nombre as string}</b><small>{m.email as string}</small></span></Link>
-            <span>{suyos.map((r) => <span className="pill" key={r.id as string}>{r.nombre as string}</span>)}</span>
+            <span>{suyos.map((r) => <span className="pill" key={r.id as string} style={estiloRol(colorDe(r.permisos))}>{r.nombre as string}</span>)}</span>
             <span>{lugares.length ? lugares.map((l) => <span className="pill n" key={l}>{l}</span>) : <small>—</small>}</span>
             <span><Avatares nombres={asignados.map((c) => (c.nombre as string) || (c.email as string))} uno="alumno/a" varios="alumnos/as" /></span>
             <span><span className={`pill ${estado[0]}`}>{estado[1]}</span></span>

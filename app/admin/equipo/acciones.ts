@@ -7,7 +7,7 @@ import { texto, uuid, volver } from "@/lib/volver";
 import { invitar } from "@/lib/registro";
 import { enviarCorreo } from "@/lib/email";
 import { correoInvitacion } from "@/lib/plantillas-email";
-import { combinar, esFijo, limpiarPermisos, SECCIONES, type Permisos } from "./permisos";
+import { colorDe, combinar, esFijo, limpiarPermisos, SECCIONES, type Permisos } from "./permisos";
 
 const AQUI = "/admin/equipo";
 const refrescar = () => { revalidatePath("/admin/equipo", "layout"); revalidatePath("/admin/reservas"); };
@@ -19,12 +19,18 @@ export async function guardarRol(f: FormData) {
   const id = texto(f, "id") ? uuid(f, "id") : null;
   const vuelta = AQUI + "/roles/" + (id ?? "nuevo");
   const nombre = texto(f, "nombre", 60);
-  if (!nombre) volver(vuelta, "Ponle un nombre");
-  const permisos = limpiarPermisos({ ...leerMatriz(f), _clientes: f.has("solo_asignados") ? "asignados" : "todos" });
+  if (!nombre && !f.has("solo_color")) volver(vuelta, "Ponle un nombre");
+  const permisos = limpiarPermisos({ ...leerMatriz(f), _clientes: f.has("solo_asignados") ? "asignados" : "todos", _color: texto(f, "color", 7) });
   const v = { nombre, descripcion: texto(f, "descripcion", 200), permisos };
   if (id) {
     const { data: actual } = await db.from("equipo_roles").select("permisos").eq("id", id).eq("creado_por", yo).maybeSingle();
-    if (!actual || esFijo(actual.permisos)) volver(AQUI + "/roles", "El rol Superadmin no se puede cambiar");
+    if (!actual) volver(AQUI + "/roles", "No se ha encontrado");
+    // Del Superadmin solo se puede cambiar el color.
+    if (esFijo(actual!.permisos)) {
+      await db.from("equipo_roles").update({ permisos: { ...(actual!.permisos as object), _color: colorDe({ _color: texto(f, "color", 7) }) } }).eq("id", id).eq("creado_por", yo);
+      refrescar();
+      volver(AQUI + "/roles", "Color guardado");
+    }
     const { error } = await db.from("equipo_roles").update(v).eq("id", id).eq("creado_por", yo);
     if (error) volver(vuelta, "No se ha podido guardar");
   } else {
@@ -182,9 +188,6 @@ export async function guardarUbicacion(f: FormData) {
     ? await db.from("centros").update(v).eq("id", id).eq("creado_por", yo).select("id").single()
     : await db.from("centros").insert({ ...v, creado_por: yo }).select("id").single();
   if (error || !c) volver(vuelta, "No se ha podido guardar");
-  await db.from("centro_miembros").delete().eq("centro_id", c!.id);
-  const miembros = uuids(f, "miembros");
-  if (miembros.length) await db.from("centro_miembros").insert(miembros.map((m) => ({ centro_id: c!.id, miembro_id: m })));
   refrescar();
   await anotar(id ? "Cambió una ubicación" : "Creó una ubicación", { detalle: nombre });
   volver(AQUI + "/ubicaciones", "Guardado");

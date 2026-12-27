@@ -29,6 +29,7 @@ export default async function Clientes() {
     <>
       <h1>Clientes</h1>
       <Link className="b" href="/admin/clientes/nuevo" style={{ display: "inline-block", marginBottom: 12 }}>+ Cliente nuevo</Link>
+      <Link className="b x" href="/admin/clientes/historial" style={{ display: "inline-block", marginBottom: 12, marginLeft: 8 }}>Historial</Link>
       <Tabla filas={filas} servicios={servicios} ubicaciones={ubicaciones} />
     </>
   );

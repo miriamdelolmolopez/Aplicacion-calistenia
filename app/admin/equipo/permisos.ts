@@ -24,5 +24,12 @@ export const esFijo = (permisos: unknown) => !!(permisos as { _fijo?: unknown } 
 
 export function limpiarPermisos(x: unknown): Permisos {
   const d = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
-  return { ...Object.fromEntries(SECCIONES.map((s) => [s, d[s] === "ver" || d[s] === "editar" ? (d[s] as string) : "no"])), _clientes: d._clientes === "asignados" ? "asignados" : "todos" };
+  return { ...Object.fromEntries(SECCIONES.map((s) => [s, d[s] === "ver" || d[s] === "editar" ? (d[s] as string) : "no"])), _clientes: d._clientes === "asignados" ? "asignados" : "todos", ...(colorDe(d) ? { _color: colorDe(d) } : {}) };
 }
+
+// El color de cada rol se guarda junto a sus permisos.
+export function colorDe(permisos: unknown): string {
+  const c = (permisos as { _color?: unknown } | null)?._color;
+  return typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c : "";
+}
+export const estiloRol = (color: string) => (color ? { background: color + "26", color: `color-mix(in srgb, ${color} 60%, #000)` } : undefined);

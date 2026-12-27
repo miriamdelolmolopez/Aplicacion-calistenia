@@ -5,7 +5,7 @@ import { Boton } from "../../../Cliente";
 import CabEquipo from "../Cab";
 import Avatares from "../Avatares";
 import { borrarRol, duplicarRol } from "../acciones";
-import { esFijo, limpiarPermisos, SECCIONES } from "../permisos";
+import { colorDe, estiloRol, esFijo, limpiarPermisos, SECCIONES } from "../permisos";
 import { asegurarEquipo } from "../rolAdministrador";
 
 export default async function Roles() {
@@ -24,7 +24,7 @@ export default async function Roles() {
         const href = `/admin/equipo/roles/${r.id}`;
         return { id: r.id as string, claves: [r.nombre as string, con.length, (miembros ?? []).filter((m) => (m.rol_ids as string[]).includes(r.id as string)).length], fila: (
           <div className="te te3 pers">
-            <Link href={href}><b>{r.nombre as string}</b><small>{r.descripcion as string}</small></Link>
+            <Link href={href}><b><span className="pill rol" style={estiloRol(colorDe(r.permisos))}>{r.nombre as string}</span></b><small>{r.descripcion as string}</small></Link>
             <span>{con.length === SECCIONES.length ? <span className="pill">Todas las secciones</span> : <>{con.slice(0, 3).map((x) => <span className="pill" key={x}>{x}</span>)}{con.length > 3 && <span className="pill n">+{con.length - 3} más</span>}</>}{!fijo && <Link className="lapiz" href={href} aria-label={`Editar accesos de ${r.nombre}`}>✎</Link>}</span>
             <span><Avatares nombres={(miembros ?? []).filter((m) => (m.rol_ids as string[]).includes(r.id as string)).map((m) => m.nombre as string)} uno="miembro" varios="miembros" /></span>
             {fijo ? <span className="gris" title="No se puede cambiar">🔒</span> : <details className="mn"><summary aria-label="Opciones">⋮</summary><div>
