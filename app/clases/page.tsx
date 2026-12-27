@@ -108,22 +108,35 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
   );
 
   if (mias) {
+    // Mismos colores que en la ficha que ve el equipo.
+    const estados = {
+      proxima: [t("Reservada", "Booked"), ""],
+      asistio: [t("Asististe", "Attended"), "ok"],
+      novino: [t("No fuiste", "Missed"), "mal"],
+      cancelo: [t("Cancelada", "Cancelled"), "am"],
+      anulada: [t("Anulada", "Voided"), "n"],
+    } as const;
     const mes = typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : hoy().slice(0, 7);
-    const { data: pasadas } = await db.from("reservas").select("estado, asistencia, sesiones_clase!inner(empieza_en, tipos_clase(nombre))").eq("user_id", q.id)
-      .gte("sesiones_clase.empieza_en", mes + "-01T00:00:00+01:00").lt("sesiones_clase.empieza_en", new Date().toISOString());
-    const historial = ((pasadas ?? []) as unknown as { estado: string; asistencia: string | null; sesiones_clase: { empieza_en: string; tipos_clase: { nombre: string } } }[])
-      .filter((r) => clave(r.sesiones_clase.empieza_en).startsWith(mes) && r.estado !== "cancelada_clase")
-      .sort((a, b) => b.sesiones_clase.empieza_en.localeCompare(a.sesiones_clase.empieza_en));
-    const fue = (r: (typeof historial)[number]) => r.estado === "reservada" && r.asistencia !== "no_asistio";
-    // Lo que ya tiene reservado de ese mes y todavía no ha llegado: en azul.
-    const { data: futuras } = await db.from("reservas").select("sesiones_clase!inner(empieza_en, estado)").eq("user_id", q.id).eq("estado", "reservada")
-      .gte("sesiones_clase.empieza_en", new Date().toISOString()).eq("sesiones_clase.estado", "programada");
-    const marca = new Map<number, string>();
-    for (const r of (futuras ?? []) as unknown as { sesiones_clase: { empieza_en: string } }[]) {
-      const dia = clave(r.sesiones_clase.empieza_en);
-      if (dia.startsWith(mes)) marca.set(Number(dia.slice(8)), "res");
+    // Todas las reservas, también las anuladas: en el calendario hay un punto por cada una.
+    const { data: suyas } = await db.from("reservas").select("estado, asistencia, clase_devuelta, sesiones_clase!inner(empieza_en, estado, tipos_clase(nombre))").eq("user_id", q.id)
+      .gte("sesiones_clase.empieza_en", mes + "-01T00:00:00+01:00").limit(1000);
+    const delMes = ((suyas ?? []) as unknown as { estado: string; asistencia: string | null; clase_devuelta: boolean | null; sesiones_clase: { empieza_en: string; estado: string; tipos_clase: { nombre: string } } }[])
+      .filter((r) => clave(r.sesiones_clase.empieza_en).startsWith(mes))
+      .sort((a, b) => b.sesiones_clase.empieza_en.localeCompare(a.sesiones_clase.empieza_en))
+      .map((r) => {
+        const llegada = Date.parse(r.sesiones_clase.empieza_en) <= ahora;
+        const estado: keyof typeof estados = r.estado === "reservada" && r.sesiones_clase.estado === "programada"
+          ? (!llegada ? "proxima" : r.asistencia === "no_asistio" ? "novino" : "asistio")
+          : r.estado === "cancelada_clase" || r.sesiones_clase.estado !== "programada" || r.clase_devuelta ? "anulada" : "cancelo";
+        return { ...r, estado };
+      });
+    const puntos = new Map<number, (keyof typeof estados)[]>();
+    for (const r of [...delMes].reverse()) {
+      const d = Number(clave(r.sesiones_clase.empieza_en).slice(8));
+      puntos.set(d, [...(puntos.get(d) ?? []), r.estado]);
     }
-    for (const r of historial) marca.set(Number(clave(r.sesiones_clase.empieza_en).slice(8)), fue(r) ? "si" : "no");
+    const historial = delMes.filter((r) => r.estado !== "proxima");
+    const punto = (k: keyof typeof estados) => "p-" + k + (k === "proxima" || k === "asistio" ? "" : " equis");
     const [a, m] = mes.split("-").map(Number);
     const hueco = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
     const otro = (n: number) => new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
@@ -138,13 +151,18 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
           <b>{new Intl.DateTimeFormat(q.en ? "en-GB" : "es-ES", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(a, m - 1, 15)))}</b>
           <Link href={`/clases?v=mias&mes=${otro(1)}`}>›</Link>
         </div>
-        <div className="mes">
-          {(q.en ? "MTWTFSS" : "LMXJVSD").split("").map((l, i) => <span className="h" key={i}>{l}</span>)}
+        <div className="mes cal">
+          {(q.en ? "MTWTFSS" : "LMXJVSD").split("").map((l, i) => <span className="gris" key={i}>{l}</span>)}
           {Array.from({ length: hueco }, (_, i) => <span key={"h" + i} />)}
-          {Array.from({ length: new Date(Date.UTC(a, m, 0)).getUTCDate() }, (_, i) => <span key={i} className={marca.get(i + 1)}>{i + 1}</span>)}
+          {Array.from({ length: new Date(Date.UTC(a, m, 0)).getUTCDate() }, (_, i) => (
+            <span className="dia" key={i}>
+              {i + 1}
+              <span className="puntos">{(puntos.get(i + 1) ?? []).map((k, n) => <i key={n} className={punto(k)} title={estados[k][0]} />)}</span>
+            </span>
+          ))}
         </div>
-        <p><small>{t("Azul: reservada · Verde: fuiste · Rojo con ✕: cancelada, anulada o no fuiste", "Blue: booked · Green: attended · Red ✕: cancelled or missed")}</small></p>
-        <Lista>{historial.map((r, i) => <Fila key={i} t={r.sesiones_clase.tipos_clase.nombre} s={`${diaLargo(r.sesiones_clase.empieza_en, q.en)} · ${hora(r.sesiones_clase.empieza_en)}`} d={<span className={"pill " + (fue(r) ? "ok" : "mal")}>{fue(r) ? t("Asistió", "Attended") : t("No vino", "Missed")}</span>} />)}</Lista>
+        <div className="leyenda">{(Object.keys(estados) as (keyof typeof estados)[]).map((k) => <span key={k}><i className={punto(k)} />{estados[k][0]}</span>)}</div>
+        <Lista>{historial.map((r, i) => <Fila key={i} t={r.sesiones_clase.tipos_clase.nombre} s={`${diaLargo(r.sesiones_clase.empieza_en, q.en)} · ${hora(r.sesiones_clase.empieza_en)}`} d={<span className={"pill " + estados[r.estado][1]}>{estados[r.estado][0]}</span>} />)}</Lista>
       </>
     );
   }

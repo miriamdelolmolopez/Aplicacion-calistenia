@@ -703,7 +703,7 @@ main img,main video,main svg{max-width:100%}
 main input,main select,main textarea{min-width:0;max-width:100%}
 main .linea,main .cabsec{flex-wrap:wrap}
 .fila-guardar small{display:block;margin:4px 0 10px}.fila-guardar button{display:block}
-.mes span.res{background:var(--az);color:#fff;font-weight:700}
+.mes.cal .dia{min-height:42px;padding:6px 0 4px}.mes.cal .dia .puntos{flex-wrap:wrap;padding:0!important}
 .sel2>details.capsula:not([open]),.sel2>details.capsula:not([open])>summary{margin:0}
 /* La franja blanca del título es solo para el que abre la pantalla; a media página, el título va sin franja. */
 main>h1:not(:first-child):not(.atras+h1){background:none;border:0;margin:4px 0 14px;padding:0}
