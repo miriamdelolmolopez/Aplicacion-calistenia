@@ -422,3 +422,13 @@
 .botonSecundario {
   border-radius: 999px;
 }
+
+/* Píldoras pequeñas y centradas, también cuando van dentro de una columna. */
+.boton,
+.botonSecundario {
+  align-self: center;
+  justify-self: center;
+  width: fit-content;
+  max-width: 100%;
+  padding-inline: 22px;
+}

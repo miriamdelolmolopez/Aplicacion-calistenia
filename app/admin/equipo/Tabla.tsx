@@ -17,7 +17,7 @@ export default function Tabla({ clase, buscar, columnas, filas }: { clase: strin
   });
   return (
     <>
-      <input type="search" className="in" placeholder={`Buscar ${buscar}…`} aria-label={`Buscar ${buscar}`} style={{ marginBottom: 10, borderRadius: 99 }} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input type="search" className="in" placeholder={`Buscar ${buscar}…`} aria-label={`Buscar ${buscar}`} style={{ marginTop: 10, marginBottom: 10, borderRadius: 99 }} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className={"cab te " + clase}>
         {columnas.map((c, i) => (
           <button type="button" key={c} onClick={() => setOrden({ col: i, alReves: orden?.col === i ? !orden.alReves : false })}>{c} <span aria-hidden="true">{orden?.col === i ? (orden.alReves ? "↓" : "↑") : "↕"}</span></button>

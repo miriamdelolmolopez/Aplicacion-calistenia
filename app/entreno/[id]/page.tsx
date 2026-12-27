@@ -23,7 +23,9 @@ export default async function Entreno({ params }: PageProps<"/entreno/[id]">) {
     const videos = Object.fromEntries((ejs ?? []).flatMap((x) => (videosDe(x)[0] ? [[x.id, videosDe(x)[0].url]] : [])));
     // Lo que ha puesto Miriam para cada serie.
     const items = [...new Set(series.map((x) => x.item_id).filter(Boolean))] as string[];
-    const { data: filas } = await db.from("rutina_items").select("id, series_detalle").in("id", items);
+    const { data: filas } = await db.from("rutina_items").select("id, series_detalle, ejercicio_id, video_url").in("id", items);
+    // Si en la rutina se puso otro vídeo para ese ejercicio, manda ese.
+    for (const x of filas ?? []) if (x.video_url) videos[x.ejercicio_id as string] = x.video_url as string;
     const detalle = Object.fromEntries((filas ?? []).map((x) => [x.id, (x.series_detalle ?? []) as SerieDetalle[]]));
     return <Correr id={id} nombre={e.nombre_sesion} empezado={e.empezado_en} series={series} videos={videos} detalle={detalle} en={q.en} />;
   }

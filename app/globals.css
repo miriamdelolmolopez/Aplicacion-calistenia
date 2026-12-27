@@ -1,4 +1,4 @@
-:root{--az:#2563eb;--az2:#eef3ff;--tx:#17181a;--gr:#6b7280;--ln:#e8eaee;--fo:#f6f7f9;--bl:#fff;--ok:#15803d;--mal:#b91c1c}
+:root{--az:#2563eb;--az2:#eef3ff;--tx:#17181a;--gr:#6b7280;--ln:#e8eaee;--fo:#f4f5f7;--bl:#fff;--ok:#15803d;--mal:#b91c1c}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--tx);background:var(--fo);color-scheme:light}
 a{color:inherit;text-decoration:none}
@@ -6,7 +6,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}
 button:disabled{opacity:.5}
 :focus-visible{outline:2px solid var(--az);outline-offset:2px}
-main{max-width:560px;margin:0 auto;background:var(--bl);min-height:100dvh;padding:16px 16px 96px}
+main{max-width:560px;margin:0 auto;background:var(--fo);min-height:100dvh;padding:16px 16px 96px}
 h1{font-size:20px;margin-bottom:12px}
 h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gr);margin:18px 0 6px}
 p{margin:6px 0}
@@ -613,4 +613,31 @@ html[data-tema=oscuro] .nota-acceso{background:#3b3320;color:#f6e3b0}
 .lapiz{margin-left:4px;color:var(--gr)}
 .botones{margin-top:12px}
 .pill.rol{font-size:13px;margin-bottom:2px}.ficha-v .colores{border:0;padding:0;margin:0}
+.ed-video{display:grid;gap:3px;font-size:12px;color:var(--gr);text-align:left}.ed-video input{width:100%;min-width:0;margin:0;font-size:13px}
 .ficha-v form{display:flex;flex-direction:column;gap:14px}.ficha-v form>*,.ficha-v fieldset>*{margin-top:0;margin-bottom:0}.ficha-v .c>details,.ficha-v .c>span{margin-top:4px}.ficha-v h2{margin-top:6px}
+/* Botones píldora pequeños y centrados: ninguno ocupa todo el ancho. */
+.ancho,.b.ancho{display:block;width:fit-content;max-width:100%;margin:14px auto 0;padding:9px 22px;font-size:14px;align-self:center;justify-self:center}
+.pie .b,.pie .b.ancho{display:block;width:fit-content;margin:0 auto}
+/* Las casillas no se pegan a lo que tienen al lado. */
+label.c{margin-bottom:12px}
+.linea{gap:10px}
+.linea+.linea,.linea+label.c,.tarj+.tarj{margin-top:10px}
+
+/* Fondo gris clarito; título y pestañas en una franja blanca arriba. */
+.lista,.tarj,.capsula,.ed-panel{background:var(--bl)}
+main{--pt:16px;--px:16px}
+@media (min-width:600px){main{--pt:28px;--px:32px;border-right:0}}
+main>h1{font-size:17px;font-weight:600;background:var(--bl);margin:calc(-1 * var(--pt)) calc(-1 * var(--px)) 14px;padding:18px 104px 15px var(--px);border-bottom:1px solid var(--ln)}
+main>.atras~h1{margin-top:0}
+main>h1+.tabs{background:var(--bl);margin:-14px calc(-1 * var(--px)) 14px;padding:0 calc(var(--px) - 6px);gap:6px}
+.tabs a{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.tabs a svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tabs a[aria-current]{color:var(--tx);border-color:var(--tx)}
+@media (max-width:480px){.tabs a svg{display:none}.tabs:has(>a:first-child+a:last-child)>a svg,.tabs:has(>a:first-child+a+a:last-child)>a svg{display:block}}
+/* «Volver», campanita y foto van en la misma franja blanca que el título. */
+main>a.atras{display:block;background:var(--bl);margin:calc(-1 * var(--pt)) calc(-1 * var(--px)) 0;padding:18px 104px 6px var(--px)}
+main>a.atras+h1{margin-top:0;padding-top:6px}
+main>a.atras:not(:has(+h1)){margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--ln)}
+/* Filtros rápidos: botones sueltos que bajan de línea, sin barra para desplazar. */
+.rapidos{flex-wrap:wrap;overflow:visible;gap:8px}
+.b.x{background:var(--bl);box-shadow:inset 0 0 0 1px var(--ln)}

@@ -129,6 +129,7 @@ function TarjetaEjercicio({ it, e, cat, onCambia, onQuita, enlazado }: { it: Ite
         </details>
       </div>
       <textarea className="ampliable ed-nota" rows={1} placeholder="Notas para la persona (se ven mientras entrena)" maxLength={300} value={it.nota} onChange={(x) => set({ nota: x.target.value })} />
+      <label className="ed-video">Vídeo (solo en esta rutina)<input type="url" placeholder="https://" maxLength={300} value={it.video ?? e?.video ?? ""} onChange={(x) => set({ video: x.target.value === (e?.video ?? "") ? undefined : x.target.value })} /></label>
       <div className="ed-series">
         <div className="ed-fila ed-cab">
           <span>Set</span>

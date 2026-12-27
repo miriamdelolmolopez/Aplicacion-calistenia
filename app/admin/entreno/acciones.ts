@@ -95,6 +95,7 @@ async function guardarProgramaInterno(rutinaId: string, p: Programa): Promise<Re
     for (const [k, i] of s.items.entries()) {
       if (!UUID.test(i.id) || !UUID.test(i.ejercicio_id)) return { ok: false, error: "Datos no válidos." };
       if (i.nota.length > 300) return { ok: false, error: `${titulo}: una nota de ejercicio pasa de 300 letras.` };
+      if (i.video?.trim() && !/^https:\/\/\S{1,290}$/i.test(i.video.trim())) return { ok: false, error: `${titulo}, ejercicio ${k + 1}: el vídeo tiene que ser un enlace https://` };
       const series = limpiarSeries(i.series.map((x) => Object.fromEntries(Object.entries(x).filter(([c]) => i.columnas.includes(c)))));
       const obj = objetivosDe(series, i.descanso_seg);
       if (typeof obj === "string") return { ok: false, error: `${titulo}, ejercicio ${k + 1}: ${obj}` };
@@ -111,7 +112,7 @@ async function guardarProgramaInterno(rutinaId: string, p: Programa): Promise<Re
   await Promise.all([
     db.from("rutinas").update({ etiquetas: etq(p.etiquetas) }).eq("id", rutinaId),
     ...p.sesiones.map((s) => db.from("rutina_sesiones").update({ etiquetas: etq(s.etiquetas) }).eq("id", s.id)),
-    ...p.sesiones.flatMap((s) => s.items.map((i) => db.from("rutina_items").update({ alternativas: i.alternativas.filter((a) => UUID.test(a) && a !== i.ejercicio_id) }).eq("id", i.id))),
+    ...p.sesiones.flatMap((s) => s.items.map((i) => db.from("rutina_items").update({ alternativas: i.alternativas.filter((a) => UUID.test(a) && a !== i.ejercicio_id), video_url: i.video?.trim() || null }).eq("id", i.id))),
   ]);
   revalidatePath("/rutina");
   revalidatePath(LISTA);

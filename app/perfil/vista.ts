@@ -13,5 +13,5 @@ export async function cambiarVista() {
     redirect("/inicio");
   }
   almacen.set("vista", "gestion", { maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
-  redirect("/admin/mas");
+  redirect("/admin/inicio");
 }

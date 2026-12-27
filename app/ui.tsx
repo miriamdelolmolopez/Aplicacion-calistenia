@@ -30,10 +30,27 @@ export function Tarjeta({ href, t, s, extra, menu = true, children }: { href: st
   );
 }
 
+// Un dibujo por pestaña (según su nombre interno); si no tiene, el de lista.
+const PESA = "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12";
+const CAL = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4";
+const RELOJ = "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2";
+const ETIQUETA = "M4 4h7l9 9-7 7-9-9zM8.5 8.5h.01";
+const GENTE = "M9 5a3 3 0 100 6 3 3 0 000-6zM2 20c1-4 4-5 7-5s6 1 7 5M16 5a3 3 0 010 6M18 15c2 .6 3.4 2 4 5";
+const TARJETA = "M3 6h18v12H3zM3 10h18M6 15h4";
+const ICONOS: Record<string, string> = {
+  lista: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+  rutinas: PESA, ejercicios: PESA, m: PESA, entrenos: PESA, sesiones: RELOJ, historial: RELOJ, h: RELOJ, secciones: ETIQUETA,
+  reservas: CAL, res: CAL, mias: CAL, horarios: CAL, fijos: ETIQUETA,
+  clientes: GENTE, miembros: GENTE, roles: ETIQUETA, pagos: TARJETA, ingresos: TARJETA, formas: TARJETA, descuentos: ETIQUETA, tarifas: ETIQUETA,
+  resumen: "M4 20h16M7 16v-5M12 16V6M17 16v-8",
+  datos: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 5-6 8-6s7 2 8 6",
+  ubicaciones: "M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 8a2 2 0 100 4 2 2 0 000-4z",
+};
+
 export function Pestanas({ items, actual }: { items: [string, string, string][]; actual: string }) {
   return (
     <div className="tabs">
-      {items.map(([v, texto, href]) => <Link key={v} href={href} aria-current={v === actual ? "page" : undefined}>{texto}</Link>)}
+      {items.map(([v, texto, href]) => <Link key={v} href={href} aria-current={v === actual ? "page" : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONOS[v] ?? ICONOS.lista} /></svg>{texto}</Link>)}
     </div>
   );
 }

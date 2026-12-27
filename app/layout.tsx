@@ -23,7 +23,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Durante el alta no hay menú ni campana: solo la pantalla que toca.
   const enAlta = !!q && !deEquipo && !q.completo;
   const menu: [string, string, string, ("pc" | "movil")?][] = !q || enAlta ? [] : deEquipo
-    ? ([["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj"], ["/admin/informes", "Informes", "graf", "pc"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/automatizaciones", "Automatizaciones", "rayo", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || puede(q, texto as Seccion))
+    ? ([["/admin/inicio", "Inicio", "casa"], ["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj"], ["/admin/informes", "Informes", "graf", "pc"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/automatizaciones", "Automatizaciones", "rayo", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || texto === "Inicio" || puede(q, texto as Seccion))
     : [
         ["/inicio", q.t("Inicio", "Home"), "casa"],
         ...(q.reservas ? [["/clases", q.t("Reservas", "Bookings"), "cal"] as [string, string, string]] : []),

@@ -17,11 +17,11 @@ export default async function VistaPrevia({ params }: PageProps<"/rutina/[id]">)
   const { id } = await params;
   const db = createAdminClient();
   const { data: s } = await db.from("rutina_sesiones")
-    .select("id, nombre, nota, rutinas!inner(user_id, estado), rutina_items(id, orden, series, reps_min, reps_max, segundos_min, segundos_max, distancia_m, peso_kg, descanso_seg, nota, series_detalle, ejercicios(id, nombre, nombre_en, tipo, video_url, videos, ejercicio_musculos(musculo, rol)))")
+    .select("id, nombre, nota, rutinas!inner(user_id, estado), rutina_items(id, orden, series, reps_min, reps_max, segundos_min, segundos_max, distancia_m, peso_kg, descanso_seg, nota, series_detalle, video_url, ejercicios(id, nombre, nombre_en, tipo, video_url, videos, ejercicio_musculos(musculo, rol)))")
     .eq("id", id).maybeSingle();
   const rutina = s?.rutinas as unknown as { user_id: string; estado: string } | undefined;
   if (!s || rutina?.user_id !== q.id || rutina.estado !== "publicada") notFound();
-  type Item = { id: string; orden: number; series: number; reps_min: number | null; reps_max: number | null; segundos_min: number | null; segundos_max: number | null; distancia_m: number | null; peso_kg: number | null; descanso_seg: number; series_detalle: SerieDetalle[] | null; nota: string | null; ejercicios: { id: string; nombre: string; nombre_en: string | null; tipo: string; video_url: string | null; videos: unknown; ejercicio_musculos: { musculo: string; rol: string }[] } };
+  type Item = { id: string; orden: number; series: number; reps_min: number | null; reps_max: number | null; segundos_min: number | null; segundos_max: number | null; distancia_m: number | null; peso_kg: number | null; descanso_seg: number; series_detalle: SerieDetalle[] | null; video_url: string | null; nota: string | null; ejercicios: { id: string; nombre: string; nombre_en: string | null; tipo: string; video_url: string | null; videos: unknown; ejercicio_musculos: { musculo: string; rol: string }[] } };
   const items = (s.rutina_items as unknown as Item[]).sort((a, b) => a.orden - b.orden);
   // Mapa de calor: cuánto trabaja cada músculo en toda la sesión.
   const calor: Record<string, number> = {};
@@ -39,7 +39,7 @@ export default async function VistaPrevia({ params }: PageProps<"/rutina/[id]">)
         const series = i.series_detalle?.length === i.series ? i.series_detalle : seriesDe(i);
         const conKg = m === "reps" || series.some((x) => x.peso);
         const conAsistencia = series.some((x) => x.asistencia);
-        const video = videosDe(e)[0]?.url;
+        const video = i.video_url || videosDe(e)[0]?.url;
         return (
           <div className="tarj" key={i.id}>
             <b>{e.nombre}</b>

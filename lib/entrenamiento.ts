@@ -1,10 +1,10 @@
 // Tipos y cuentas del editor de entrenamiento (sirve en el servidor y en el navegador).
 import type { EjercicioEditado, Serie } from "./programa";
 
-export type Item = EjercicioEditado & { alternativas: string[] };
+export type Item = EjercicioEditado & { alternativas: string[]; video?: string }; // video: solo en esta rutina (sin definir = el del ejercicio)
 export type Sesion = { id: string; nombre: string; nota: string; etiquetas: string[]; archivada: boolean; secciones: unknown[]; items: Item[] };
 export type Programa = { nombre: string; nota: string; etiquetas: string[]; sesiones: Sesion[] };
-export type Cat = { id: string; nombre: string; tipo: string; musculo: string; musculos: string[] };
+export type Cat = { id: string; nombre: string; tipo: string; musculo: string; musculos: string[]; video?: string };
 
 // «45», «1:30» → segundos.
 const segundos = (t: string | undefined) => {

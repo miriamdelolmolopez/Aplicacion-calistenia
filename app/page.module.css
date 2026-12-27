@@ -128,3 +128,6 @@
   opacity: 0.9;
 }
 
+
+/* Píldoras pequeñas en la portada. */
+.boton { width: fit-content; align-self: center; padding: 0 26px; }

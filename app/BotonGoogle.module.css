@@ -46,3 +46,5 @@
   font-size: 0.85rem;
   color: #b3261e;
 }
+
+.boton { width: fit-content; max-width: 100%; margin-inline: auto; min-height: 40px; padding: 0 22px; border-radius: 999px; }
