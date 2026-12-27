@@ -589,3 +589,20 @@ html[data-tema=oscuro] .nota-acceso{background:#3b3320;color:#f6e3b0}
 /* Cancelada, anulada o no presentado/a: una X en el calendario. */
 .puntos i.equis,.leyenda i.equis{background:none;width:auto;height:auto;font-style:normal;font-weight:700;line-height:1}.puntos i.equis::before,.leyenda i.equis::before{content:"✕";font-size:10px}.p-novino.equis{color:var(--mal)}.p-cancelo.equis{color:#d97706}.p-anulada.equis{color:var(--gr)}
 .mes span.no::after{content:" ✕";font-weight:700}
+
+/* Equipo: tabla en ordenador, tarjeta en móvil; y ventanas de edición */
+.crear{text-align:right;margin:0 0 4px}
+.te{display:grid;gap:10px;align-items:center;grid-template-columns:1fr auto}
+.te>*{min-width:0}.te>span,.te>a{grid-column:1}.te>.mn,.te>.gris{grid-column:2;grid-row:1;justify-self:end}
+.te small{display:block;color:var(--gr)}.te .quien{display:flex;gap:8px;align-items:center}.cab.te{display:none}
+@media (min-width:900px){
+.cab.te{display:grid;padding:0 13px 6px;font-size:12px;color:var(--gr)}
+.te.te5{grid-template-columns:2fr 1.2fr 1.3fr 1.4fr 1fr 32px}.te.te3{grid-template-columns:2fr 2fr 1.4fr 32px}
+.te>span,.te>a,.te>.mn,.te>.gris{grid-column:auto;grid-row:auto}
+}
+.ventana{padding:8px 0}
+.ventana .caja{background:var(--bl);border:1px solid var(--ln);box-shadow:0 8px 30px #1b1d2222;border-radius:18px;max-width:560px;margin:0 auto;padding:16px}
+.ventana h1{font-size:18px;margin-top:0}.ventana h1 a{color:var(--gr);margin-right:8px}
+.rapidos{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px}.rapidos button{flex:none}
+.con-aro{display:flex;gap:14px;align-items:center}.con-aro .aro{width:84px;height:84px;flex:none}.con-aro>span{min-width:0}.con-aro b,.con-aro small{display:block}.con-aro small{color:var(--gr)}
+.te .pill.n{display:inline-block}.te>span{justify-self:start}.te .pill{margin:0 4px 2px 0}

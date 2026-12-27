@@ -1,6 +1,7 @@
+import Ventana from "../../Ventana";
 import { notFound } from "next/navigation";
 import { admin } from "@/lib/yo";
-import { Atras, Campo } from "../../../../ui";
+import { Campo } from "../../../../ui";
 import { Boton } from "../../../../Cliente";
 import { guardarRol } from "../../acciones";
 import Matriz from "../../Matriz";
@@ -15,9 +16,7 @@ export default async function Rol({ params }: { params: Promise<{ id: string }> 
   const fijo = esFijo(r?.permisos);
   const p = limpiarPermisos(r?.permisos);
   return (
-    <>
-      <Atras href="/admin/equipo/roles" t="Roles y permisos" />
-      <h1>{(r?.nombre as string) ?? "Rol nuevo"}</h1>
+    <Ventana cerrar="/admin/equipo/roles" titulo={r ? `Editar ${r.nombre}` : "Rol nuevo"}>
       {fijo && <p className="gris">El rol Superadmin tiene acceso a todo, lo tiene una sola persona y no se puede cambiar.</p>}
       <form action={guardarRol} className="tarifa-form">
         {r && <input type="hidden" name="id" value={r.id as string} />}
@@ -29,6 +28,6 @@ export default async function Rol({ params }: { params: Promise<{ id: string }> 
         </fieldset>
         {!fijo && <Boton clase="b ancho">{r ? "Guardar" : "Crear"}</Boton>}
       </form>
-    </>
+    </Ventana>
   );
 }

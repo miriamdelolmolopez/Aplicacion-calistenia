@@ -1,7 +1,6 @@
 import Ordenable from "../../../Ordenar";
 import Link from "next/link";
 import { admin } from "@/lib/yo";
-import { Tarjeta } from "../../../ui";
 import { Boton } from "../../../Cliente";
 import CabEquipo from "../Cab";
 import Avatares from "../Avatares";
@@ -17,23 +16,24 @@ export default async function Roles() {
   return (
     <>
       <CabEquipo actual="roles" />
-      <Link className="b" href="/admin/equipo/roles/nuevo" style={{ display: "inline-block", marginBottom: 12 }}>+ Rol nuevo</Link>
-      <Ordenable buscar="rol" clase="" nombres={["Orden normal", "Orden inverso"]}>
+      <p className="crear"><Link className="b" href="/admin/equipo/roles/nuevo">+ Crear</Link></p>
+      <Ordenable cabecera={<div className="cab te te3"><span>Nombre del rol</span><span>Accesos</span><span>Miembros</span></div>} buscar="rol" clase="" nombres={["Orden normal", "Orden inverso"]}>
       {orden.map((r) => {
         const p = limpiarPermisos(r.permisos);
         const con = SECCIONES.filter((s) => p[s] !== "no");
         const fijo = esFijo(r.permisos);
         const href = `/admin/equipo/roles/${r.id}`;
         return (
-          <Tarjeta key={r.id as string} href={href} t={r.nombre as string} s={(r.descripcion as string) || undefined} menu={!fijo}
-            extra={<>
-              {con.length === SECCIONES.length ? <span className="pill">Todas las secciones</span> : <>{con.slice(0, 3).map((s) => <span className="pill" key={s}>{s}</span>)}{con.length > 3 && <span className="pill n">+{con.length - 3} más</span>}</>}
-              <Avatares nombres={(miembros ?? []).filter((m) => (m.rol_ids as string[]).includes(r.id as string)).map((m) => m.nombre as string)} uno="miembro" varios="miembros" />
-            </>}>
-            <Link href={href}>Editar permisos</Link>
-            <form action={duplicarRol}><input type="hidden" name="id" value={r.id as string} /><Boton clase="">Duplicar rol</Boton></form>
-            <form action={borrarRol}><input type="hidden" name="id" value={r.id as string} /><Boton clase="" confirma={`¿Eliminar «${r.nombre}»?`}>Eliminar</Boton></form>
-          </Tarjeta>
+          <div className="te te3 pers" data-busca="" key={r.id as string}>
+            <Link href={href}><b>{r.nombre as string}</b><small>{r.descripcion as string}</small></Link>
+            <span>{con.length === SECCIONES.length ? <span className="pill">Todas las secciones</span> : <>{con.slice(0, 3).map((x) => <span className="pill" key={x}>{x}</span>)}{con.length > 3 && <span className="pill n">+{con.length - 3} más</span>}</>}</span>
+            <span><Avatares nombres={(miembros ?? []).filter((m) => (m.rol_ids as string[]).includes(r.id as string)).map((m) => m.nombre as string)} uno="miembro" varios="miembros" /></span>
+            {fijo ? <span className="gris" title="No se puede cambiar">🔒</span> : <details className="mn"><summary aria-label="Opciones">⋮</summary><div>
+              <Link href={href}>Editar permisos</Link>
+              <form action={duplicarRol}><input type="hidden" name="id" value={r.id as string} /><Boton clase="">Duplicar rol</Boton></form>
+              <form action={borrarRol}><input type="hidden" name="id" value={r.id as string} /><Boton clase="" confirma={`¿Eliminar «${r.nombre}»?`}>Eliminar</Boton></form>
+            </div></details>}
+          </div>
         );
       })}
       </Ordenable>

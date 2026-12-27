@@ -10,7 +10,7 @@ import { guardarMiembro } from "../acciones";
 
 export type DatosMiembro = { id: string; nombre: string; email: string; telefono: string; rol_ids: string[]; accesos: Permisos | null; centros: string[]; clientes: string[]; todos_clientes: boolean; solo_asignados: boolean; da_clases: boolean };
 
-export default function FormMiembro({ m, esSuper, roles, centros, clientes }: { m: DatosMiembro | null; esSuper: boolean; roles: (Opcion & { permisos: unknown })[]; centros: Opcion[]; clientes: (Opcion & { centros: string[] })[] }) {
+export default function FormMiembro({ m, esSuper, esAdministrador, roles, centros, clientes }: { m: DatosMiembro | null; esSuper: boolean; esAdministrador?: boolean; roles: (Opcion & { permisos: unknown })[]; centros: Opcion[]; clientes: (Opcion & { centros: string[] })[] }) {
   const [susRoles, setRoles] = useState(m?.rol_ids ?? []);
   const [tocados, setTocados] = useState(false);
   const [lugares, setLugares] = useState(m?.centros ?? []);
@@ -23,9 +23,9 @@ export default function FormMiembro({ m, esSuper, roles, centros, clientes }: { 
     <form action={guardarMiembro} className="tarifa-form">
       {m && <input type="hidden" name="id" value={m.id} />}
       <Campo n="nombre" t="Nombre" v={m?.nombre} req />
-      {esSuper ? <p className="gris">{m?.email} · Superadmin: acceso total, no se puede cambiar.</p> : <Campo n="email" t="Correo electrónico" type="email" v={m?.email} req />}
+      {esSuper || esAdministrador ? <p className="gris">{m?.email} · {esSuper ? "Superadmin" : "Administrador/a"}: acceso total, no se cambia aquí.</p> : <Campo n="email" t="Correo electrónico" type="email" v={m?.email} req />}
       <Campo n="telefono" t="Teléfono" v={m?.telefono} />
-      {!esSuper && (
+      {!esSuper && !esAdministrador && (
         <>
           <Elegir n="rol_ids" t="Roles" opciones={roles} elegidas={m?.rol_ids} onCambia={(x) => { setRoles(x); setTocados(true); if (x.length) setSolo(deRoles(x)._clientes === "asignados"); }} />
           <details className="accesos">
@@ -38,7 +38,7 @@ export default function FormMiembro({ m, esSuper, roles, centros, clientes }: { 
       )}
       <label className="onoff"><input type="checkbox" name="da_clases" defaultChecked={m?.da_clases ?? false} /><i /> Da clases (sale al elegir entrenador/a)</label>
       <Elegir n="centros" t="Ubicaciones asignadas" opciones={centros} elegidas={m?.centros} onCambia={setLugares} />
-      {!esSuper && (
+      {!esSuper && !esAdministrador && (
         <>
           <h2>Clientes asignados</h2>
           <label className="onoff"><input type="checkbox" name="todos_clientes" checked={todos} onChange={(e) => setTodos(e.target.checked)} /><i /> Todos los clientes de estas ubicaciones</label>

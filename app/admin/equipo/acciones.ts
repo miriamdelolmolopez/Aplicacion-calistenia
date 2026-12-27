@@ -15,7 +15,7 @@ const uuids = (f: FormData, k: string) => f.getAll(k).map(String).filter((x) => 
 
 // ---- Roles ----
 export async function guardarRol(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const id = texto(f, "id") ? uuid(f, "id") : null;
   const vuelta = AQUI + "/roles/" + (id ?? "nuevo");
   const nombre = texto(f, "nombre", 60);
@@ -37,7 +37,7 @@ export async function guardarRol(f: FormData) {
 }
 
 export async function duplicarRol(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const { data: r } = await db.from("equipo_roles").select("*").eq("id", uuid(f, "id")).eq("creado_por", yo).maybeSingle();
   if (!r) volver(AQUI + "/roles", "No se ha encontrado");
   await db.from("equipo_roles").insert({ creado_por: yo, nombre: `${r!.nombre} (copia)`.slice(0, 60), descripcion: r!.descripcion ?? "", permisos: limpiarPermisos(r!.permisos) });
@@ -47,7 +47,7 @@ export async function duplicarRol(f: FormData) {
 }
 
 export async function borrarRol(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const id = uuid(f, "id");
   const { data: r } = await db.from("equipo_roles").select("permisos").eq("id", id).eq("creado_por", yo).maybeSingle();
   if (!r || esFijo(r.permisos)) volver(AQUI + "/roles", "El rol Superadmin no se puede eliminar");
@@ -84,7 +84,7 @@ async function mandarInvitacion(email: string, nombre: string) {
 }
 
 export async function guardarMiembro(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const id = texto(f, "id") ? uuid(f, "id") : null;
   const vuelta = AQUI + "/miembros/" + (id ?? "nuevo");
   const nombre = texto(f, "nombre", 80);
@@ -96,23 +96,25 @@ export async function guardarMiembro(f: FormData) {
   if (id && !actual) volver(AQUI, "No existe");
   const superId = (roles ?? []).find((r) => esFijo(r.permisos))?.id as string | undefined;
   const esSuper = !!superId && ((actual?.rol_ids as string[] | undefined) ?? []).includes(superId);
+  // Una cuenta de administración ya lo puede todo: su correo y sus roles no se cambian aquí.
+  const esAdministrador = !esSuper && !!actual && (await db.from("profiles").select("rol").ilike("email", actual.email as string).maybeSingle()).data?.rol === "admin";
   // El correo de Superadmin no se cambia, y ese rol no se puede dar a nadie más.
-  const email = esSuper ? (actual!.email as string) : texto(f, "email", 160).toLowerCase();
+  const email = esSuper || esAdministrador ? (actual!.email as string) : texto(f, "email", 160).toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) volver(vuelta, "Escribe un correo válido");
   // Los permisos solo valen en cuentas de equipo: un correo de cliente no sirve.
-  if (!esSuper) {
+  if (!esSuper && !esAdministrador) {
     const { data: ya } = await db.from("profiles").select("rol").eq("email", email).maybeSingle();
     if (ya && ya.rol !== "coach") volver(vuelta, "Ese correo ya tiene cuenta de cliente: usa otro");
   }
   const marcados = uuids(f, "rol_ids");
-  const elegidos = (roles ?? []).filter((r) => marcados.includes(r.id as string) && r.id !== superId);
+  const elegidos = (roles ?? []).filter((r) => (esAdministrador ? (actual!.rol_ids as string[]) : marcados).includes(r.id as string) && r.id !== superId);
   const base = combinar(elegidos.map((r) => r.permisos));
   const puesto: Permisos = limpiarPermisos(leerMatriz(f));
-  const propios = !esSuper && SECCIONES.some((s) => puesto[s] !== base[s]);
-  const todos = esSuper || f.has("todos_clientes");
+  const propios = !esSuper && !esAdministrador && SECCIONES.some((s) => puesto[s] !== base[s]);
+  const todos = esSuper || esAdministrador || f.has("todos_clientes");
   const datos = {
     nombre, email, telefono: texto(f, "telefono", 30), rol_ids: esSuper ? [superId!] : elegidos.map((r) => r.id as string),
-    accesos: propios ? puesto : null, solo_asignados: !esSuper && f.has("solo_asignados"), todos_clientes: todos, clientes: todos ? [] : uuids(f, "clientes"),
+    accesos: propios ? puesto : null, solo_asignados: !esSuper && !esAdministrador && f.has("solo_asignados"), todos_clientes: todos, clientes: todos ? [] : uuids(f, "clientes"),
   };
   const { data: m, error } = id
     ? await db.from("equipo_miembros").update(datos).eq("id", id).eq("creado_por", yo).select("id").single()
@@ -131,11 +133,13 @@ export async function guardarMiembro(f: FormData) {
 
 // Desactivar, eliminar o reinvitar: nunca sobre la cuenta Superadmin.
 async function miembroNoSuper(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const { data: m } = await db.from("equipo_miembros").select("id, nombre, email, rol_ids, activo").eq("id", uuid(f, "id")).eq("creado_por", yo).maybeSingle();
   if (!m) volver(AQUI, "No existe");
   const { data: roles } = await db.from("equipo_roles").select("id, permisos").eq("creado_por", yo);
   if ((roles ?? []).some((r) => esFijo(r.permisos) && (m!.rol_ids as string[]).includes(r.id as string))) volver(AQUI, "La cuenta Superadmin no se puede desactivar ni eliminar");
+  const { data: cuenta } = await db.from("profiles").select("rol").ilike("email", m!.email as string).maybeSingle();
+  if (cuenta?.rol === "admin") volver(AQUI, "Tiene una cuenta de administrador/a: no se desactiva ni se elimina desde aquí");
   return { db, m: m! };
 }
 
@@ -165,7 +169,7 @@ export async function borrarMiembro(f: FormData) {
 
 // ---- Ubicaciones ----
 export async function guardarUbicacion(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const id = texto(f, "id") ? uuid(f, "id") : null;
   const vuelta = AQUI + "/ubicaciones/" + (id ?? "nueva");
   const nombre = texto(f, "nombre", 80);
@@ -187,7 +191,7 @@ export async function guardarUbicacion(f: FormData) {
 }
 
 export async function borrarUbicacion(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const cual = await nombreDe("centros", uuid(f, "id"));
   await db.from("centros").delete().eq("id", uuid(f, "id")).eq("creado_por", yo);
   refrescar();
@@ -196,7 +200,7 @@ export async function borrarUbicacion(f: FormData) {
 }
 
 export async function activarUbicacion(f: FormData) {
-  const { db, id: yo } = await admin();
+  const { db, duenaId: yo } = await admin();
   const id = uuid(f, "id");
   const { data: c } = await db.from("centros").select("activo").eq("id", id).eq("creado_por", yo).maybeSingle();
   if (c) await db.from("centros").update({ activo: !c.activo }).eq("id", id);

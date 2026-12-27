@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { yo } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Fila, Lista } from "../ui";
@@ -7,6 +8,7 @@ import { cerrarSesion } from "./salir";
 
 export default async function Perfil() {
   const q = await yo();
+  if (q.esAdmin) redirect("/admin/perfil");
   const { t } = q;
   const foto = q.foto ? (await createAdminClient().storage.from("avatares").createSignedUrl(q.foto, 3600)).data?.signedUrl : null;
   return (
@@ -19,6 +21,7 @@ export default async function Perfil() {
         <Fila t={t("Mis datos", "My details")} href="/datos" />
         <Fila t={t("Notificaciones", "Notifications")} href="/perfil/avisos" />
         {!q.esAdmin && <Fila t={t("Mis pagos", "My payments")} href="/perfil/pagos" />}
+        <Fila t={t("Cambiar contraseña", "Change password")} href="/perfil/contrasena" />
         <Fila t={t("Textos legales", "Legal texts")} href="/perfil/textos" />
         <Fila t={t("Añadir a la pantalla de inicio", "Add to home screen")} href="/perfil/instalar" />
       </Lista>

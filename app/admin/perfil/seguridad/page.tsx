@@ -13,6 +13,8 @@ export default async function Seguridad() {
     <>
       <Atras href="/admin/perfil" t="Mi perfil" />
       <h1>Seguridad</h1>
+      <h2>Tu cuenta</h2>
+      <Lista><Fila t="Cambiar contraseña" href="/perfil/contrasena" /></Lista>
       <h2>Registro</h2>
       <Lista><Fila t="Registro abierto" s={abierto ? "Cualquiera puede registrarse" : "Solo entra quien tú das de alta"} d={<form action={accesos}><input type="hidden" name="que" value={abierto ? "registro_no" : "registro_si"} /><Boton clase={"interruptor" + (abierto ? " on" : "")} etiqueta={abierto ? "Registro abierto: pulsa para cerrarlo" : "Registro cerrado: pulsa para abrirlo"}><i /></Boton></form>} /></Lista>
       <h2>Copia de seguridad</h2>

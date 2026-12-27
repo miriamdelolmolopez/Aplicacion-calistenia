@@ -39,6 +39,11 @@ export default function Tabla({ filas, servicios, ubicaciones }: { filas: FilaCl
         <button type="button" className="b s" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>Filtros{n ? ` (${n})` : ""}</button>
         <select className="in" style={{ flex: "0 0 auto", width: "auto" }} value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar">{Object.entries(ORDENES).map(([v, [t]]) => <option key={v} value={v}>{t}</option>)}</select>
       </div>
+      <div className="rapidos">
+        {([["", "Todos"], ["alumno", "Alumnos/as"], ["exalumno", "Exalumnos/as"], ["invitado", "Invitados/as"], ["congelado", "Congelados/as"]] as const).map(([v, texto]) => (
+          <button type="button" key={v} className={tipo === v ? "b s" : "b x"} aria-pressed={tipo === v} onClick={() => setTipo(v)}>{texto}</button>
+        ))}
+      </div>
       {abierto && (
         <div className="filtros">
           <label className="c">Tipo<select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{Object.entries(TIPOS).map(([v, [t]]) => <option key={v} value={v}>{t}</option>)}</select></label>

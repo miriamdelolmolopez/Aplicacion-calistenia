@@ -1,6 +1,7 @@
+import Ventana from "../../Ventana";
 import { notFound } from "next/navigation";
 import { admin } from "@/lib/yo";
-import { Atras, Campo } from "../../../../ui";
+import { Campo } from "../../../../ui";
 import { Boton } from "../../../../Cliente";
 import { borrarUbicacion, guardarUbicacion } from "../../acciones";
 import Elegir from "../../Elegir";
@@ -20,9 +21,7 @@ export default async function Ubicacion({ params }: { params: Promise<{ id: stri
   const clases = new Set((c?.tipos_clase as string[] | undefined) ?? []);
   const s = (k: string) => (c?.[k] as string | undefined) ?? "";
   return (
-    <>
-      <Atras href="/admin/equipo/ubicaciones" t="Ubicaciones" />
-      <h1>{(c?.nombre as string) ?? "Ubicación nueva"}</h1>
+    <Ventana cerrar="/admin/equipo/ubicaciones" titulo={c ? `Editar ${c.nombre}` : "Ubicación nueva"}>
       <form action={guardarUbicacion} className="tarifa-form">
         {c && <input type="hidden" name="id" value={c.id as string} />}
         <Campo n="nombre" t="Nombre" v={s("nombre")} req />
@@ -40,6 +39,6 @@ export default async function Ubicacion({ params }: { params: Promise<{ id: stri
         <Boton clase="b ancho">Guardar</Boton>
       </form>
       {c && <form action={borrarUbicacion} style={{ marginTop: 10 }}><input type="hidden" name="id" value={c.id as string} /><Boton clase="b x ancho" confirma="¿Eliminar esta ubicación? Los clientes que la tenían se quedan sin ella.">Eliminar</Boton></form>}
-    </>
+    </Ventana>
   );
 }

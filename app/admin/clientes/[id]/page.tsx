@@ -1,3 +1,4 @@
+import Aro from "./Aro";
 import Correo from "./Correo";
 import Fechas from "../../pagos/Fechas";
 import { cadaTexto } from "@/lib/periodos";
@@ -68,10 +69,31 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
 
   if (v === "inicio") {
     const { data: notas } = await db.from("notas_cliente").select("id, titulo, texto, creado_en").eq("user_id", id).order("creado_en", { ascending: false });
+    const { data: suyas } = await db.from("reservas").select("bono_id, estado, asistencia").eq("user_id", id).limit(1000);
     cuerpo = (
       <>
         <h2>Tarifa</h2>
-        <Lista vacio="Sin tarifa">{bonos.map((b) => <Fila key={b.id} href={`/admin/clientes/${id}?v=pagos`} t={b.tipos_bono?.nombre} s={(b.estado === "en_cola" && b.activo_desde && Date.parse(b.activo_desde) > Date.now() ? `Empieza el ${fecha(b.activo_desde)} · ` : "") + desc(b)} />)}</Lista>
+        {bonos.filter((b) => b.servicio !== "online").map((b) => {
+          const bolsa = pools.get(b.id);
+          const cuentas = bolsa?.length ? bolsa.map((x) => ({ k: `${b.id}|${x.clave}`, n: x.nombre, total: x.total, quedan: x.quedan })) : [{ k: b.id, n: "", total: b.clases_total, quedan: b.clases_restantes }];
+          return cuentas.map((c) => {
+            const usadas = hechas(c.total, c.quedan, c.k);
+            const perdidas = c.n ? 0 : Math.min(usadas, (suyas ?? []).filter((x) => x.bono_id === b.id && (x.estado === "cancelada_tarde" || (x.estado === "reservada" && x.asistencia === "no_asistio"))).length);
+            const reservadas = futuras.get(c.k) ?? 0;
+            const libres = c.total - usadas - reservadas;
+            return (
+              <Link className="tarj con-aro" key={c.k} href={`/admin/clientes/${id}?v=pagos`}>
+                <Aro hechas={usadas - perdidas} perdidas={perdidas} total={c.total} />
+                <span>
+                  <b>{b.tipos_bono?.nombre ?? "Tarifa"}{c.n ? ` · ${c.n}` : ""}</b>
+                  <small>{usadas - perdidas} {usadas - perdidas === 1 ? "hecha" : "hechas"}{perdidas ? ` · ${perdidas} perdida${perdidas === 1 ? "" : "s"}` : ""}{reservadas ? ` · ${reservadas} reservada${reservadas === 1 ? "" : "s"}` : ""} · {libres} por reservar</small>
+                  <small>{b.estado === "en_cola" ? "En espera" : ""}{b.estado === "en_cola" && b.caduca_en ? " · " : ""}{b.caduca_en ? `Hasta el ${fecha(b.caduca_en)}` : "Sin fecha de fin"}</small>
+                </span>
+              </Link>
+            );
+          });
+        })}
+        {(!bonos.length || bonos.some((b) => b.servicio === "online")) && <Lista vacio="Sin tarifa">{bonos.filter((b) => b.servicio === "online").map((b) => <Fila key={b.id} href={`/admin/clientes/${id}?v=pagos`} t={b.tipos_bono?.nombre} s={(b.estado === "en_cola" && b.activo_desde && Date.parse(b.activo_desde) > Date.now() ? `Empieza el ${fecha(b.activo_desde)} · ` : "") + desc(b)} />)}</Lista>}
         <h2>Notas privadas (lesiones, etc.)</h2>
         <details className="capsula"><summary>+ Nota nueva</summary>
           <form action={ponerNota} className="linea" style={{ marginBottom: 10 }}>{oculto}<input className="in" name="texto" placeholder="Escribe la nota" aria-label="Nueva nota" required /><Boton clase="b s">Guardar</Boton></form>

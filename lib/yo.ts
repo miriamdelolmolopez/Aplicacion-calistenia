@@ -76,7 +76,10 @@ export function puede(q: Quien, seccion: Seccion, nivel: "ver" | "editar" = "ver
 export async function admin(seccion?: Seccion, nivel: "ver" | "editar" = "ver") {
   const q = await yo();
   if (!q.esAdmin && !(seccion && puede(q, seccion, nivel))) redirect(q.equipo ? "/admin/mas?m=" + encodeURIComponent("No tienes permiso para eso") : "/inicio");
-  return { ...q, db: createAdminClient(), duenaId: q.equipo?.duenaId ?? q.id };
+  const db = createAdminClient();
+  // Todas las cuentas de administración comparten el equipo de la primera (la dueña).
+  const duena = q.esAdmin ? ((await db.from("profiles").select("id").eq("rol", "admin").order("creado_en").limit(1)).data?.[0]?.id as string | undefined) : q.equipo?.duenaId;
+  return { ...q, db, duenaId: duena ?? q.id };
 }
 
 // Para quien solo lleva sus clientes (o no es Superadmin): la persona tiene que ser un cliente que le toque.
