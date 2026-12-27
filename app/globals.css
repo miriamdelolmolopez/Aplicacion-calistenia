@@ -710,3 +710,6 @@ main>h1:not(:first-child):not(.atras+h1){background:none;border:0;margin:4px 0 1
 main>h1:not(:first-child):not(.atras+h1)+.tabs{background:none;margin:0 0 14px;padding:0}
 .cuenta-foto{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:99px;background:#dc2626;color:#fff;font-style:normal;font-size:11px;font-weight:700;line-height:18px;text-align:center;pointer-events:none}
 .sugerir{position:relative;display:block}.sugerir>input{width:100%}.sugerir>.sel-lista{display:block;max-height:220px;overflow:auto}
+.enlace-texto{background:none;border:0;padding:0;font:inherit;color:var(--az);text-decoration:underline;cursor:pointer}
+button.doc-legal{width:100%;font:inherit;font-weight:600;cursor:pointer;text-align:left}
+.casilla{display:flex;gap:10px;align-items:flex-start;margin:14px 0 6px;text-align:left}.casilla input{width:20px;height:20px;flex:none;margin:2px 0 0}

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { equipoDe, type Equipo } from "@/lib/equipo";
 import { porFirmar } from "@/lib/firmas";
+import { usoImagen } from "@/lib/imagen";
 import { estadoDe } from "@/lib/acceso";
 import { hoy } from "@/lib/dia";
 
@@ -46,7 +47,7 @@ export const quien = cache(async () => {
     foto: p.foto_path as string | null,
     esAdmin: p.rol === "admin",
     // Alumnado con textos legales sin firmar (nuevos o cambiados).
-    faltaFirmar: p.rol !== "admin" && p.rol !== "coach" && (await porFirmar(id)).length > 0,
+    faltaFirmar: p.rol !== "admin" && p.rol !== "coach" && ((await porFirmar(id)).length > 0 || (await usoImagen(id)) === null),
     equipo,
     gestion,
     reservas: conReservas !== "no" || !!futuras,

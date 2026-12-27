@@ -3,6 +3,7 @@ import Correo from "./Correo";
 import Fechas from "../../pagos/Fechas";
 import { cadaTexto } from "@/lib/periodos";
 import { firmadosPor } from "@/lib/firmas";
+import { usoImagen } from "@/lib/imagen";
 import { porVenir } from "@/lib/porVenir";
 import { fotosDe } from "@/lib/fotos";
 import Avatar from "../../../Avatar";
@@ -277,6 +278,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
         <h2>Ubicación</h2>
         <form action={guardarUbicacion}>{oculto}<span className="in-l"><select name="ubicacion_id" defaultValue={miCentro} aria-label="Ubicación"><option value="">Sin ubicación</option>{(await ubicacionesActivas()).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select></span><Boton clase="b s">Guardar</Boton></form>
         <h2>Textos legales aceptados</h2>
+        <p>Uso de su imagen: <b>{{ si: "Sí, lo acepta", no: "No lo acepta", sin: "Sin responder todavía" }[await usoImagen(id).then((x) => (x === null ? "sin" : x ? "si" : "no"))]}</b></p>
         <Lista vacio="Todavía no ha aceptado ninguno">{(await firmadosPor(id)).map((x) => <Fila key={x.id} t={x.nombre} s={`Aceptado el ${fecha(clave(x.firmado_en))}`} href={`/perfil/textos/${x.id}`} />)}</Lista>
         <h2>Acceso a CalisCoach</h2>
         <Acceso persona={id} />

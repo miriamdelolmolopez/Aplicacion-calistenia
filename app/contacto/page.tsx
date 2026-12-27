@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import TextoEnVentana from "../TextoEnVentana";
 import { useState, type FormEvent } from "react";
 import BarraSuperior from "../BarraSuperior";
 import styles from "../formularios.module.css";
@@ -98,9 +98,7 @@ export default function Contacto() {
             <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
             <span>
               {en ? "I have read and accept the " : "He leído y acepto la "}
-              <Link href="/legal/privacidad" target="_blank">
-                {en ? "privacy policy" : "política de privacidad"}
-              </Link>
+              <TextoEnVentana clave="privacidad" nombre={en ? "privacy policy" : "política de privacidad"} en={en} />
               .
             </span>
           </label>

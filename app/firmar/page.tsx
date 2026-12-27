@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { quien } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { porFirmar } from "@/lib/firmas";
+import { usoImagen, guardarImagen, IMAGEN_FRASE, IMAGEN_PHRASE } from "@/lib/imagen";
 import { analizarTexto } from "@/lib/legalTexto";
 import { anotar } from "@/lib/historial";
 import { volver } from "@/lib/volver";
@@ -17,10 +17,16 @@ async function aceptar(f: FormData) {
   "use server";
   const q = await quien();
   if (!q) redirect("/entrar");
-  const docs = await porFirmar(q.id);
-  if (!docs.length) redirect("/inicio");
+  const [docs, imagen] = await Promise.all([porFirmar(q.id), usoImagen(q.id)]);
+  if (!docs.length && imagen !== null) redirect("/inicio");
   // Si algún texto ha cambiado mientras lo leía, se le enseña el nuevo antes de aceptar.
   if (f.get("documentos") !== huella(docs)) volver("/firmar", q.t("Los textos han cambiado: revísalos otra vez", "The texts have changed: please check them again"));
+  // La casilla de la imagen es voluntaria: se guarda tanto el sí como el no, para no volver a preguntar.
+  if (imagen === null && !(await guardarImagen(q.id, f.has("imagen")))) volver("/firmar", q.t("No se ha podido guardar", "It could not be saved"));
+  if (!docs.length) {
+    revalidatePath("/", "layout");
+    redirect("/inicio");
+  }
   const db = createAdminClient();
   const { data: p } = await db.from("profiles").select("nombre, apellidos, email").eq("id", q.id).single();
   // Queda constancia de quién acepta (nombre y correo de su cuenta), qué texto exacto y cuándo.
@@ -38,14 +44,14 @@ async function aceptar(f: FormData) {
 export default async function Aceptar() {
   const q = await quien();
   if (!q) redirect("/entrar");
-  const docs = await porFirmar(q.id);
-  if (!docs.length) redirect("/inicio");
+  const [docs, imagen] = await Promise.all([porFirmar(q.id), usoImagen(q.id)]);
+  if (!docs.length && imagen !== null) redirect("/inicio");
   const { count } = await createAdminClient().from("firmas_legales").select("id", { count: "exact", head: true }).eq("user_id", q.id);
   const { t } = q;
   return (
     <>
-      <h1>{count ? t("Hemos actualizado los textos legales", "We have updated our legal texts") : t("Antes de empezar", "Before you start")}</h1>
-      <p><small>{t("Toca cada texto para leerlo. Para usar CalisCoach tienes que aceptarlos.", "Tap each text to read it. You need to accept them to use CalisCoach.")}</small></p>
+      <h1>{!docs.length ? t("Una pregunta", "One question") : count ? t("Hemos actualizado los textos legales", "We have updated our legal texts") : t("Antes de empezar", "Before you start")}</h1>
+      {!!docs.length && <p><small>{t("Toca cada texto para leerlo. Para usar CalisCoach tienes que aceptarlos.", "Tap each text to read it. You need to accept them to use CalisCoach.")}</small></p>}
       {docs.map((d) => {
         const { intro, secciones } = analizarTexto(d.contenido);
         return (
@@ -55,13 +61,18 @@ export default async function Aceptar() {
               <Bloques bloques={intro} />
               {secciones.map((s) => <section key={s.titulo}><h2>{s.titulo}</h2><Bloques bloques={s.bloques} /></section>)}
             </div>
-            <p><Link href={`/legal/${d.clave}`} target="_blank" className="atras">{t("Abrir en una página aparte", "Open on its own page")}</Link></p>
           </details>
         );
       })}
       <form action={aceptar}>
         <input type="hidden" name="documentos" value={huella(docs)} />
-        <Boton clase="b ancho">{t("Aceptar", "Accept")}</Boton>
+        {imagen === null && (
+          <>
+            <label className="casilla"><input type="checkbox" name="imagen" /><span>{t(IMAGEN_FRASE, IMAGEN_PHRASE)}</span></label>
+            <p><small className="gris">{t("Es voluntario: puedes usar CalisCoach sin marcarla y cambiarlo cuando quieras en Perfil → Textos legales.", "This is optional: you can use CalisCoach without ticking it and change it any time in Profile → Legal texts.")}</small></p>
+          </>
+        )}
+        <Boton clase="b ancho">{docs.length ? t("Aceptar", "Accept") : t("Continuar", "Continue")}</Boton>
       </form>
       <form action={cerrarSesion}><Boton clase="b x ancho">{t("Volver", "Go back")}</Boton></form>
     </>

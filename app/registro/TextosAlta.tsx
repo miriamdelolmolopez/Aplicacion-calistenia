@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import TextoEnVentana from "../TextoEnVentana";
 
 // Los textos legales, cada uno en su línea y con aspecto de enlace, para que se distingan bien.
 export default function TextosAlta({ en }: { en: boolean }) {
@@ -17,7 +17,7 @@ export default function TextosAlta({ en }: { en: boolean }) {
     return !!lista.length && (
       <>
         <p><small className="gris">{titulo}</small></p>
-        {lista.map((d) => <Link key={d.clave} href={`/legal/${d.clave}`} target="_blank" className="doc-legal"><span>{d.nombre}</span><span aria-hidden="true">›</span></Link>)}
+        {lista.map((d) => <TextoEnVentana key={d.clave} clave={d.clave} nombre={d.nombre} en={en} clase="doc-legal" />)}
       </>
     );
   };
