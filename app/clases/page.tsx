@@ -17,7 +17,7 @@ import { Boton } from "../Cliente";
 import { apuntarEspera, cancelar, reservar, salirEspera } from "./acciones";
 import Link from "next/link";
 
-type Clase = { libres: number; id: string; tipo: string; empieza_en: string; plazas: number; estado: string; ocupadas: number; mi_reserva: string | null; en_espera: boolean; posicion: number; hay_espera: number; incluido: boolean; servicio: string };
+type Clase = { libres: number; id: string; tipo: string; empieza_en: string; plazas: number; estado: string; ocupadas: number; mi_reserva: string | null; en_espera: boolean; posicion: number; hay_espera: number; incluido: boolean; servicio: string; motivo?: "bono" | "fija"; suFija?: boolean };
 
 export default async function Reservas({ searchParams }: PageProps<"/clases">) {
   const q = await yo();
@@ -82,6 +82,7 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
       const quedan = info;
       info = tarde ? t("Apuntado/a · si cancelas ahora, la clase cuenta", "Booked · cancelling now still counts") : t("Apuntado/a · cancela gratis hasta ", "Booked · free cancel until ") + `${diaLargo(new Date(limite).toISOString(), q.en)}, ${hora(new Date(limite).toISOString())}`;
       info = `${quedan} · ${info}`;
+      if (c.suFija) info = `${t("Tu plaza fija", "Your fixed spot")} · ${info}`;
       acc = <>{enlace && <a className="b s" href={enlace} target="_blank" rel="noreferrer">{t("Videollamada", "Video call")}</a>}{boton(cancelar, t("Cancelar", "Cancel"), "b x", tarde ? t("Fuera de plazo: la clase te va a contar. ¿Cancelar?", "Too late: the class will still count. Cancel?") : t("¿Cancelar la reserva?", "Cancel booking?"))}</>;
     } else if (miTurno) {
       info = t("Hay plaza para ti · acepta antes de las ", "Your turn · accept before ") + hora(ofrecida);
@@ -89,6 +90,10 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
     } else if (c.en_espera) {
       info = t(`En espera: eres la n.º ${c.posicion} de ${c.hay_espera}`, `Waiting: number ${c.posicion} of ${c.hay_espera}`);
       acc = <>{libres > 0 && !cerrada ? boton(reservar, t("Reservar", "Book")) : null}{boton(salirEspera, t("Salir", "Leave"), "b x")}</>;
+    } else if (c.motivo === "bono") {
+      info = `${info} · ${t("No tienes un bono compatible para reservar esta clase", "Your pass does not cover this class")}`;
+    } else if (c.motivo === "fija") {
+      info = `${info} · ${t("Tu plaza fija es en otro horario. Si cancelas la tuya y aquí hay hueco, díselo a Miriam y te apunta", "Your fixed spot is at another time. If you cancel yours and there is room here, tell Miriam and she will book you in")}`;
     } else if (q.conReservas === "bloqueado" || (q.conReservas === "caducado" && !porRecuperar.some((r) => empieza <= Date.parse(r.hasta)))) {
       // Sin botón: el aviso de arriba ya lo explica.
     } else if (sinReservas && !porRecuperar.some((r) => empieza <= Date.parse(r.hasta))) {

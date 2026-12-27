@@ -3,9 +3,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type Base = { id: string; plazas: number; ocupadas: number; incluido: boolean; mi_reserva: string | null; en_espera: boolean; empieza_en: string };
 
-// Las clases que ve cada persona (las que cubre lo que tiene contratado) y cuántas plazas quedan de su tipo.
+// Las clases que ve cada persona y cuántas plazas quedan. Se ven todas las de grupo: las que no puede reservar
+// salen con el motivo («bono»: su tarifa no vale para ella; «fija»: su plaza fija es en otro horario).
 // Las cuentas de plazas son las mismas que hace la base de datos (función cupo_libre).
-export async function misClases<C extends Base>(userId: string, rol: string, clases: C[]): Promise<(C & { libres: number })[]> {
+export async function misClases<C extends Base>(userId: string, rol: string, clases: C[]): Promise<(C & { libres: number; motivo?: "bono" | "fija"; suFija: boolean })[]> {
   const db = createAdminClient();
   const ids = clases.map((c) => c.id);
   const [{ data: bonos }, { data: sesiones }, { data: reservas }, { data: fijas }, { data: esFija }, { data: recupera }, { data: creditos }, { data: tarifaTipos }] = await Promise.all([
@@ -46,13 +47,15 @@ export async function misClases<C extends Base>(userId: string, rol: string, cla
   return clases.flatMap((c) => {
     const s = detalle.get(c.id);
     if (!s) return [];
-    // Quien tiene plaza fija solo ve sus clases fijas, salvo que tenga alguna por recuperar.
-    if (rol !== "invitado" && esFija && !c.mi_reserva && cupo(s) !== "fija" && Date.parse(c.empieza_en) > recuperaHasta) return [];
-    const visible = c.mi_reserva || c.en_espera || (suyos.length ? suyos.some((b) => cubre(b, s)) : c.incluido);
-    if (!visible) return [];
+    const visible = !!c.mi_reserva || c.en_espera || (suyos.length ? suyos.some((b) => cubre(b, s)) : c.incluido);
+    // Quien tiene plaza fija solo reserva sus clases fijas, salvo que tenga alguna por recuperar.
+    const otraHora = rol !== "invitado" && !!esFija && !c.mi_reserva && cupo(s) !== "fija" && Date.parse(c.empieza_en) > recuperaHasta;
+    const motivo = !visible ? ("bono" as const) : otraHora ? ("fija" as const) : undefined;
+    // Las 1 a 1 y las de niños/as de otras personas no se enseñan.
+    if (motivo && (s.tipos_clase.servicio !== "grupal" || (s.tipos_clase.publico ?? "adultos") !== "adultos")) return [];
     // Cualquier hueco libre vale; los invitados, además, hasta el máximo de esa clase.
     let libres = c.plazas - c.ocupadas;
     if (rol === "invitado") libres = Math.min(libres, s.plazas_prueba - (reservas ?? []).filter((r) => r.sesion_id === c.id && r.estado === "reservada" && (r.es_prueba || r.cupo === "invitado")).length);
-    return [{ ...c, libres: Math.max(0, libres) }];
+    return [{ ...c, libres: Math.max(0, libres), motivo, suFija: rol !== "invitado" && cupo(s) === "fija" }];
   });
 }
