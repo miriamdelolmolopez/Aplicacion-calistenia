@@ -63,14 +63,14 @@ export function Campana({ n, etiqueta }: { n: number; etiqueta: string }) {
 }
 
 // Cuarto dato opcional: "pc" = solo en el menú lateral del ordenador; "movil" = solo en la barra del móvil.
-export function Menu({ items, numeros = {} }: { items: [string, string, string, ("pc" | "movil")?][]; numeros?: Record<string, number> }) {
+export function Menu({ items, numeros = {}, destinos = {} }: { items: [string, string, string, ("pc" | "movil")?][]; numeros?: Record<string, number>; destinos?: Record<string, string> }) {
   const ruta = usePathname();
   // Mientras se entrena o se firma no hay menú: hay que terminar o salir.
   if (ruta.startsWith("/entreno/") || ruta === "/firmar" || ruta.startsWith("/oferta")) return null;
   return (
     <nav className="menu">
       {items.map(([href, texto, icono, modo]) => (
-        <a key={href} href={href} className={modo} aria-current={ruta === href || ruta.startsWith(href + "/") || (modo === "movil" && ["/admin/leads", "/admin/entreno", "/admin/tarifas", "/admin/pagos", "/admin/informes", "/admin/automatizaciones", "/admin/perfil", "/admin/equipo"].some((r) => ruta.startsWith(r))) ? "page" : undefined}>
+        <a key={href} href={(numeros[href] && destinos[href]) || href} className={modo} aria-current={ruta === href || ruta.startsWith(href + "/") || (modo === "movil" && ["/admin/leads", "/admin/entreno", "/admin/tarifas", "/admin/pagos", "/admin/informes", "/admin/automatizaciones", "/admin/perfil", "/admin/equipo"].some((r) => ruta.startsWith(r))) ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={I[icono]} /></svg>
           {texto}
           {!!numeros[href] && <i className="cuenta">{numeros[href]}</i>}

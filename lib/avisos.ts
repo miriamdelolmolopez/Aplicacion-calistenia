@@ -167,7 +167,7 @@ export function avisarAdminReserva(userId: string, sesionId: string) {
       tipo: "admin_reserva",
       titulo: d.prueba ? `Clase de prueba: ${d.persona}` : `Nueva reserva: ${d.persona}`,
       cuerpo: `${d.clase.nombre} · ${fechaHora(d.clase.empieza_en, "es")} · ${d.apuntados}/${d.plazas}`,
-      enlace: "/admin/reservas",
+      enlace: "/admin/reservas?v=historial",
     });
     for (const a of admins.filter((x) => x.quiereCorreo)) {
       await enviarCorreo(correoReservaParaAdmin({ para: a.email, persona: d.persona, prueba: d.prueba, clase: d.clase, apuntados: d.apuntados, plazas: d.plazas }));
@@ -184,7 +184,7 @@ export function avisarAdminCancelacion(userId: string, sesionId: string, devuelt
       tipo: "admin_cancelacion",
       titulo: `Reserva cancelada: ${d.persona}`,
       cuerpo: `${d.clase.nombre} · ${fechaHora(d.clase.empieza_en, "es")} · ${d.apuntados}/${d.plazas}`,
-      enlace: "/admin/reservas",
+      enlace: "/admin/reservas?v=historial",
     });
     for (const a of admins.filter((x) => x.quiereCorreo)) {
       await enviarCorreo(correoCancelacionParaAdmin({ para: a.email, persona: d.persona, clase: d.clase, apuntados: d.apuntados, plazas: d.plazas, devuelta }));

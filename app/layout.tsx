@@ -62,7 +62,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {q && !enAlta && (deEquipo || !q.faltaFirmar) && <InvitaPush en={q.en} persona={q.id} />}
           {children}
         </main>
-        {menu.length > 0 && <Menu items={menu} numeros={numeros} />}
+        {menu.length > 0 && <Menu items={menu} numeros={numeros} destinos={{ "/admin/reservas": "/admin/reservas?v=historial" }} />}
         <Suspense><Aviso /></Suspense>
         {q && (deEquipo || (q.completo && !q.faltaFirmar)) && <Instalar en={q.en} persona={q.id} />}
         <CierraDesplegables />

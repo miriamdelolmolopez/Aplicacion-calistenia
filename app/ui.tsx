@@ -47,10 +47,10 @@ const ICONOS: Record<string, string> = {
   ubicaciones: "M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 8a2 2 0 100 4 2 2 0 000-4z",
 };
 
-export function Pestanas({ items, actual }: { items: [string, string, string][]; actual: string }) {
+export function Pestanas({ items, actual, numeros = {} }: { items: [string, string, string][]; actual: string; numeros?: Record<string, number> }) {
   return (
     <div className="tabs">
-      {items.map(([v, texto, href]) => <Link key={v} href={href} aria-current={v === actual ? "page" : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONOS[v] ?? ICONOS.lista} /></svg>{texto}</Link>)}
+      {items.map(([v, texto, href]) => <Link key={v} href={href} aria-current={v === actual ? "page" : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONOS[v] ?? ICONOS.lista} /></svg>{texto}{!!numeros[v] && <i className="cuenta-lead">{numeros[v]}</i>}</Link>)}
     </div>
   );
 }

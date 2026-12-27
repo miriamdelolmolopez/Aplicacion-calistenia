@@ -8,7 +8,8 @@ import { marcarVistos } from "./accionVistos";
 export default function Vistos({ pendientes }: { pendientes: string[] }) {
   const ruta = usePathname();
   const router = useRouter();
-  const seccion = pendientes.find((s) => ruta === s || ruta.startsWith(s + "/"));
+  // Las de reservas se quitan al ver el Historial, que es donde dice qué ha pasado.
+  const seccion = pendientes.find((s) => s !== "/admin/reservas" && (ruta === s || ruta.startsWith(s + "/")));
   useEffect(() => {
     if (!seccion) return;
     // Un momento, para que se llegue a ver el número antes de quitarlo.

@@ -28,6 +28,19 @@ export function Lugar({ en, pais, provincia, ciudad, zona, auto }: { en: boolean
   const laProvincia = useRef<HTMLInputElement>(null);
   const laCiudad = useRef<HTMLInputElement>(null);
   const laZona = useRef<HTMLSelectElement>(null);
+  // Los municipios (la lista del INE) se cargan solo cuando hacen falta.
+  const municipios = useRef<Record<string, string> | null>(null);
+  const cargar = () => { if (!municipios.current) void import("./municipios").then((m) => { municipios.current = m.MUNICIPIOS; }); };
+  const poblaciones = () => {
+    if (elPais.current?.value !== "ES" || !municipios.current) return [];
+    const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+    const puesta = sinTildes(laProvincia.current?.value ?? "");
+    const suya = Object.keys(municipios.current).find((p) => sinTildes(p) === puesta);
+    // Sin provincia reconocida, se busca en toda España (a partir de lo que se escriba).
+    if (suya) return municipios.current[suya].split("|");
+    return (laCiudad.current?.value.trim().length ?? 0) >= 2 ? Object.values(municipios.current).join("|").split("|") : [];
+  };
+  useEffect(cargar, []);
   const delMovil = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
   const calcular = () => {
     const p = elPais.current?.value;
@@ -55,7 +68,7 @@ export function Lugar({ en, pais, provincia, ciudad, zona, auto }: { en: boolean
         <Sugerir entrada={laProvincia} opciones={() => (elPais.current?.value === "ES" ? PROVINCIAS : [])} onElegir={calcular} name="provincia" defaultValue={provincia ?? ""} maxLength={80} required={auto} />
       </label>
       <label className="c">{en ? "Town or city" : "Población"}
-        <input ref={laCiudad} name="ciudad" defaultValue={ciudad ?? ""} maxLength={80} required={auto} autoComplete="address-level2" onChange={calcular} />
+        <Sugerir entrada={laCiudad} opciones={poblaciones} onElegir={calcular} name="ciudad" defaultValue={ciudad ?? ""} maxLength={80} required={auto} />
       </label>
       <label className="c">{en ? "Time zone" : "Zona horaria"}
         <select ref={laZona} name="zona_horaria" defaultValue={zona ?? (auto ? "Europe/Madrid" : "")} suppressHydrationWarning>

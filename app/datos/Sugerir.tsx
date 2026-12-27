@@ -11,7 +11,7 @@ export default function Sugerir({ opciones, entrada, onElegir, ...campo }: { opc
   const caja = useRef<HTMLSpanElement>(null);
   const buscar = (q: string) => {
     const t = limpio(q);
-    const todas = opciones();
+    const todas = [...new Set(opciones())];
     if (todas.some((o) => o === q)) return setLista([]);
     const empiezan = todas.filter((o) => limpio(o).startsWith(t));
     setLista([...empiezan, ...todas.filter((o) => !empiezan.includes(o) && limpio(o).includes(t))].slice(0, 60));
