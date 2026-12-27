@@ -11,8 +11,9 @@ export default function CierraDesplegables() {
         if (!d.contains(e.target as Node)) d.open = false;
       });
     };
-    document.addEventListener("click", cierra);
-    return () => document.removeEventListener("click", cierra);
+    // En fase de captura: se cierra aunque lo pulsado se quede el clic (tarjetas que se arrastran, botones que lo paran).
+    document.addEventListener("click", cierra, true);
+    return () => document.removeEventListener("click", cierra, true);
   }, []);
   return null;
 }

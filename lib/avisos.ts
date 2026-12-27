@@ -131,13 +131,13 @@ export function avisarCancelacionAlumno(userId: string, sesionId: string, devuel
 
 export type AvisoAdmin = "admin_avisa_reserva" | "admin_avisa_cancelacion" | "admin_avisa_minimo" | "admin_avisa_regalos" | "admin_avisa_borrado" | "admin_avisa_caducan";
 
-// Las administradoras que quieren recibir un aviso concreto. Se leen todas las columnas y lo que no existe
-// (o no se ha tocado) cuenta como activado, así no se pierde ningún aviso si falta la columna.
-export async function administradoras(aviso: AvisoAdmin): Promise<{ id: string; email: string; nombre: string | null }[]> {
+// Las administradoras, y si cada una quiere este aviso también por correo (lo de la aplicación lo decide
+// notificarApp). Lo que no existe o no se ha tocado cuenta como activado.
+export async function administradoras(aviso: AvisoAdmin): Promise<{ id: string; email: string; nombre: string | null; quiereCorreo: boolean }[]> {
   const { data } = await createAdminClient().from("profiles").select("*").eq("rol", "admin");
   return ((data ?? []) as unknown as Record<string, unknown>[])
-    .filter((a) => enviable(a.email as string | null) && a[aviso] !== false)
-    .map((a) => ({ id: a.id as string, email: a.email as string, nombre: (a.nombre as string | null) ?? null }));
+    .filter((a) => enviable(a.email as string | null))
+    .map((a) => ({ id: a.id as string, email: a.email as string, nombre: (a.nombre as string | null) ?? null, quiereCorreo: a[aviso] !== false }));
 }
 
 async function datosParaAdmin(userId: string, sesionId: string) {
@@ -169,7 +169,7 @@ export function avisarAdminReserva(userId: string, sesionId: string) {
       cuerpo: `${d.clase.nombre} · ${fechaHora(d.clase.empieza_en, "es")} · ${d.apuntados}/${d.plazas}`,
       enlace: "/admin/reservas",
     });
-    for (const a of admins) {
+    for (const a of admins.filter((x) => x.quiereCorreo)) {
       await enviarCorreo(correoReservaParaAdmin({ para: a.email, persona: d.persona, prueba: d.prueba, clase: d.clase, apuntados: d.apuntados, plazas: d.plazas }));
     }
   });
@@ -186,7 +186,7 @@ export function avisarAdminCancelacion(userId: string, sesionId: string, devuelt
       cuerpo: `${d.clase.nombre} · ${fechaHora(d.clase.empieza_en, "es")} · ${d.apuntados}/${d.plazas}`,
       enlace: "/admin/reservas",
     });
-    for (const a of admins) {
+    for (const a of admins.filter((x) => x.quiereCorreo)) {
       await enviarCorreo(correoCancelacionParaAdmin({ para: a.email, persona: d.persona, clase: d.clase, apuntados: d.apuntados, plazas: d.plazas, devuelta }));
     }
   });
@@ -323,7 +323,7 @@ export async function avisarMinimos(): Promise<number> {
         enlace: "/admin/reservas",
         ref: c.id,
       });
-      for (const a of admins) {
+      for (const a of admins.filter((x) => x.quiereCorreo)) {
         if (!(await reclamar("minimo_clase", c.id, a.id))) continue;
         const ok = await enviarCorreo(correoMinimoNoAlcanzado({ para: a.email, clase: info(c), apuntados, minimo }));
         if (ok) enviados++;

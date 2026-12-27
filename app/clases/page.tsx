@@ -115,7 +115,14 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
       .filter((r) => clave(r.sesiones_clase.empieza_en).startsWith(mes) && r.estado !== "cancelada_clase")
       .sort((a, b) => b.sesiones_clase.empieza_en.localeCompare(a.sesiones_clase.empieza_en));
     const fue = (r: (typeof historial)[number]) => r.estado === "reservada" && r.asistencia !== "no_asistio";
+    // Lo que ya tiene reservado de ese mes y todavía no ha llegado: en azul.
+    const { data: futuras } = await db.from("reservas").select("sesiones_clase!inner(empieza_en, estado)").eq("user_id", q.id).eq("estado", "reservada")
+      .gte("sesiones_clase.empieza_en", new Date().toISOString()).eq("sesiones_clase.estado", "programada");
     const marca = new Map<number, string>();
+    for (const r of (futuras ?? []) as unknown as { sesiones_clase: { empieza_en: string } }[]) {
+      const dia = clave(r.sesiones_clase.empieza_en);
+      if (dia.startsWith(mes)) marca.set(Number(dia.slice(8)), "res");
+    }
     for (const r of historial) marca.set(Number(clave(r.sesiones_clase.empieza_en).slice(8)), fue(r) ? "si" : "no");
     const [a, m] = mes.split("-").map(Number);
     const hueco = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
@@ -136,7 +143,7 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
           {Array.from({ length: hueco }, (_, i) => <span key={"h" + i} />)}
           {Array.from({ length: new Date(Date.UTC(a, m, 0)).getUTCDate() }, (_, i) => <span key={i} className={marca.get(i + 1)}>{i + 1}</span>)}
         </div>
-        <p><small>{t("Verde: fuiste · Rojo con ✕: cancelada, anulada o no fuiste", "Green: attended · Red ✕: cancelled or missed")}</small></p>
+        <p><small>{t("Azul: reservada · Verde: fuiste · Rojo con ✕: cancelada, anulada o no fuiste", "Blue: booked · Green: attended · Red ✕: cancelled or missed")}</small></p>
         <Lista>{historial.map((r, i) => <Fila key={i} t={r.sesiones_clase.tipos_clase.nombre} s={`${diaLargo(r.sesiones_clase.empieza_en, q.en)} · ${hora(r.sesiones_clase.empieza_en)}`} d={<span className={"pill " + (fue(r) ? "ok" : "mal")}>{fue(r) ? t("Asistió", "Attended") : t("No vino", "Missed")}</span>} />)}</Lista>
       </>
     );

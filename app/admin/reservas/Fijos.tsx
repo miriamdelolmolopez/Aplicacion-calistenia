@@ -28,6 +28,11 @@ export default async function Fijos({ tipos, plantilla }: { tipos: Tipo[]; plant
     db.from("plantilla_fijas").select("id, user_id, tipo_id, dia_semana, hora").eq("plantilla_id", pl.id).order("dia_semana").order("hora"),
     listaClientes(),
   ]);
+  const { data: plazo } = await db.from("ajustes").select("valor").eq("clave", "recuperacion_dias").maybeSingle();
+  const general = Number(plazo?.valor ?? 30);
+  // Plazos propios. Antes del paso 171 en la base de datos la columna no existe y solo se ofrece el general.
+  const propios = await db.from("profiles").select("id, recuperacion_dias").in("id", (filas ?? []).map((f) => f.user_id as string));
+  const propioDe = new Map((propios.data ?? []).map((x) => [x.id as string, x.recuperacion_dias as number | null]));
   const claveHora = (x: { tipo_id: string; dia_semana: number; hora: string }) => `${x.tipo_id}|${x.dia_semana}|${x.hora.slice(0, 5)}`;
   const textoHora = (x: { tipo_id: string; dia_semana: number; hora: string }) => `${DIAS[x.dia_semana - 1]} ${x.hora.slice(0, 5)} · ${tipos.find((t) => t.id === x.tipo_id)?.nombre ?? "Clase"}`;
   const nombre = new Map(clientes.map((c) => [c.id, c.nombreCompleto]));
@@ -71,6 +76,12 @@ export default async function Fijos({ tipos, plantilla }: { tipos: Tipo[]; plant
         <Boton clase="b">Hacer fijo/a</Boton>
       </form>
 
+      <form className="tarj fila-guardar" action={a.guardarRecuperacion}>
+        <label className="c">Días para recuperar una clase cancelada a tiempo (general)<input type="number" name="dias" min={0} max={365} defaultValue={general} required /></label>
+        <small>Con 0 no se recupera: la clase vuelve a su tarifa.</small>
+        <Boton clase="b">Guardar</Boton>
+      </form>
+
       <h2>Clientes fijos ({personas.length})</h2>
       {!personas.length && <p><small>Nadie tiene plaza fija en esta plantilla todavía.</small></p>}
       {personas.map((p) => {
@@ -89,6 +100,13 @@ export default async function Fijos({ tipos, plantilla }: { tipos: Tipo[]; plant
               : <b>Sin clases disponibles: no se le apuntará hasta que renueve.</b>}</small></p>
             {!!llenas.length && <p><small>⚠️ No ha cabido (clase llena): {llenas.map((x) => corta(x.dia)).join(", ")}</small></p>}
             {!!otras.length && libres > 0 && <p><small>⚠️ Sin apuntar: {otras.map((x) => corta(x.dia)).join(", ")} (no le llegan las clases, la tarifa o tiene un pago pendiente)</small></p>}
+            {!propios.error && (
+              <form className="linea" action={a.guardarRecuperacionDe}><input type="hidden" name="persona" value={p} />
+                <small>Días para recuperar</small>
+                <input className="in" type="number" name="dias" min={0} max={365} style={{ width: 90, flex: "none" }} defaultValue={propioDe.get(p) ?? ""} placeholder={String(general)} aria-label={`Días para recuperar de ${nombre.get(p) ?? ""}`} />
+                <Boton clase="b x">Guardar</Boton>
+              </form>
+            )}
             {(filas ?? []).filter((f) => f.user_id === p).map((f) => (
               <div className="pers" key={f.id}>
                 <span className="n">{textoHora(f)}</span>

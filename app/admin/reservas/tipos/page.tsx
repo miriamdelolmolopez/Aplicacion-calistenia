@@ -4,12 +4,11 @@ import { admin } from "@/lib/yo";
 import { Pestanas } from "../../../ui";
 import { TABS_RESERVAS } from "../tabs";
 import { Boton } from "../../../Cliente";
-import { duplicarTipo, eliminarTipo, guardarRecuperacion } from "./acciones";
+import { duplicarTipo, eliminarTipo } from "./acciones";
 
 export default async function TiposReserva() {
   const { db } = await admin("Reservas");
   const { data } = await db.from("tipos_clase").select("id, nombre, duracion_min, plazas_max, ubicacion, color").order("orden").order("nombre");
-  const { data: plazo } = await db.from("ajustes").select("valor").eq("clave", "recuperacion_dias").maybeSingle();
   return (
     <>
       <h1>Reservas</h1>
@@ -33,12 +32,6 @@ export default async function TiposReserva() {
         </div>
       ))}
       </Ordenable>
-      <h2>Plazas fijas</h2>
-      <form className="tarj" action={guardarRecuperacion}>
-        <label className="c">Días para recuperar una clase cancelada a tiempo<input type="number" name="dias" min={0} max={365} defaultValue={Number(plazo?.valor ?? 30)} required /></label>
-        <small>Con 0 no se recupera: la clase vuelve a su tarifa.</small>
-        <Boton clase="b">Guardar</Boton>
-      </form>
     </>
   );
 }

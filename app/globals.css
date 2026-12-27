@@ -366,7 +366,7 @@ html[data-tema=oscuro] .rank .fila>i{background:#1e2b4d}
 
 /* Entrenamiento en el móvil: cada fila es una ficha, sin columnas escondidas a un lado. */
 .et-ord{display:none}
-@media (max-width:699px){
+@media (max-width:899px){
 .et-ord{display:block;border:1px solid var(--ln);border-radius:99px;padding:6px 10px;font-size:13px;background:var(--bl);max-width:45%}
 .et-scroll{overflow:visible}
 table.et{min-width:0}
@@ -697,3 +697,16 @@ html[data-letra=p]{--z:.9}html[data-letra=g]{--z:1.17}html[data-letra=mg]{--z:1.
 html[data-letra]{zoom:var(--z,1)}
 .letra{display:grid;gap:12px;padding:10px 10px 12px;font-size:14px}.letra>div{display:flex;justify-content:center;gap:20px}.letra button{width:44px;height:44px;flex:none;border:1px solid var(--gr);border-radius:50%;padding:0;text-align:center;font-weight:700;background:var(--bl);color:var(--tx)}.letra button:disabled{opacity:.4}
 .invita{background:var(--az2);border-radius:14px;padding:12px 14px;margin-bottom:12px;display:grid;gap:8px}.invita>div{display:flex;gap:8px}
+/* Si algo no cabe, se ajusta a la pantalla: los textos largos parten de línea y nada se sale por los lados. */
+main{overflow-wrap:break-word}
+main img,main video,main svg{max-width:100%}
+main input,main select,main textarea{min-width:0;max-width:100%}
+main .linea,main .cabsec{flex-wrap:wrap}
+.fila-guardar small{display:block;margin:4px 0 10px}.fila-guardar button{display:block}
+.mes span.res{background:var(--az);color:#fff;font-weight:700}
+.sel2>details.capsula:not([open]),.sel2>details.capsula:not([open])>summary{margin:0}
+/* La franja blanca del título es solo para el que abre la pantalla; a media página, el título va sin franja. */
+main>h1:not(:first-child):not(.atras+h1){background:none;border:0;margin:4px 0 14px;padding:0}
+main>h1:not(:first-child):not(.atras+h1)+.tabs{background:none;margin:0 0 14px;padding:0}
+.cuenta-foto{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:99px;background:#dc2626;color:#fff;font-style:normal;font-size:11px;font-weight:700;line-height:18px;text-align:center;pointer-events:none}
+.sugerir{position:relative;display:block}.sugerir>input{width:100%}.sugerir>.sel-lista{display:block;max-height:220px;overflow:auto}

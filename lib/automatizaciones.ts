@@ -258,7 +258,7 @@ export async function felicitarCumpleanos(): Promise<number> {
               ? `Un 10 % de descuento en cualquier servicio, válido 30 días (no tiene ninguna tarifa activa). Ya lo he creado en Descuentos como «${descuentoCreado}»: elígelo al cobrarle.`
               : "Ninguno: no tiene tarifa activa y no se ha podido crear el descuento; créaselo tú en Descuentos.";
       await notificarApp(admins.map((x) => x.id), { tipo: "admin_regalos", titulo: `Hoy cumple ${edad} años ${nombre}`, cuerpo: `${edad} años · ${regaloAdmin}`.slice(0, 140), enlace: "/admin", ref: `${ref}:admin` });
-      for (const ad of admins) {
+      for (const ad of admins.filter((x) => x.quiereCorreo)) {
         await enviarCorreo(
           correoAutomatico({
             para: ad.email,
@@ -271,6 +271,37 @@ Regalo: ${regaloAdmin}`,
             ruta: regalo === "videollamada" ? "/admin/automatizaciones" : "/admin",
           }),
         );
+      }
+    }
+  });
+  return enviados;
+}
+
+// Aviso para ti: quién cumple años hoy. Si la automatización de cumpleaños está encendida ya te avisa ella.
+export async function avisarAdminCumples(): Promise<number> {
+  let enviados = 0;
+  await protegido("cumpleaños (admin)", async () => {
+    if (await cargar("cumple")) return;
+    const hoy = hoyMadrid();
+    const bisiesto = (hoy.anio % 4 === 0 && hoy.anio % 100 !== 0) || hoy.anio % 400 === 0;
+    const { data } = await createAdminClient().from("profiles").select("id, nombre, apellidos, email, fecha_nacimiento").eq("rol", "alumno").not("fecha_nacimiento", "is", null);
+    const cumplen = ((data ?? []) as { id: string; nombre: string | null; apellidos: string | null; email: string | null; fecha_nacimiento: string }[]).filter((x) => {
+      const [, m, d] = x.fecha_nacimiento.split("-").map(Number);
+      return (m === hoy.mes && d === hoy.dia) || (!bisiesto && m === 2 && d === 29 && hoy.mes === 2 && hoy.dia === 28);
+    });
+    if (!cumplen.length) return;
+    const admins = await administradoras("admin_avisa_regalos");
+    for (const p of cumplen) {
+      const nombre = [p.nombre, p.apellidos].filter(Boolean).join(" ") || p.email || "Alguien";
+      const titulo = `Hoy cumple ${hoy.anio - Number(p.fecha_nacimiento.slice(0, 4))} años ${nombre}`;
+      const ref = `cumple-admin:${p.id}:${hoy.anio}`;
+      // Una vez al año por persona (ni la campana ni el correo se repiten).
+      const { data: previa } = await createAdminClient().from("notificaciones").select("id").eq("tipo", "admin_regalos").eq("ref", ref).limit(1);
+      if ((previa ?? []).length > 0) continue;
+      await notificarApp(admins.map((a) => a.id), { tipo: "admin_regalos", titulo, cuerpo: "Felicítale hoy.", enlace: `/admin/clientes/${p.id}`, ref });
+      for (const ad of admins.filter((x) => x.quiereCorreo)) {
+        const ok = await enviarCorreo(correoAutomatico({ para: ad.email, idioma: "es", asunto: titulo, mensaje: `${titulo}.`, valores: {}, ruta: `/admin/clientes/${p.id}` }));
+        if (ok) enviados++;
       }
     }
   });
@@ -300,7 +331,7 @@ export async function avisarAdminBonosPorCaducar(): Promise<number> {
     await notificarApp(admins.map((a) => a.id), { tipo: "admin_caducan", titulo, cuerpo: resumen.slice(0, 140), enlace: "/admin", ref });
 
     const lineas = lista.map((l) => `• ${l.nombre} · ${l.tarifa} · caduca ${l.cuando}`).join("\n");
-    for (const ad of admins) {
+    for (const ad of admins.filter((x) => x.quiereCorreo)) {
       const ok = await enviarCorreo(
         correoAutomatico({ para: ad.email, idioma: "es", asunto: titulo, mensaje: `Estas tarifas o bonos caducan pronto:\n\n${lineas}`, valores: {}, ruta: "/admin" }),
       );

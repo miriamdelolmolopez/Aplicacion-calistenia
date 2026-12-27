@@ -367,3 +367,25 @@ export async function quitarFija(f: FormData) {
   await anotar("Quitó una plaza fija", { persona });
   volver(ruta(f), "Plaza fija quitada. Se liberan sus clases que aún no han pasado.");
 }
+
+// Cuántos días hay para recuperar una clase de plaza fija cancelada a tiempo: el general.
+export async function guardarRecuperacion(f: FormData) {
+  const { db } = await admin("Reservas", "editar");
+  const dias = Number(f.get("dias") || NaN);
+  const vuelta = "/admin/reservas?v=fijos";
+  if (!Number.isInteger(dias) || dias < 0 || dias > 365) volver(vuelta, "Escribe un número entre 0 y 365");
+  const { error } = await db.from("ajustes").upsert({ clave: "recuperacion_dias", valor: String(dias), actualizado_en: new Date().toISOString() }, { onConflict: "clave" });
+  volver(vuelta, error ? "No se ha podido guardar" : "Guardado");
+}
+
+// El plazo propio de una persona (vacío = el general).
+export async function guardarRecuperacionDe(f: FormData) {
+  const { db } = await admin("Reservas", "editar");
+  const persona = String(f.get("persona") ?? "");
+  const texto = String(f.get("dias") ?? "").trim();
+  const dias = texto === "" ? null : Number(texto);
+  const vuelta = "/admin/reservas?v=fijos";
+  if (!/^[0-9a-f-]{36}$/.test(persona) || (dias !== null && (!Number.isInteger(dias) || dias < 0 || dias > 365))) volver(vuelta, "Escribe un número entre 0 y 365");
+  const { error } = await db.from("profiles").update({ recuperacion_dias: dias }).eq("id", persona);
+  volver(vuelta, error ? "No se ha podido guardar" : "Guardado");
+}

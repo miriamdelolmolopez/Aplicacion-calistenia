@@ -67,6 +67,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     await admin.from("leads").update({ info: [...previa, ...nuevas].slice(0, 80), actualizado_en: new Date().toISOString() }).eq("id", existente.id);
     const estado = (existente.leads_estados as unknown as { nombre: string } | null)?.nombre ?? "";
     await admin.from("leads_notas").insert({ lead_id: existente.id, entrenador_id: entrenadorId, texto: `Volvió a rellenar el formulario «${conexion.nombre}».`, estado_nombre: estado, autor: "Formulario" });
+    after(() => avisarAdmin({ tipo: "admin_lead", titulo: "Un lead ha vuelto a escribir", frase: `${lead.nombre} · ${lead.email} (formulario «${conexion.nombre}»)`, ruta: `/admin/leads/${existente.id}`, ref: `${existente.id}:${Date.now()}` }));
   } else {
     const estados = await estadosDe(entrenadorId);
     if (estados.length === 0) return responder({ ok: false, error: "No se ha podido crear el lead." }, 500);

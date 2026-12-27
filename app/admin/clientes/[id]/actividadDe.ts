@@ -57,6 +57,18 @@ export async function actividadDe(persona: string): Promise<Hecho[]> {
     else salida.push({ cuando: x.pagado_en as string, tipo: "pagos", texto: "Pago registrado", detalle: euro(x.importe_centimos as number), quien: "", sinHora: true });
   }
   if (p?.creado_en && !apunte(p.creado_en as string, ["Dio de alta"])) salida.push({ cuando: p.creado_en as string, tipo: "ficha", texto: "Alta en CalisCoach", detalle: "", quien: "" });
+  // Lo que la persona hace por su cuenta y no queda en el historial de cambios del equipo.
+  const [{ data: borrados }, { data: firmas }, { data: esperas }] = await Promise.all([
+    db.from("solicitudes_borrado").select("creada_en").eq("user_id", persona),
+    db.from("firmas_legales").select("firmado_en, nombre").eq("user_id", persona),
+    db.from("lista_espera").select("creado_en, sesiones_clase(empieza_en, tipos_clase(nombre))").eq("user_id", persona),
+  ]);
+  for (const x of borrados ?? []) salida.push({ cuando: x.creada_en as string, tipo: "ficha", texto: "Pidió borrar su cuenta", detalle: "", quien: "" });
+  for (const x of firmas ?? []) salida.push({ cuando: x.firmado_en as string, tipo: "ficha", texto: "Aceptó un texto legal", detalle: String(x.nombre ?? ""), quien: "" });
+  for (const x of (esperas ?? []) as unknown as { creado_en: string; sesiones_clase: Clase | null }[]) {
+    const c = x.sesiones_clase;
+    salida.push({ cuando: x.creado_en, tipo: "reservas", texto: "Se apuntó a la lista de espera", detalle: c ? `Clase: ${c.tipos_clase?.nombre ?? "Clase"}, ${diaLargo(c.empieza_en)} a las ${hora(c.empieza_en)}` : "", quien: "" });
+  }
   // El resto de cambios del equipo.
   for (const c of libres) if (!c.usado || c.accion === "Dio de alta") salida.push({ cuando: c.creado_en, tipo: tipoDe(c.accion), texto: c.accion, detalle: c.detalle, quien: autor(c) });
   return salida.sort((a, b) => Date.parse(b.cuando) - Date.parse(a.cuando));

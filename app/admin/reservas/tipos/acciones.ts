@@ -79,11 +79,3 @@ export async function eliminarTipo(f: FormData) {
   await anotar("Eliminó un tipo de reserva", { detalle: cual });
   volver(AQUI, "Eliminado");
 }
-
-export async function guardarRecuperacion(f: FormData) {
-  const { db } = await admin("Reservas", "editar");
-  const dias = entero(f, "dias", 0, 365);
-  if (dias === null) volver(AQUI, "Escribe un número entre 0 y 365");
-  const { error } = await db.from("ajustes").upsert({ clave: "recuperacion_dias", valor: String(dias), actualizado_en: new Date().toISOString() }, { onConflict: "clave" });
-  volver(AQUI, error ? "No se ha podido guardar" : "Guardado");
-}

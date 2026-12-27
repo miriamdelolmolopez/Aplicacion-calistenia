@@ -14,4 +14,6 @@ export const ADMIN: Aviso[] = [
   { correo: "admin_avisa_cancelacion", app: "admin_cancelacion", es: "Alguien cancela", en: "Someone cancels" },
   { correo: "admin_avisa_minimo", app: "admin_minimo", es: "Clase sin el mínimo", en: "Class below minimum" },
   { correo: "admin_avisa_caducan", app: "admin_caducan", es: "Bonos a punto de caducar", en: "Passes about to expire" },
+  { correo: "admin_avisa_regalos", app: "admin_regalos", es: "Cumpleaños de alumnos/as", en: "Students’ birthdays" },
+  { correo: "admin_avisa_borrado", app: "admin_borrado", es: "Alguien pide borrar su cuenta", en: "Someone asks to delete their account" },
 ];

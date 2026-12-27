@@ -21,9 +21,9 @@ const ERRORES: [string, string, string][] = [
   ["Tienes plaza fija", "Tienes plaza fija: si no puedes venir, avísanos y te apuntamos", "You have a fixed spot: if you cannot make it, tell us and we will book you in"],
   ["Todavía no se puede", "Todavía no se puede reservar", "Booking is not open yet"],
   ["Ya tienes plaza", "Ya tienes plaza", "You already have a spot"],
+  ["caduca", "Tu bono caduca antes de esa clase", "Your pass expires before that class"],
   ["bono", "No tienes créditos para esta clase", "You have no credits for this class"],
   ["gasta", "No te queda crédito libre: el resto ya lo tienes reservado o gastado", "No free credit: the rest is already booked or used"],
-  ["caduca", "Tu bono caduca antes de esa clase", "Your pass expires before that class"],
   ["Solo los alumnos", "Solo alumnos/as con bono", "Only students with a pass"],
 ];
 

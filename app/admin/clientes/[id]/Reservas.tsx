@@ -33,7 +33,8 @@ export default function Reservas({ persona, filas, tarifas, hoy }: { persona: st
   // Las tarjetas, la lista y el calendario enseñan lo mismo: lo de la tarifa y las fechas elegidas.
   const deTarifa = filas.filter((x) => !tarifa || x.bono === tarifa);
   const enFechas = deTarifa.filter((x) => vista === "cal" || ((!desde || x.dia >= desde) && (!hasta || x.dia <= hasta)));
-  const historial = enFechas.filter((x) => x.estado !== "proxima");
+  // En la lista salen todas, también las que aún no han llegado (marcadas como «Próxima»).
+  const historial = enFechas;
   const sinAsistir = (x: ReservaFila) => x.estado !== "proxima" && x.estado !== "asistio" && x.estado !== "novino";
   const grupos = {
     proximas: ["Próximas", enFechas.filter((x) => x.estado === "proxima").reverse()],

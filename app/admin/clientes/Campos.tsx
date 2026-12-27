@@ -89,6 +89,7 @@ export function CamposInvitado({ hoy }: { hoy: string }) {
         <label className="c">Desde<input type="date" name="desde" required defaultValue={hoy} /></label>
         <label className="c">Hasta<input type="date" name="hasta" required defaultValue={mas(hoy, 30)} /></label>
       </div>
+      <small>«Hasta» es el último día en que puede usarlo: tiene que llegar, como mínimo, al día de la clase que vaya a probar.</small>
     </>
   );
 }

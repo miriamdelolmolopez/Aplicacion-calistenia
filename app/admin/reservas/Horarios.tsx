@@ -174,6 +174,26 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
     celdas = (data ?? []).map((s) => ({ id: s.id, txt: `${hora(s.empieza_en)} ${nombreTipo(s.tipo_id)}`, color: colorTipo(s.tipo_id), href: `/admin/reservas?v=horarios&e=${s.id}`, cancel: s.estado === "cancelada", col: (new Date(clave(s.empieza_en) + "T12:00:00Z").getUTCDay() + 6) % 7, h: Number(hora(s.empieza_en).slice(0, 2)), m: Number(hora(s.empieza_en).slice(3, 5)) || 0, dur: Number(s.duracion_min) || durDe(s.tipo_id) }));
     cab = DIAS.map((x, i) => ({ t: `${x.slice(0, 3)} ${Number(mas(l, i).slice(8))}`, hoy: mas(l, i) === hoy() }));
   }
+  // Las clases que coinciden en el mismo rato van una al lado de la otra, no encima.
+  const sitio = new Map<string, { n: number; de: number }>();
+  for (let col = 0; col < 7; col++) {
+    const delDia = celdas.filter((c) => c.col === col).map((c) => ({ id: c.id, ini: c.h * 60 + c.m, fin: c.h * 60 + c.m + Math.max(20, c.dur) })).sort((x, y) => x.ini - y.ini);
+    let grupo: { id: string; n: number }[] = [], carriles: number[] = [], finGrupo = 0;
+    const cerrar = () => { for (const g of grupo) sitio.set(g.id, { n: g.n, de: carriles.length }); grupo = []; carriles = []; };
+    for (const c of delDia) {
+      if (c.ini >= finGrupo) cerrar();
+      let n = carriles.findIndex((fin) => fin <= c.ini);
+      if (n < 0) n = carriles.length;
+      carriles[n] = c.fin;
+      finGrupo = Math.max(finGrupo, c.fin);
+      grupo.push({ id: c.id, n });
+    }
+    cerrar();
+  }
+  const ancho = (id: string): React.CSSProperties => {
+    const s = sitio.get(id);
+    return s && s.de > 1 ? { left: `calc(${(100 * s.n) / s.de}% + 2px)`, right: `calc(${100 - (100 * (s.n + 1)) / s.de}% + 2px)`, padding: "4px 2px" } : {};
+  };
   const horas = celdas.map((c) => c.h);
   const h0 = horas.length ? Math.min(...horas) : 9;
   const h1 = horas.length ? Math.max(...horas) : 21;
@@ -227,7 +247,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
         {filasH.map((h) => (
           <div key={h} style={{ display: "contents" }}>
             <div className="hh">{String(h).padStart(2, "0")}:00</div>
-            {DIAS.map((_, col) => <div key={col}>{celdas.filter((c) => c.col === col && c.h === h).map((c) => <Link key={c.id} href={c.href} className={c.cancel ? "cancelada" : c.color ? "tc" : undefined} style={{ top: c.m + 3, height: Math.max(20, c.dur - 6), ...(c.color ? ({ "--tc": c.color } as React.CSSProperties) : {}) }}>{c.txt}</Link>)}</div>)}
+            {DIAS.map((_, col) => <div key={col}>{celdas.filter((c) => c.col === col && c.h === h).map((c) => <Link key={c.id} href={c.href} className={c.cancel ? "cancelada" : c.color ? "tc" : undefined} style={{ top: c.m + 3, height: Math.max(20, c.dur - 6), ...ancho(c.id), ...(c.color ? ({ "--tc": c.color } as React.CSSProperties) : {}) }}>{c.txt}</Link>)}</div>)}
           </div>
         ))}
       </div>

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 
 // Cómo añadir CalisCoach a la pantalla de inicio. Sale solo en el móvil, mientras no esté añadida:
 // «Más tarde» la vuelve a enseñar a los 3 días y «Ya lo he hecho» no la enseña más en ese móvil.
-const CLAVE = "instalar";
 const ESPERA = 3 * 864e5;
 
 export function Pasos({ en, inicial }: { en: boolean; inicial: "iphone" | "android" }) {
@@ -37,7 +36,8 @@ export function Pasos({ en, inicial }: { en: boolean; inicial: "iphone" | "andro
   );
 }
 
-export default function Instalar({ en }: { en: boolean }) {
+export default function Instalar({ en, persona }: { en: boolean; persona: string }) {
+  const CLAVE = `instalar:${persona}`;
   const [movil, setMovil] = useState<"iphone" | "android" | null>(null);
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function Instalar({ en }: { en: boolean }) {
       if (/iPhone|iPad|iPod/.test(ua)) setMovil("iphone");
       else if (/Android/.test(ua)) setMovil("android");
     } catch {}
-  }, []);
+  }, [CLAVE]);
 
   if (!movil) return null;
   const cerrar = (valor: string) => {

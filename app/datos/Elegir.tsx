@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Sugerir from "./Sugerir";
 import { paisDeZona, PROVINCIAS, TODAS, zonaPara } from "./zonas";
 
 // «¿Cómo me has conocido?»: el valor que se guarda va en español; al lado, cómo se lee en inglés.
@@ -30,8 +31,6 @@ export function Lugar({ en, pais, provincia, ciudad, zona, auto }: { en: boolean
   const delMovil = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
   const calcular = () => {
     const p = elPais.current?.value;
-    // Las sugerencias de provincia son las de España.
-    laProvincia.current!.setAttribute("list", p === "ES" ? "provincias" : "");
     if (p) laZona.current!.value = zonaPara(p, [laCiudad.current!.value, laProvincia.current!.value], delMovil());
   };
 
@@ -52,9 +51,9 @@ export function Lugar({ en, pais, provincia, ciudad, zona, auto }: { en: boolean
         <select ref={elPais} name="pais" defaultValue={pais ?? (auto ? "ES" : "")} onChange={calcular} suppressHydrationWarning>{!auto && sinDecir}{paises.map(([c, n]) => <option key={c} value={c} suppressHydrationWarning>{n}</option>)}</select>
       </label>
       <label className="c">{en ? "Province or region" : "Provincia"}
-        <input ref={laProvincia} name="provincia" defaultValue={provincia ?? ""} maxLength={80} list="provincias" required={auto} autoComplete="address-level1" onChange={calcular} />
+        {/* Las sugerencias de provincia son las de España. */}
+        <Sugerir entrada={laProvincia} opciones={() => (elPais.current?.value === "ES" ? PROVINCIAS : [])} onElegir={calcular} name="provincia" defaultValue={provincia ?? ""} maxLength={80} required={auto} />
       </label>
-      <datalist id="provincias">{PROVINCIAS.map((p) => <option key={p} value={p} />)}</datalist>
       <label className="c">{en ? "Town or city" : "Población"}
         <input ref={laCiudad} name="ciudad" defaultValue={ciudad ?? ""} maxLength={80} required={auto} autoComplete="address-level2" onChange={calcular} />
       </label>

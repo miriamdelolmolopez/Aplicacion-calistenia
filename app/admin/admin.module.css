@@ -1063,3 +1063,8 @@ a.opcion:hover {
 /* Título de Leads en la misma franja blanca que el resto de pantallas. */
 .pagina > header.barra { background: var(--bl); margin: calc(-1 * var(--pt) - 16px) calc(-1 * var(--px) - 20px) 0; padding: 18px 104px 15px var(--px); border-bottom: 1px solid var(--ln); }
 .pagina > header.barra h1 { font-size: 17px; font-weight: 600; }
+
+/* En el móvil la franja del título llega justo a los bordes, sin salirse. */
+@media (max-width: 600px) {
+  .pagina > header.barra { margin-left: calc(-1 * var(--px) - 12px); margin-right: calc(-1 * var(--px) - 12px); }
+}

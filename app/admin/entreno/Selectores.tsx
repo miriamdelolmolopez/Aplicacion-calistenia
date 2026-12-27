@@ -19,8 +19,9 @@ function Campo({ titulo, obligatorio, opciones, valor, onChange, multiple, max =
   useEffect(() => {
     if (!abierto) return;
     const fuera = (e: MouseEvent) => { if (caja.current && !caja.current.contains(e.target as Node)) { setAbierto(false); setQ(""); } };
-    document.addEventListener("mousedown", fuera);
-    return () => document.removeEventListener("mousedown", fuera);
+    // «pointerdown» en captura: al arrastrar tarjetas se anula el «mousedown» y la lista no se enteraba.
+    document.addEventListener("pointerdown", fuera, true);
+    return () => document.removeEventListener("pointerdown", fuera, true);
   }, [abierto]);
   const todas: Op[] = [...opciones, ...valor.filter((v) => !opciones.some((o) => o.valor === v)).map((v) => ({ valor: v, texto: v }))];
   const texto = (v: string) => todas.find((o) => o.valor === v)?.texto ?? v;
