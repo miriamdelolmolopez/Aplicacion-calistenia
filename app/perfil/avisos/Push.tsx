@@ -13,6 +13,17 @@ function aBytes(base64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(crudo, (c) => c.charCodeAt(0));
 }
 
+// Pide permiso, apunta este dispositivo y lo guarda. Lanza un error si no se puede.
+export async function suscribirPush() {
+  if ((await Notification.requestPermission()) !== "granted") throw new Error("permiso");
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(CLAVE_PUBLICA) }));
+  const j = sub.toJSON();
+  const r = await guardarSuscripcionPush({ endpoint: sub.endpoint, p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" });
+  if (!r.ok) throw new Error("guardar");
+}
+
 // Activa o desactiva las notificaciones en este móvil u ordenador (aparecen como cualquier otra notificación del teléfono).
 export function ActivarPush({ en }: { en: boolean }) {
   const [estado, setEstado] = useState<Estado>("cargando");
@@ -37,20 +48,11 @@ export function ActivarPush({ en }: { en: boolean }) {
   async function activar() {
     setError("");
     try {
-      const permiso = await Notification.requestPermission();
-      if (permiso !== "granted") {
-        setEstado("bloqueado");
-        return;
-      }
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(CLAVE_PUBLICA) }));
-      const j = sub.toJSON();
-      const r = await guardarSuscripcionPush({ endpoint: sub.endpoint, p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" });
-      if (!r.ok) throw new Error("guardar");
+      await suscribirPush();
       setEstado("activo");
     } catch {
-      setError(en ? "Could not turn them on. Try again." : "No se han podido activar. Inténtalo de nuevo.");
+      if (Notification.permission !== "granted") setEstado("bloqueado");
+      else setError(en ? "Could not turn them on. Try again." : "No se han podido activar. Inténtalo de nuevo.");
     }
   }
 

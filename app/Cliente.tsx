@@ -70,7 +70,7 @@ export function Menu({ items, numeros = {} }: { items: [string, string, string, 
   return (
     <nav className="menu">
       {items.map(([href, texto, icono, modo]) => (
-        <a key={href} href={href} className={modo} aria-current={ruta === href || ruta.startsWith(href + "/") || (modo === "movil" && ["/admin/leads", "/admin/entreno", "/admin/tarifas", "/admin/informes", "/admin/automatizaciones", "/admin/perfil", "/admin/equipo"].some((r) => ruta.startsWith(r))) ? "page" : undefined}>
+        <a key={href} href={href} className={modo} aria-current={ruta === href || ruta.startsWith(href + "/") || (modo === "movil" && ["/admin/leads", "/admin/entreno", "/admin/tarifas", "/admin/pagos", "/admin/informes", "/admin/automatizaciones", "/admin/perfil", "/admin/equipo"].some((r) => ruta.startsWith(r))) ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={I[icono]} /></svg>
           {texto}
           {!!numeros[href] && <i className="cuenta">{numeros[href]}</i>}

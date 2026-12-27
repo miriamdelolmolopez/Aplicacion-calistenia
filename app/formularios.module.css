@@ -432,3 +432,11 @@
   max-width: 100%;
   padding-inline: 22px;
 }
+
+/* Las pantallas de entrar y registro caben en el móvil sin deslizar. */
+@media (max-width: 599px) {
+  .pagina { padding-top: 8px; padding-bottom: 12px; }
+  .cabecera { margin: 8px 0 12px; }
+  .tarjeta { padding: 16px; gap: 12px; }
+  .enlaces { margin-top: 8px; gap: 0; }
+}

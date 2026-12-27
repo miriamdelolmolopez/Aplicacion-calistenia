@@ -65,6 +65,7 @@ export default function Instalar({ en }: { en: boolean }) {
       <div>
         <h2>{en ? "Add CalisCoach to your home screen" : "Añade CalisCoach a tu pantalla de inicio"}</h2>
         <Pasos en={en} inicial={movil} />
+        <p>{en ? "Then open it from that icon: it is also how you can get notifications." : "Después ábrela desde ese icono: así además podrás recibir los avisos en el móvil."}</p>
         <button type="button" className="b ancho" onClick={() => cerrar("hecho")}>{en ? "I have done it" : "Ya lo he hecho"}</button>
         <button type="button" className="b x ancho" onClick={() => cerrar(String(Date.now()))}>{en ? "Later" : "Más tarde"}</button>
       </div>

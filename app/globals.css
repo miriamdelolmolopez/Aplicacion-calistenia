@@ -681,3 +681,19 @@ main details.capsula[open]{background:var(--bl);border:1px solid var(--ln);borde
 /* Lista de leads: nombres en negrita; los nuevos llevan su 1 rojo. */
 td[data-col=nombre] a{font-weight:700}
 .cuenta-lead{display:inline-grid;place-content:center;min-width:18px;height:18px;margin-left:8px;border-radius:99px;background:#dc2626;color:#fff;font-style:normal;font-size:11px;font-weight:700;vertical-align:middle}
+/* Cifras de Inicio como botones con ventana. */
+.kpis button{background:var(--bl);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;text-align:left;color:var(--tx)}
+.kpi-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--ln)}
+/* Barra de abajo más grande y separada de los bordes; letra algo mayor en el móvil. */
+main{min-height:calc(100dvh / var(--z,1))}
+main:has(>main){padding:0;max-width:none}
+@media (max-width:599px){
+  html[data-letra=n]{--z:1.08}
+  .menu{padding:0 14px}.menu a{font-size:13px;padding:11px 0 max(18px,env(safe-area-inset-bottom))}.menu svg{width:26px;height:26px;margin-bottom:3px}
+  main{padding-bottom:116px}.aviso{bottom:104px}
+  small,.gris{font-size:13px}.tabs a{font-size:15px}
+}
+html[data-letra=p]{--z:.9}html[data-letra=g]{--z:1.17}html[data-letra=mg]{--z:1.28}
+html[data-letra]{zoom:var(--z,1)}
+.letra{display:grid;gap:12px;padding:10px 10px 12px;font-size:14px}.letra>div{display:flex;justify-content:center;gap:20px}.letra button{width:44px;height:44px;flex:none;border:1px solid var(--gr);border-radius:50%;padding:0;text-align:center;font-weight:700;background:var(--bl);color:var(--tx)}.letra button:disabled{opacity:.4}
+.invita{background:var(--az2);border-radius:14px;padding:12px 14px;margin-bottom:12px;display:grid;gap:8px}.invita>div{display:flex;gap:8px}

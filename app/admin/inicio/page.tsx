@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { puede, yo } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clave, diaLargo, euro, fecha, hora, hoy, mas } from "@/lib/dia";
@@ -7,6 +6,7 @@ import { leadsNuevos } from "@/lib/leadsNuevos";
 import { listaClientes } from "@/lib/clientes";
 import { instanteMadrid } from "@/lib/fechas";
 import Agenda, { type Cita } from "./Agenda";
+import Tarjetas, { type Tarjeta } from "./Tarjetas";
 import { Fila, Lista } from "../../ui";
 
 type Clase = { id: string; empieza_en: string; estado: string; plazas: number; tipos_clase: { nombre: string } | null; reservas: { user_id: string | null; persona_nombre: string | null; estado: string }[] };
@@ -36,20 +36,21 @@ export default async function InicioGestion() {
     verLeads ? leadsNuevos() : [],
   ]);
 
-  const ids = [...new Set([...clases.flatMap((c) => c.reservas.map((r) => r.user_id)), ...pagos.map((p) => p.user_id as string | null)].filter((x): x is string => !!x))];
+  // Cobrado neto del mes: lo cobrado que no se ha devuelto (un pago devuelto deja de estar «pagado»).
+  const cobros = verPagos
+    ? ((await db.from("pagos").select("id, user_id, persona_nombre, importe_centimos, pagado_en").eq("estado", "pagado").gte("pagado_en", inicioMes).order("pagado_en", { ascending: false }).limit(1000)).data ?? []).filter((p) => suyo(p.user_id))
+    : [];
+  const cobrado = cobros.reduce((n, p) => n + (p.importe_centimos as number), 0);
+
+  const ids = [...new Set([...clases.flatMap((c) => c.reservas.map((r) => r.user_id)), ...pagos.map((p) => p.user_id as string | null), ...cobros.map((p) => p.user_id as string | null)].filter((x): x is string => !!x))];
   const { data: gente } = ids.length ? await db.from("profiles").select("id, nombre, apellidos").in("id", ids) : { data: [] };
   const nombres = new Map(((gente ?? []) as Persona[]).map((p) => [p.id, [p.nombre, p.apellidos].filter(Boolean).join(" ")]));
   const nombre = (id: string | null, otro: string | null) => (id && nombres.get(id)) || otro || "Sin nombre";
   const total = pagos.reduce((n, p) => n + (p.importe_centimos as number), 0);
 
-  // Cobrado neto del mes: lo cobrado que no se ha devuelto (un pago devuelto deja de estar «pagado»).
-  const cobrado = verPagos
-    ? ((await db.from("pagos").select("user_id, importe_centimos").eq("estado", "pagado").gte("pagado_en", inicioMes).limit(5000)).data ?? []).filter((p) => suyo(p.user_id)).reduce((n, p) => n + (p.importe_centimos as number), 0)
-    : 0;
-
   if (verClientes) await db.rpc("refrescar_bonos");
   const clientes = verClientes ? await listaClientes() : [];
-  const activos = clientes.filter((c) => c.rol === "alumno" && !c.congelado).length;
+  const activos = clientes.filter((c) => c.rol === "alumno" && !c.congelado);
   const porId = new Map(clientes.map((c) => [c.id, c]));
 
   // Cumpleaños (la próxima vez que toca) y bonos con fecha de caducidad.
@@ -68,16 +69,19 @@ export default async function InicioGestion() {
       detalle: `${b.tipos_bono?.nombre ?? "Bono"}${b.servicio === "online" ? "" : ` · quedan ${b.clases_restantes}`}`, href: `/admin/clientes/${c.id}?v=pagos`,
     })));
 
+  const ficha = (id: string | null) => (id ? `/admin/clientes/${id}?v=pagos` : "/admin/pagos");
+  const tarjetas: Tarjeta[] = [
+    ...(verPagos ? [{ texto: "Cobrado neto este mes", valor: euro(cobrado), filas: cobros.filter((p) => p.importe_centimos).map((p) => ({ id: p.id as string, t: nombre(p.user_id, p.persona_nombre), s: fecha(p.pagado_en as string), d: euro(p.importe_centimos as number), href: ficha(p.user_id as string | null) })) }] : []),
+    ...(verClientes ? [{ texto: "Alumnos/as activos/as", valor: String(activos.length), filas: activos.map((c) => ({ id: c.id as string, t: c.nombreCompleto, href: `/admin/clientes/${c.id}` })).sort((x, y) => x.t.localeCompare(y.t, "es")) }] : []),
+    ...(verPagos ? [{ texto: "Pendiente de cobro", valor: euro(total), filas: pagos.map((p) => ({ id: p.id as string, t: nombre(p.user_id, p.persona_nombre), s: p.vence_en ? `Vence ${fecha(p.vence_en)}` : "Sin fecha", d: euro(p.importe_centimos as number), href: ficha(p.user_id as string | null) })) }] : []),
+    ...(verLeads ? [{ texto: "Leads nuevos", valor: String(leads.length), filas: leads.map((l) => ({ id: l.id, t: [l.nombre, l.apellidos].filter(Boolean).join(" "), s: fecha(l.llegada_en), href: `/admin/leads/${l.id}` })) }] : []),
+  ];
+
   return (
     <>
       <h1>Hola, {q.nombre.split(" ")[0]}</h1>
       <p className="gris">{diaLargo(new Date().toISOString())}</p>
-      <div className="kpis">
-        {verPagos && <Link href="/admin/pagos"><b>{euro(cobrado)}</b><small>Cobrado neto este mes</small></Link>}
-        {verClientes && <Link href="/admin/clientes"><b>{activos}</b><small>Alumnos/as activos/as</small></Link>}
-        {verPagos && <Link href="/admin/pagos"><b>{euro(total)}</b><small>Pendiente de cobro</small></Link>}
-        {verLeads && <Link href="/admin/leads"><b>{leads.length}</b><small>Leads nuevos</small></Link>}
-      </div>
+      <Tarjetas tarjetas={tarjetas} />
       {verClases && (
         <>
           <h2>Clases de hoy</h2>

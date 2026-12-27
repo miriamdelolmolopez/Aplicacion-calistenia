@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cerrarSesion } from "./perfil/salir";
+import TamanoLetra from "./TamanoLetra";
 
 // Foto de perfil flotante arriba a la derecha: modo claro u oscuro, editar perfil y cerrar sesión.
 export default function MenuPerfil({ foto, inicial, editar, oscuro }: { foto: string | null; inicial: string; editar: string; oscuro: boolean }) {
@@ -30,6 +31,7 @@ export default function MenuPerfil({ foto, inicial, editar, oscuro }: { foto: st
       {abierto && (
         <div className="mperfil-menu" role="menu">
           <button type="button" role="menuitem" onClick={cambiar}>{modoOscuro ? "☀ Modo claro" : "☾ Modo oscuro"}</button>
+          <TamanoLetra />
           <Link href={editar} role="menuitem" onClick={() => setAbierto(false)}>Editar perfil</Link>
           <form action={cerrarSesion}><button role="menuitem">Cerrar sesión</button></form>
         </div>

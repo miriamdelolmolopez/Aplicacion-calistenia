@@ -1,3 +1,4 @@
+import TamanoLetra from "../TamanoLetra";
 import { cambiarVista } from "./vista";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/yo";
@@ -27,6 +28,7 @@ export default async function Perfil() {
         <Fila t={t("Textos legales", "Legal texts")} href="/perfil/textos" />
         <Fila t={t("Añadir a la pantalla de inicio", "Add to home screen")} href="/perfil/instalar" />
       </Lista>
+      <div className="tarj"><TamanoLetra en={q.en} /></div>
       <form action={cerrarSesion}><Boton clase="b x ancho">{t("Cerrar sesión", "Sign out")}</Boton></form>
     </>
   );
