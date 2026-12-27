@@ -70,12 +70,12 @@ export async function cargar(sp: Record<string, string | string[] | undefined>) 
   const cobros = pagos.filter((p) => p.estado === "pagado" && enRango(p.pagado_en, ini, fin));
   const cobrosPrev = pagos.filter((p) => p.estado === "pagado" && enRango(p.pagado_en, iniPrev, ini));
   const devueltos = pagos.filter((p) => p.estado === "anulado" && enRango(p.pagado_en, ini, fin));
-  const devueltosPrev = pagos.filter((p) => p.estado === "anulado" && enRango(p.pagado_en, iniPrev, ini));
   const suma = (l: { importe_centimos: number }[]) => l.reduce((x, p) => x + p.importe_centimos, 0);
-  const bruto = suma(cobros);
+  // Lo devuelto ya no está entre los cobros: el bruto lo incluye y el neto es lo que se queda.
   const devol = suma(devueltos);
-  const neto = bruto - devol;
-  const netoPrev = suma(cobrosPrev) - suma(devueltosPrev);
+  const neto = suma(cobros);
+  const bruto = neto + devol;
+  const netoPrev = suma(cobrosPrev);
   const pendientes = pagos.filter((p) => p.estado === "pendiente");
   const movimientos = pagos.filter((p) => (p.estado === "pendiente" ? enRango(p.creado_en, ini, fin) : enRango(p.pagado_en, ini, fin)))
     .sort((a, b) => (b.pagado_en ?? b.creado_en).localeCompare(a.pagado_en ?? a.creado_en));

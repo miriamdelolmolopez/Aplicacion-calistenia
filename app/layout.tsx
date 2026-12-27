@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import MenuPerfil from "./MenuPerfil";
+import { leadsNuevos } from "@/lib/leadsNuevos";
 import { puede, quien, type Seccion } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Aviso, Campana, Menu } from "./Cliente";
@@ -30,6 +31,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         ...(q.online ? [["/rutina", q.t("Entreno", "Training"), "pesa"] as [string, string, string]] : []),
         ["/perfil", q.t("Perfil", "Profile"), "yo"],
       ];
+  const nuevos = deEquipo && q && puede(q, "Leads") ? (await leadsNuevos()).length : 0;
+  // En el móvil «Leads» está dentro de «Más»: el número sale ahí.
+  const numeros: Record<string, number> = { "/admin/leads": nuevos, "/admin/mas": nuevos };
   const sinLeer = q ? (await createAdminClient().from("notificaciones").select("id", { count: "exact", head: true }).eq("user_id", q.id).eq("leida", false)).count ?? 0 : 0;
   const oscuro = (await cookies()).get("tema")?.value === "oscuro";
   const fotoPerfil = deEquipo && q?.foto ? (await createAdminClient().storage.from("avatares").createSignedUrl(q.foto, 3600)).data?.signedUrl ?? null : null;
@@ -41,7 +45,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {q && !enAlta && <Campana n={sinLeer} etiqueta={q.t("Avisos", "Notices")} />}
           {children}
         </main>
-        {menu.length > 0 && <Menu items={menu} />}
+        {menu.length > 0 && <Menu items={menu} numeros={numeros} />}
         <Suspense><Aviso /></Suspense>
         {q && !deEquipo && q.completo && !q.faltaFirmar && <Instalar en={q.en} />}
         <CierraDesplegables />

@@ -1,4 +1,4 @@
-:root{--az:#2563eb;--az2:#eef3ff;--tx:#17181a;--gr:#6b7280;--ln:#e8eaee;--fo:#f4f5f7;--bl:#fff;--ok:#15803d;--mal:#b91c1c}
+:root{--az:#2563eb;--az2:#eef3ff;--tx:#17181a;--gr:#6b7280;--ln:#e8eaee;--fo:#f8f9fa;--bl:#fff;--ok:#15803d;--mal:#b91c1c}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--tx);background:var(--fo);color-scheme:light}
 a{color:inherit;text-decoration:none}
@@ -624,7 +624,7 @@ label.c{margin-bottom:12px}
 .linea+.linea,.linea+label.c,.tarj+.tarj{margin-top:10px}
 
 /* Fondo gris clarito; título y pestañas en una franja blanca arriba. */
-.lista,.tarj,.capsula,.ed-panel{background:var(--bl)}
+.lista,.tarj,.ed-panel{background:var(--bl)}
 main{--pt:16px;--px:16px}
 @media (min-width:600px){main{--pt:28px;--px:32px;border-right:0}}
 main>h1{font-size:17px;font-weight:600;background:var(--bl);margin:calc(-1 * var(--pt)) calc(-1 * var(--px)) 14px;padding:18px 104px 15px var(--px);border-bottom:1px solid var(--ln)}
@@ -641,3 +641,23 @@ main>a.atras:not(:has(+h1)){margin-bottom:14px;padding-bottom:14px;border-bottom
 /* Filtros rápidos: botones sueltos que bajan de línea, sin barra para desplazar. */
 .rapidos{flex-wrap:wrap;overflow:visible;gap:8px}
 .b.x{background:var(--bl);box-shadow:inset 0 0 0 1px var(--ln)}
+/* Inicio de gestión: tarjetas de resumen y lista/calendario. */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:6px}
+@media (min-width:900px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpis a{background:var(--bl);border:1px solid var(--ln);border-radius:14px;padding:12px 14px}.kpis b{display:block;font-size:22px}
+.ag-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 8px}.ag-cab h2{margin:0}
+.ag-modo{display:flex;gap:6px}.ag-modo .b{padding:5px 12px}
+.ag-cab~.tarj{margin-bottom:10px;max-width:420px}
+.ag-mes{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ag-rejilla{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.ag-rejilla button{min-height:40px;border-radius:10px;border:1px solid transparent;font-size:13px}.ag-rejilla button.hay{background:var(--az2);color:var(--az);font-weight:700}
+.ag-rejilla button.hoy{border-color:var(--az)}.ag-rejilla button[aria-pressed=true]{background:var(--az);color:#fff}.ag-rejilla i{display:block;font-style:normal;font-size:10px}
+/* Número en el menú (leads sin atender). */
+.menu a,.cuenta-rel{position:relative}
+.cuenta{position:absolute;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center;top:3px;left:calc(50% + 6px)}
+@media (min-width:600px){.menu a .cuenta{position:static;margin-left:auto}}
+/* Las tarjetas van en blanco sobre el fondo gris (sin pisar los colores propios de cada una). */
+:where(.pers,.tipos-lista,.accesos,.est-cifras,.elegir>div,.texto-firma,.doc-desplegable,.doc-legal,.cifras>div,.mas>a,.res-tarjetas button,.ocup-caja,.filtros){background:var(--bl)}
+/* «+ Añadir pago» y similares: cerrados son solo el botón; al abrir, el formulario va en una tarjeta blanca. */
+main details.capsula[open]{background:var(--bl);border:1px solid var(--ln);border-radius:14px;padding:12px}
+.rejilla{background:var(--bl)}

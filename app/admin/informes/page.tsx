@@ -175,7 +175,7 @@ function Ingresos({ d }: { d: Datos }) {
     <>
       <Tarjeta titulo="Ingresos del periodo" sub="Cobrado, no facturado ni prometido">
         <div className="stats">
-          <Ventana titulo="Bruto cobrado" valor={euro(pagos.bruto)} pie="antes de devoluciones" lineas={pagos.cobros.map(lp)} />
+          <Ventana titulo="Bruto cobrado" valor={euro(pagos.bruto)} pie="antes de devoluciones" lineas={[...pagos.cobros, ...pagos.devueltos].map(lp)} />
           <Ventana titulo="Devoluciones" valor={pagos.devol ? `−${euro(pagos.devol)}` : "0 €"} pie={pagos.bruto ? `${((pagos.devol / pagos.bruto) * 100).toFixed(1).replace(".", ",")} % del bruto` : ""} tono="baja" lineas={pagos.devueltos.map(lp)} />
           <Ventana titulo="Neto" valor={euro(pagos.neto)} pie="lo que se queda" lineas={pagos.cobros.map(lp)} />
           <Ventana titulo="Ingreso medio por cliente" valor={euro(pagos.medio)} pie={`neto ÷ ${c.activos.length} activos`} lineas={c.activos.map((x) => ({ t: x.nombreCompleto, s: x.plan, href: ficha(x.id) }))} />

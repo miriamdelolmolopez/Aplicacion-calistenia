@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { puede, yo, type Seccion } from "@/lib/yo";
+import { leadsNuevos } from "@/lib/leadsNuevos";
 
 const I: Record<string, string> = {
   gente: "M9 5a3 3 0 100 6 3 3 0 000-6zM2 20c1-4 4-5 7-5s6 1 7 5M16 5a3 3 0 010 6M18 15c2 .6 3.4 2 4 5",
@@ -22,13 +23,14 @@ export default async function Mas() {
   const q = await yo();
   if (!q.esAdmin && !q.equipo) redirect("/inicio");
   const opciones = OPCIONES.filter(([, texto]) => q.esAdmin || (texto !== "Mi perfil" && puede(q, texto as Seccion)));
+  const nuevos = puede(q, "Leads") ? (await leadsNuevos()).length : 0;
   return (
     <>
       <h1>Más opciones</h1>
       <div className="mas">
         {!opciones.length && <p>Todavía no tienes ninguna sección asignada.</p>}
         {opciones.map(([href, texto, icono]) => (
-          <a key={href} href={href}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={I[icono]} /></svg>{texto}</a>
+          <a key={href} href={href} className="cuenta-rel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={I[icono]} /></svg>{texto}{texto === "Leads" && nuevos > 0 && <i className="cuenta">{nuevos}</i>}</a>
         ))}
       </div>
     </>

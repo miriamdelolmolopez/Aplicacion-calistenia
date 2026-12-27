@@ -1,14 +1,18 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { puede, yo } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clave, diaLargo, euro, fecha, hora, hoy, mas } from "@/lib/dia";
-import { duenoDeLeads } from "../leads/datos";
+import { leadsNuevos } from "@/lib/leadsNuevos";
+import { listaClientes } from "@/lib/clientes";
+import { instanteMadrid } from "@/lib/fechas";
+import Agenda, { type Cita } from "./Agenda";
 import { Fila, Lista } from "../../ui";
 
 type Clase = { id: string; empieza_en: string; estado: string; plazas: number; tipos_clase: { nombre: string } | null; reservas: { user_id: string | null; persona_nombre: string | null; estado: string }[] };
 type Persona = { id: string; nombre: string | null; apellidos: string | null };
 
-// Primera pantalla de gestión: las clases de hoy, los pagos pendientes y los leads nuevos.
+// Primera pantalla de gestión: resumen, clases de hoy, cumpleaños, bonos a caducar, pagos pendientes y leads nuevos.
 // Cada bloque sale solo si la cuenta tiene acceso a esa sección.
 export default async function InicioGestion() {
   const q = await yo();
@@ -16,7 +20,8 @@ export default async function InicioGestion() {
   const db = createAdminClient();
   const dia = hoy();
   const suyo = (persona: string | null) => q.esAdmin || !q.equipo?.soloSusClientes || (!!persona && q.equipo.clientes.has(persona));
-  const [verClases, verPagos, verLeads] = [puede(q, "Reservas"), puede(q, "Pagos"), puede(q, "Leads")];
+  const [verClases, verPagos, verLeads, verClientes] = [puede(q, "Reservas"), puede(q, "Pagos"), puede(q, "Leads"), puede(q, "Clientes")];
+  const inicioMes = instanteMadrid(`${dia.slice(0, 8)}01`, "00:00")!.toISOString();
 
   const [clases, pagos, leads] = await Promise.all([
     verClases
@@ -28,14 +33,7 @@ export default async function InicioGestion() {
       ? db.from("pagos").select("id, user_id, persona_nombre, importe_centimos, vence_en").eq("estado", "pendiente").order("vence_en", { nullsFirst: false }).limit(500)
           .then((r) => (r.data ?? []).filter((p) => suyo(p.user_id)))
       : [],
-    verLeads
-      ? duenoDeLeads().then(async (dueno) => {
-          const { data: primero } = await db.from("leads_estados").select("id").eq("entrenador_id", dueno).order("orden").limit(1).maybeSingle();
-          if (!primero) return [];
-          const { data } = await db.from("leads").select("id, nombre, apellidos, llegada_en").eq("entrenador_id", dueno).eq("estado_id", primero.id).order("llegada_en", { ascending: false }).limit(200);
-          return data ?? [];
-        })
-      : [],
+    verLeads ? leadsNuevos() : [],
   ]);
 
   const ids = [...new Set([...clases.flatMap((c) => c.reservas.map((r) => r.user_id)), ...pagos.map((p) => p.user_id as string | null)].filter((x): x is string => !!x))];
@@ -44,10 +42,42 @@ export default async function InicioGestion() {
   const nombre = (id: string | null, otro: string | null) => (id && nombres.get(id)) || otro || "Sin nombre";
   const total = pagos.reduce((n, p) => n + (p.importe_centimos as number), 0);
 
+  // Cobrado neto del mes: lo cobrado que no se ha devuelto (un pago devuelto deja de estar «pagado»).
+  const cobrado = verPagos
+    ? ((await db.from("pagos").select("user_id, importe_centimos").eq("estado", "pagado").gte("pagado_en", inicioMes).limit(5000)).data ?? []).filter((p) => suyo(p.user_id)).reduce((n, p) => n + (p.importe_centimos as number), 0)
+    : 0;
+
+  if (verClientes) await db.rpc("refrescar_bonos");
+  const clientes = verClientes ? await listaClientes() : [];
+  const activos = clientes.filter((c) => c.rol === "alumno" && !c.congelado).length;
+  const porId = new Map(clientes.map((c) => [c.id, c]));
+
+  // Cumpleaños (la próxima vez que toca) y bonos con fecha de caducidad.
+  const anio = Number(dia.slice(0, 4));
+  const { data: nacidos } = verClientes ? await db.from("profiles").select("id, fecha_nacimiento").not("fecha_nacimiento", "is", null).limit(5000) : { data: [] };
+  const cumples: Cita[] = (nacidos ?? []).flatMap((n) => {
+    const c = porId.get(n.id as string);
+    if (!c || c.rol !== "alumno") return [];
+    const [na, md] = [Number(String(n.fecha_nacimiento).slice(0, 4)), String(n.fecha_nacimiento).slice(5, 10)];
+    const toca = `${anio}-${md}` < dia ? anio + 1 : anio;
+    return [{ id: c.id, fecha: `${toca}-${md}`, nace: na, nombre: c.nombreCompleto, detalle: "", href: `/admin/clientes/${c.id}` }];
+  });
+  const caducan: Cita[] = clientes.flatMap((c) =>
+    c.bonos.filter((b) => b.estado === "activo" && b.caduca_en).map((b, i) => ({
+      id: `${c.id}-${i}`, fecha: clave(b.caduca_en!), nombre: c.nombreCompleto,
+      detalle: `${b.tipos_bono?.nombre ?? "Bono"}${b.servicio === "online" ? "" : ` · quedan ${b.clases_restantes}`}`, href: `/admin/clientes/${c.id}?v=pagos`,
+    })));
+
   return (
     <>
       <h1>Hola, {q.nombre.split(" ")[0]}</h1>
       <p className="gris">{diaLargo(new Date().toISOString())}</p>
+      <div className="kpis">
+        {verPagos && <Link href="/admin/pagos"><b>{euro(cobrado)}</b><small>Cobrado neto este mes</small></Link>}
+        {verClientes && <Link href="/admin/clientes"><b>{activos}</b><small>Alumnos/as activos/as</small></Link>}
+        {verPagos && <Link href="/admin/pagos"><b>{euro(total)}</b><small>Pendiente de cobro</small></Link>}
+        {verLeads && <Link href="/admin/leads"><b>{leads.length}</b><small>Leads nuevos</small></Link>}
+      </div>
       {verClases && (
         <>
           <h2>Clases de hoy</h2>
@@ -59,6 +89,8 @@ export default async function InicioGestion() {
           </Lista>
         </>
       )}
+      {verClientes && <Agenda titulo="Cumpleaños" citas={cumples} hoy={dia} hasta={mas(dia, 30)} vacio="Ningún cumpleaños en los próximos 30 días" />}
+      {verClientes && <Agenda titulo="Bonos a caducar" citas={caducan} hoy={dia} hasta={mas(dia, 30)} vacio="Ningún bono caduca en los próximos 30 días" />}
       {verPagos && (
         <>
           <h2>Pagos pendientes{pagos.length ? ` · ${pagos.length} · ${euro(total)}` : ""}</h2>
