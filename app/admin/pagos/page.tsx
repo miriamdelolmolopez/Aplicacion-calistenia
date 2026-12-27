@@ -22,7 +22,7 @@ export default async function Pagos({ searchParams }: PageProps<"/admin/pagos">)
   const desde = esDia(sp.desde);
   const hasta = esDia(sp.hasta);
   const enFechas = (p: Pago) => { const d = clave((p.pagado_en ?? p.vence_en ?? p.creado_en) as string); return (!desde || d >= desde) && (!hasta || d <= hasta); };
-  const q = await admin("Clientes");
+  const q = await admin("Pagos");
   await q.db.rpc("renovar_suscripciones");
   const [{ data }, formas] = await Promise.all([
     q.db.from("pagos").select("id, user_id, importe_centimos, metodo, estado, creado_en, pagado_en, vence_en, cuota_n, cuotas_total, es_matricula, persona_nombre, profiles!pagos_user_id_fkey(nombre, apellidos, email), bonos!pagos_bono_id_fkey(tipos_bono(nombre))").neq("estado", "anulado").order("creado_en", { ascending: false }).limit(1000),
@@ -31,7 +31,7 @@ export default async function Pagos({ searchParams }: PageProps<"/admin/pagos">)
   // Quien solo lleva sus clientes ve únicamente sus pagos.
   const pagos = ((data ?? []) as unknown as Pago[]).filter((p) => q.esAdmin || !q.equipo?.soloSusClientes || (!!p.user_id && q.equipo.clientes.has(p.user_id)));
   const nombre = (p: Pago) => [p.profiles?.nombre, p.profiles?.apellidos].filter(Boolean).join(" ") || p.profiles?.email || p.persona_nombre || "Cliente borrado/a";
-  const edita = puede(q, "Clientes", "editar");
+  const edita = puede(q, "Pagos", "editar");
   const personas = edita ? (await listaClientes()).filter((c) => q.esAdmin || !q.equipo?.soloSusClientes || q.equipo.clientes.has(c.id)).map((c) => ({ id: c.id as string, nombre: c.nombreCompleto })) : [];
   const ahora = hora(new Date().toISOString());
   // Toda la tarjeta se puede pulsar: abre el pago para editarlo.

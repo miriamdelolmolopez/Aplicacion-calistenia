@@ -6,7 +6,7 @@ import { guardarFija } from "../../acciones";
 import { FIJAS } from "../../fijas";
 
 export default async function Fija({ params }: PageProps<"/admin/automatizaciones/fija/[clave]">) {
-  const { db } = await admin();
+  const { db } = await admin("Automatizaciones");
   const { clave } = await params;
   const f = FIJAS[clave];
   if (!f) notFound();

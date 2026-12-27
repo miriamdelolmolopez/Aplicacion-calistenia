@@ -1,5 +1,5 @@
 // Secciones sobre las que se puede dar permisos y niveles posibles (igual que en la versión anterior).
-export const SECCIONES = ["Clientes", "Entrenamiento", "Reservas", "Tarifas", "Informes", "Equipo"];
+export const SECCIONES = ["Leads", "Clientes", "Reservas", "Entrenamiento", "Tarifas", "Pagos", "Informes", "Equipo", "Automatizaciones"];
 
 export const NIVELES = [
   { valor: "no", texto: "Sin acceso" },
@@ -23,7 +23,9 @@ export function combinar(roles: unknown[]): Permisos {
 export const esFijo = (permisos: unknown) => !!(permisos as { _fijo?: unknown } | null)?._fijo;
 
 export function limpiarPermisos(x: unknown): Permisos {
-  const d = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+  const d = { ...((x && typeof x === "object" ? x : {}) as Record<string, unknown>) };
+  // Pagos antes iba dentro de Clientes: quien no lo tenga apuntado sigue igual.
+  d.Pagos ??= d.Clientes;
   return { ...Object.fromEntries(SECCIONES.map((s) => [s, d[s] === "ver" || d[s] === "editar" ? (d[s] as string) : "no"])), _clientes: d._clientes === "asignados" ? "asignados" : "todos", ...(colorDe(d) ? { _color: colorDe(d) } : {}) };
 }
 

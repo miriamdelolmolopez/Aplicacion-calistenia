@@ -9,7 +9,7 @@ import { FIJAS } from "./fijas";
 import { ListaAutos, ListaEnvios, type FilaAuto, type FilaEnvio } from "./Listas";
 
 export default async function Automatizaciones({ searchParams }: PageProps<"/admin/automatizaciones">) {
-  const { db } = await admin();
+  const { db } = await admin("Automatizaciones");
   const v = (await searchParams).v === "historial" ? "historial" : "lista";
   const [{ data: reglas }, { data: fijas }, { data: ejec }, { data: avisos }, { data: tareas }, { data: tarifas }] = await Promise.all([
     db.from("reglas_automaticas").select("*").order("nombre"),

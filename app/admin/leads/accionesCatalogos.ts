@@ -17,7 +17,7 @@ const limpiarNombre = (n: unknown) => String(n ?? "").trim().slice(0, 40);
 
 // Crea un elemento nuevo al final de la lista.
 export async function crearElemento(tabla: TablaLista, nombre: string, color: string): Promise<Resultado> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!(tabla in TABLAS)) return { ok: false, error: "Lista no válida." };
   const limpio = limpiarNombre(nombre);
   if (!limpio) return { ok: false, error: "Escribe un nombre." };
@@ -39,7 +39,7 @@ export async function crearElemento(tabla: TablaLista, nombre: string, color: st
 
 // Cambia el nombre y/o el color de un elemento.
 export async function actualizarElemento(tabla: TablaLista, id: string, cambios: { nombre?: string; color?: string }): Promise<Resultado> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!(tabla in TABLAS) || !UUID.test(id)) return { ok: false, error: "No se ha encontrado." };
   const nuevo: Record<string, string> = {};
   if (cambios.nombre !== undefined) {
@@ -64,7 +64,7 @@ export async function actualizarElemento(tabla: TablaLista, id: string, cambios:
 // Elimina un elemento. Una etiqueta desaparece de los leads que la tenían; un tipo deja a esos leads sin tipo;
 // un estado solo se puede quitar si ningún lead lo usa y si no es el único que queda.
 export async function eliminarElemento(tabla: TablaLista, id: string): Promise<Resultado> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!(tabla in TABLAS) || !UUID.test(id)) return { ok: false, error: "No se ha encontrado." };
   const admin = createAdminClient();
   if (tabla === "estados") {
@@ -87,7 +87,7 @@ export async function eliminarElemento(tabla: TablaLista, id: string): Promise<R
 
 // Guarda el orden de la lista (los identificadores, de arriba abajo).
 export async function ordenarElementos(tabla: TablaLista, ids: string[]): Promise<Resultado> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!(tabla in TABLAS)) return { ok: false, error: "Lista no válida." };
   const limpios = ids.filter((x) => UUID.test(x)).slice(0, MAXIMO);
   const admin = createAdminClient();

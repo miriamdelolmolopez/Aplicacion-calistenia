@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 export type ResultadoOferta = { error?: string; mensaje?: string; enlace?: string };
 
 export async function enviarOferta(leadId: string, tipoId: string, cuotas: number, importe: string, extra: { matricula: string; concepto: string; prueba: string; cada: number; periodo: string; meses: string } = { matricula: "", concepto: "", prueba: "", cada: 1, periodo: "meses", meses: "" }): Promise<ResultadoOferta> {
-  const { user, duenoId } = await requireLeads();
+  const { user, duenoId } = await requireLeads("editar");
   if (!UUID.test(leadId) || !UUID.test(tipoId)) return { error: "Elige a quién y qué tarifa." };
   const centimos = Math.round(Number(importe.replace(",", ".")) * 100);
   const renueva = cuotas === 0; // 0 = suscripción que se renueva sola

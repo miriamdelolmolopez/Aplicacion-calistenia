@@ -15,7 +15,7 @@ import { invitar } from "@/lib/registro";
 import { enviarCorreo } from "@/lib/email";
 import { correoInvitacion } from "@/lib/plantillas-email";
 import { ponerDiasFijos } from "@/lib/fijas";
-import { admin, exigirCliente, exigirDuenoDe } from "@/lib/yo";
+import { admin, exigirCliente, exigirDuenoDe, exigirNoEquipo } from "@/lib/yo";
 import { entero, texto, uuid, volver } from "@/lib/volver";
 import { aCentimos } from "@/lib/formato";
 import { descongelar } from "@/lib/congelados";
@@ -32,6 +32,12 @@ async function puerta(f: FormData) {
   if (f.has("persona")) await exigirCliente(q, uuid(f, "persona"));
   return q;
 }
+// Cobros: hace falta «Pagos: edición completa».
+async function caja(f: FormData) {
+  const q = await admin("Pagos", "editar");
+  if (f.has("persona")) await exigirCliente(q, uuid(f, "persona"));
+  return q;
+}
 const fallo = (e: { message: string } | null, ok: string) => (e ? e.message : ok);
 
 export async function guardarDatos(f: FormData) {
@@ -43,14 +49,19 @@ export async function guardarDatos(f: FormData) {
 
 // Cambia el correo con el que la persona entra.
 export async function cambiarCorreo(f: FormData) {
-  const { db } = await puerta(f);
+  const q = await puerta(f);
+  const { db } = q;
   const id = uuid(f, "persona");
+  await exigirNoEquipo(q, id);
   const correo = texto(f, "correo", 120).toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(correo)) volver(ruta(f, "inicio"), "Revisa el correo");
   const { data: otro } = await db.from("profiles").select("id").ilike("email", correo).neq("id", id).limit(1);
   if (otro?.length) volver(ruta(f, "inicio"), "Ese correo ya lo usa otra persona");
+  const { data: antes } = await db.from("profiles").select("email").eq("id", id).maybeSingle();
   const { error } = await db.auth.admin.updateUserById(id, { email: correo, email_confirm: true });
   if (!error) await db.from("profiles").update({ email: correo }).eq("id", id);
+  // Si es del equipo, su ficha de equipo va por el correo: se cambia también.
+  if (!error && antes?.email) await db.from("equipo_miembros").update({ email: correo }).eq("email", String(antes.email).toLowerCase());
   await anotar("Cambió el correo", { persona: id, si: !error });
   volver(ruta(f, "inicio"), error ? "No se ha podido cambiar el correo" : "Correo cambiado");
 }
@@ -111,7 +122,7 @@ async function ponerCobro(f: FormData, persona: string, admin: string) {
 }
 
 export async function nuevoPago(f: FormData) {
-  const q = await puerta(f);
+  const q = await caja(f);
   const { error, mensaje } = await ponerCobro(f, uuid(f, "persona"), q.id);
   const quien = uuid(f, "persona");
   if (!error) await q.db.rpc("reservar_fijas"); // si es fijo/a, se apunta ya a las clases publicadas
@@ -142,7 +153,10 @@ export async function alta(f: FormData) {
   const alumno = texto(f, "clase") !== "invitado";
   const { data: antes } = await db.from("personas_anteriores").select("baja_en, hizo_prueba").ilike("email", correo).maybeSingle();
   const { data: ya } = await db.from("profiles").select("id, rol").eq("email", correo).maybeSingle();
-  if (ya && !q.esAdmin) await exigirCliente(q, ya.id as string);
+  if (ya && !q.esAdmin) {
+    await exigirCliente(q, ya.id as string);
+    await exigirNoEquipo(q, ya.id as string);
+  }
   if (ya && ya.rol !== "archivado") volver(`/admin/clientes/${ya.id}`, "Ya existe esa persona");
   let id = ya?.id as string | undefined;
   let hash = "";
@@ -213,7 +227,7 @@ export async function quitarBono(f: FormData) {
 }
 
 export async function cobrar(f: FormData) {
-  const q = await puerta(f);
+  const q = await caja(f);
   await exigirDuenoDe(q, "pagos", uuid(f, "id"));
   const atras = f.get("desde") === "pagos" ? "/admin/pagos" : ruta(f, "pagos");
   const cuando = texto(f, "fecha") ? instanteMadrid(texto(f, "fecha"), texto(f, "hora")) : new Date();
@@ -237,7 +251,7 @@ export async function cobrar(f: FormData) {
 }
 
 export async function anular(f: FormData) {
-  const q = await puerta(f);
+  const q = await caja(f);
   await exigirDuenoDe(q, "pagos", uuid(f, "id"));
   const { error } = await q.db.rpc("anular_pago", { p_pago: uuid(f, "id"), p_nota: "Anulado desde la ficha", p_admin: q.id });
   await anotar("Anuló un pago", { persona: uuid(f, "persona"), si: !error });
@@ -265,6 +279,7 @@ export async function borrarCliente(f: FormData) {
   const { data: p } = await q.db.from("profiles").select("rol, foto_path").eq("id", persona).single();
   if (!p || p.rol === "admin" || persona === q.id) volver(ruta(f, "ajustes"), "No se puede borrar");
   const borrado = await nombreDe("profiles", persona, "email");
+  if (borrado) await q.db.from("equipo_miembros").delete().eq("email", borrado.toLowerCase());
   const { data: futuras } = await q.db.from("reservas").select("id, sesiones_clase!inner(empieza_en)").eq("user_id", persona).eq("estado", "reservada").gte("sesiones_clase.empieza_en", new Date().toISOString());
   for (const r of futuras ?? []) await q.db.rpc("cancelar_reserva", { p_user: persona, p_reserva: r.id, p_admin: q.id, p_devolver: false });
   // Antes de borrar se para lo que Stripe le esté cobrando.
@@ -296,7 +311,9 @@ export async function ponerRutina(f: FormData) {
 }
 
 export async function enlaceAcceso(_: string, f: FormData): Promise<string> {
-  const { db } = await puerta(f);
+  const q = await puerta(f);
+  const { db } = q;
+  await exigirNoEquipo(q, uuid(f, "persona"));
   const { data: p } = await db.from("profiles").select("email, rol").eq("id", uuid(f, "persona")).single();
   if (!p?.email || p.rol === "admin") return "No se puede";
   const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email: p.email });

@@ -21,7 +21,7 @@ const OPCIONES: [string, string, string][] = [["/admin/leads", "Leads", "iman"],
 export default async function Mas() {
   const q = await yo();
   if (!q.esAdmin && !q.equipo) redirect("/inicio");
-  const opciones = OPCIONES.filter(([, texto]) => q.esAdmin || (texto !== "Mi perfil" && texto !== "Leads" && texto !== "Automatizaciones" && puede(q, (texto === "Pagos" ? "Clientes" : texto) as Seccion)));
+  const opciones = OPCIONES.filter(([, texto]) => q.esAdmin || (texto !== "Mi perfil" && puede(q, texto as Seccion)));
   return (
     <>
       <h1>Más opciones</h1>

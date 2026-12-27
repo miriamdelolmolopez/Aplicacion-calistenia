@@ -13,6 +13,8 @@ const AQUI = "/admin/equipo";
 const refrescar = () => { revalidatePath("/admin/equipo", "layout"); revalidatePath("/admin/reservas"); };
 const uuids = (f: FormData, k: string) => f.getAll(k).map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
 
+const daClases = (roles: { id: unknown; nombre: unknown }[], suyos: string[]) => roles.some((r) => suyos.includes(r.id as string) && /^entrenador/i.test(String(r.nombre)));
+
 // ---- Roles ----
 export async function guardarRol(f: FormData) {
   const { db, duenaId: yo } = await admin();
@@ -74,8 +76,9 @@ function leerMatriz(f: FormData) {
 // Crea la cuenta si no la tiene y manda el correo para elegir contraseña.
 async function mandarInvitacion(email: string, nombre: string) {
   const { db } = await admin();
-  const { data: perfil } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
+  const { data: perfil } = await db.from("profiles").select("id, rol").ilike("email", email).maybeSingle();
   let ruta: string;
+  if (perfil && perfil.rol !== "coach" && perfil.rol !== "admin") return "Ya tiene cuenta: que entre como siempre y pulse «Ir a gestión» en su Perfil.";
   if (perfil) {
     const { data } = await db.auth.admin.generateLink({ type: "recovery", email });
     if (!data.properties?.hashed_token) return "No se ha podido crear el enlace de invitación.";
@@ -97,7 +100,7 @@ export async function guardarMiembro(f: FormData) {
   if (!nombre) volver(vuelta, "Escribe el nombre");
   const [{ data: actual }, { data: roles }] = await Promise.all([
     id ? db.from("equipo_miembros").select("email, rol_ids").eq("id", id).eq("creado_por", yo).maybeSingle() : Promise.resolve({ data: null }),
-    db.from("equipo_roles").select("id, permisos").eq("creado_por", yo),
+    db.from("equipo_roles").select("id, nombre, permisos").eq("creado_por", yo),
   ]);
   if (id && !actual) volver(AQUI, "No existe");
   const superId = (roles ?? []).find((r) => esFijo(r.permisos))?.id as string | undefined;
@@ -110,7 +113,7 @@ export async function guardarMiembro(f: FormData) {
   // Los permisos solo valen en cuentas de equipo: un correo de cliente no sirve.
   if (!esSuper && !esAdministrador) {
     const { data: ya } = await db.from("profiles").select("rol").eq("email", email).maybeSingle();
-    if (ya && ya.rol !== "coach") volver(vuelta, "Ese correo ya tiene cuenta de cliente: usa otro");
+    if (ya && (ya.rol === "archivado" || (!id && ya.rol === "admin"))) volver(vuelta, "Ese correo no se puede añadir al equipo");
   }
   const marcados = uuids(f, "rol_ids");
   const elegidos = (roles ?? []).filter((r) => marcados.includes(r.id as string) && r.id !== superId);
@@ -119,7 +122,7 @@ export async function guardarMiembro(f: FormData) {
   const propios = !esSuper && !esAdministrador && SECCIONES.some((s) => puesto[s] !== base[s]);
   const todos = esSuper || f.has("todos_clientes");
   const datos = {
-    nombre, email, telefono: texto(f, "telefono", 30), rol_ids: esSuper ? [superId!] : elegidos.map((r) => r.id as string),
+    nombre, email, telefono: texto(f, "telefono", 30), rol_ids: [...(esSuper ? [superId!] : []), ...elegidos.map((r) => r.id as string)],
     accesos: propios ? puesto : null, solo_asignados: !esSuper && !esAdministrador && f.has("solo_asignados"), todos_clientes: todos, clientes: todos ? [] : uuids(f, "clientes"),
   };
   const { data: m, error } = id
@@ -130,8 +133,8 @@ export async function guardarMiembro(f: FormData) {
   const centros = uuids(f, "centros");
   if (centros.length) await db.from("centro_miembros").insert(centros.map((c) => ({ centro_id: c, miembro_id: m!.id })));
   const aviso = id ? "" : " " + (await mandarInvitacion(email, nombre));
-  // «Da clases»: sale al elegir entrenador/a en cada clase.
-  await db.from("profiles").update({ es_coach: f.has("da_clases") }).ilike("email", email);
+  // Quien tiene el rol Entrenador/a sale al elegir entrenador/a en cada clase.
+  await db.from("profiles").update({ es_coach: daClases(roles ?? [], datos.rol_ids) }).ilike("email", email);
   refrescar();
   await anotar(id ? "Cambió a un miembro del equipo" : "Añadió a un miembro del equipo", { detalle: nombre });
   volver(AQUI, (id ? "Guardado." : "Miembro creado.") + aviso);
@@ -142,11 +145,11 @@ async function miembroNoSuper(f: FormData) {
   const { db, duenaId: yo } = await admin();
   const { data: m } = await db.from("equipo_miembros").select("id, nombre, email, rol_ids, activo").eq("id", uuid(f, "id")).eq("creado_por", yo).maybeSingle();
   if (!m) volver(AQUI, "No existe");
-  const { data: roles } = await db.from("equipo_roles").select("id, permisos").eq("creado_por", yo);
+  const { data: roles } = await db.from("equipo_roles").select("id, nombre, permisos").eq("creado_por", yo);
   if ((roles ?? []).some((r) => esFijo(r.permisos) && (m!.rol_ids as string[]).includes(r.id as string))) volver(AQUI, "La cuenta Superadmin no se puede desactivar ni eliminar");
   const { data: cuenta } = await db.from("profiles").select("rol").ilike("email", m!.email as string).maybeSingle();
   if (cuenta?.rol === "admin") volver(AQUI, "Tiene una cuenta de administrador/a: no se desactiva ni se elimina desde aquí");
-  return { db, m: m! };
+  return { db, m: m!, roles: roles ?? [] };
 }
 
 export async function reenviarInvitacion(f: FormData) {
@@ -156,7 +159,8 @@ export async function reenviarInvitacion(f: FormData) {
 }
 
 export async function activarMiembro(f: FormData) {
-  const { db, m } = await miembroNoSuper(f);
+  const { db, m, roles } = await miembroNoSuper(f);
+  if (!m.activo) await db.from("profiles").update({ es_coach: daClases(roles, m.rol_ids as string[]) }).ilike("email", m.email as string);
   await db.from("equipo_miembros").update({ activo: !m.activo }).eq("id", m.id);
   if (m.activo) await db.from("profiles").update({ es_coach: false }).ilike("email", m.email as string).neq("rol", "admin");
   refrescar();

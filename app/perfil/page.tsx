@@ -1,3 +1,4 @@
+import { cambiarVista } from "./vista";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -17,6 +18,7 @@ export default async function Perfil() {
       <div className="avatar">{foto ? <img src={foto} alt="" /> : (q.nombre[0] ?? "·").toUpperCase()}</div>
       <Foto en={q.en} />
       <h1 className="centro">{t("Hola", "Hi")}, {q.nombre}</h1>
+      {q.equipo && q.rol !== "coach" && <form action={cambiarVista} style={{ marginBottom: 14 }}><Boton clase="b ancho">{q.gestion ? t("Volver a mi parte de alumno/a", "Back to my student area") : t("Ir a gestión", "Go to management")}</Boton></form>}
       <Lista>
         <Fila t={t("Mis datos", "My details")} href="/datos" />
         <Fila t={t("Notificaciones", "Notifications")} href="/perfil/avisos" />

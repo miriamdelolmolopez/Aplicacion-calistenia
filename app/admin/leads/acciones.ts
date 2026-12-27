@@ -62,7 +62,7 @@ async function leerCampos(formData: FormData, entrenadorId: string) {
 
 // Crea un lead a mano. Empieza en el primer estado de la lista.
 export async function crearLead(_previo: Estado, formData: FormData): Promise<Estado> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   const campos = await leerCampos(formData, duenoId);
   if ("error" in campos) return { error: campos.error };
   const origen = String(formData.get("origen") ?? "");
@@ -81,7 +81,7 @@ export async function crearLead(_previo: Estado, formData: FormData): Promise<Es
 
 // Guarda los datos de un lead. El destino y la información del formulario solo se cambian si el lead es manual.
 export async function guardarLead(_previo: Estado, formData: FormData): Promise<Estado> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) return { error: "No se ha encontrado el lead." };
   const campos = await leerCampos(formData, duenoId);
@@ -105,7 +105,7 @@ export async function guardarLead(_previo: Estado, formData: FormData): Promise<
 
 // Cambia el estado de un lead y lo deja anotado en las notas de venta.
 export async function cambiarEstadoLead(leadId: string, estadoId: string): Promise<{ ok: boolean; error?: string }> {
-  const { user, duenoId } = await requireLeads();
+  const { user, duenoId } = await requireLeads("editar");
   if (!UUID.test(leadId) || !UUID.test(estadoId)) return { ok: false, error: "Datos no válidos." };
   const admin = createAdminClient();
   const { data: estado } = await admin.from("leads_estados").select("nombre").eq("id", estadoId).eq("entrenador_id", duenoId).maybeSingle();
@@ -124,7 +124,7 @@ export async function cambiarEstadoLead(leadId: string, estadoId: string): Promi
 
 // Añade una nota interna de venta (queda con quién, cuándo y en qué estado estaba el lead).
 export async function anadirNotaVenta(leadId: string, texto: string): Promise<{ ok: boolean; error?: string }> {
-  const { user, duenoId } = await requireLeads();
+  const { user, duenoId } = await requireLeads("editar");
   const limpio = texto.trim().slice(0, 2000);
   if (!UUID.test(leadId) || !limpio) return { ok: false, error: "Escribe la nota." };
   const admin = createAdminClient();
@@ -142,7 +142,7 @@ export async function guardarEstados(
   lista: { id?: string; nombre: string; es_ganado: boolean; color: string }[],
   quitados: string[],
 ): Promise<{ ok: boolean; error?: string }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   const limpia = lista.map((e) => ({ id: e.id && UUID.test(e.id) ? e.id : undefined, nombre: String(e.nombre ?? "").trim().slice(0, 40), es_ganado: !!e.es_ganado, color: colorValido(String(e.color)) ? String(e.color) : "gris" }));
   if (limpia.length === 0) return { ok: false, error: "Tiene que quedar al menos un estado." };
   if (limpia.some((e) => !e.nombre)) return { ok: false, error: "Ningún estado puede quedar sin nombre." };
@@ -176,7 +176,7 @@ export async function guardarEstados(
 
 // Elimina un lead para siempre (sus notas se van con él). Si ya se había convertido en cliente, la cuenta del cliente no se toca.
 export async function eliminarLead(leadId: string): Promise<{ ok: boolean; error?: string }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!UUID.test(leadId)) return { ok: false, error: "No se ha encontrado el lead." };
   const { error } = await createAdminClient().from("leads").delete().eq("id", leadId).eq("entrenador_id", duenoId);
   if (error) return { ok: false, error: "No se ha podido eliminar el lead." };
@@ -190,7 +190,7 @@ const idsValidos = (ids: string[]) => [...new Set(ids.filter((x) => UUID.test(x)
 
 // Cambia el estado de todos los leads marcados y lo deja anotado en las notas de cada uno.
 export async function cambiarEstadoVarios(ids: string[], estadoId: string): Promise<{ ok: boolean; error?: string; cambiados?: number }> {
-  const { user, duenoId } = await requireLeads();
+  const { user, duenoId } = await requireLeads("editar");
   const lista = idsValidos(ids);
   if (lista.length === 0 || !UUID.test(estadoId)) return { ok: false, error: "No hay leads marcados." };
   const admin = createAdminClient();
@@ -213,7 +213,7 @@ export async function cambiarEstadoVarios(ids: string[], estadoId: string): Prom
 
 // Pone (o quita, con null) el tipo de lead a todos los marcados.
 export async function cambiarTipoVarios(ids: string[], tipoId: string | null): Promise<{ ok: boolean; error?: string; cambiados?: number }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   const lista = idsValidos(ids);
   if (lista.length === 0) return { ok: false, error: "No hay leads marcados." };
   const admin = createAdminClient();
@@ -229,7 +229,7 @@ export async function cambiarTipoVarios(ids: string[], tipoId: string | null): P
 
 // Añade o quita una o varias etiquetas en todos los marcados (sin tocar las demás etiquetas que ya tengan).
 export async function etiquetaVarios(ids: string[], etiquetaIds: string[], accion: "anadir" | "quitar"): Promise<{ ok: boolean; error?: string; cambiados?: number }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   const lista = idsValidos(ids);
   const pedidas = [...new Set(etiquetaIds.filter((x) => UUID.test(x)))].slice(0, 40);
   if (lista.length === 0 || pedidas.length === 0 || (accion !== "anadir" && accion !== "quitar")) return { ok: false, error: "Elige los leads y las etiquetas." };
@@ -256,7 +256,7 @@ export async function etiquetaVarios(ids: string[], etiquetaIds: string[], accio
 
 // Elimina a la vez todos los leads marcados (con sus notas). Las cuentas de clientes ya creadas no se tocan.
 export async function eliminarLeads(ids: string[]): Promise<{ ok: boolean; error?: string; eliminados?: number }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   const lista = idsValidos(ids);
   if (lista.length === 0) return { ok: false, error: "No hay leads marcados." };
   const { data, error } = await createAdminClient().from("leads").delete().in("id", lista).eq("entrenador_id", duenoId).select("id");

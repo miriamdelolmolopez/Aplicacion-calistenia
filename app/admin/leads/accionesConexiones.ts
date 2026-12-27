@@ -35,7 +35,7 @@ async function validarElegidos(entrenadorId: string, tipoId: string | null | und
 }
 
 export async function crearConexion(nombre: string, tipoId?: string | null, etiquetaIds?: string[]): Promise<{ ok: boolean; error?: string; direccion?: string }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   const limpio = nombre.trim().slice(0, 120);
   if (!limpio) return { ok: false, error: "Ponle un nombre (será el «origen» de los leads que lleguen)." };
   const admin = createAdminClient();
@@ -52,7 +52,7 @@ export async function crearConexion(nombre: string, tipoId?: string | null, etiq
 
 // Cambia el nombre, el tipo y las etiquetas de una conexión. No toca su dirección (clave) ni los leads que ya llegaron.
 export async function editarConexion(id: string, nombre: string, tipoId: string | null, etiquetaIds: string[]): Promise<{ ok: boolean; error?: string }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!UUID.test(id)) return { ok: false, error: "Conexión no válida." };
   const limpio = nombre.trim().slice(0, 120);
   if (!limpio) return { ok: false, error: "Ponle un nombre (será el «origen» de los leads que lleguen)." };
@@ -65,7 +65,7 @@ export async function editarConexion(id: string, nombre: string, tipoId: string 
 }
 
 export async function regenerarConexion(id: string): Promise<{ ok: boolean; error?: string; direccion?: string }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!UUID.test(id)) return { ok: false, error: "Conexión no válida." };
   const clave = nuevaClave();
   const { data, error } = await createAdminClient().from("leads_conexiones").update({ token_hash: clave.hash, ultimos4: clave.ultimos4 }).eq("id", id).eq("entrenador_id", duenoId).select("id");
@@ -75,7 +75,7 @@ export async function regenerarConexion(id: string): Promise<{ ok: boolean; erro
 }
 
 export async function alternarConexion(id: string, activo: boolean): Promise<{ ok: boolean; error?: string }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!UUID.test(id)) return { ok: false, error: "Conexión no válida." };
   const { error } = await createAdminClient().from("leads_conexiones").update({ activo }).eq("id", id).eq("entrenador_id", duenoId);
   if (error) return { ok: false, error: "No se ha podido cambiar." };
@@ -84,7 +84,7 @@ export async function alternarConexion(id: string, activo: boolean): Promise<{ o
 }
 
 export async function eliminarConexion(id: string): Promise<{ ok: boolean; error?: string }> {
-  const { duenoId } = await requireLeads();
+  const { duenoId } = await requireLeads("editar");
   if (!UUID.test(id)) return { ok: false, error: "Conexión no válida." };
   const { error } = await createAdminClient().from("leads_conexiones").delete().eq("id", id).eq("entrenador_id", duenoId);
   if (error) return { ok: false, error: "No se ha podido eliminar." };

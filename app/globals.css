@@ -613,3 +613,4 @@ html[data-tema=oscuro] .nota-acceso{background:#3b3320;color:#f6e3b0}
 .lapiz{margin-left:4px;color:var(--gr)}
 .botones{margin-top:12px}
 .pill.rol{font-size:13px;margin-bottom:2px}.ficha-v .colores{border:0;padding:0;margin:0}
+.ficha-v form{display:flex;flex-direction:column;gap:14px}.ficha-v form>*,.ficha-v fieldset>*{margin-top:0;margin-bottom:0}.ficha-v .c>details,.ficha-v .c>span{margin-top:4px}.ficha-v h2{margin-top:6px}

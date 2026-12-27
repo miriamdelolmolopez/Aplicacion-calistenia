@@ -11,7 +11,7 @@ import { guardarMiembro } from "../acciones";
 
 const TODO = { ...Object.fromEntries(SECCIONES.map((x) => [x, "editar"])), _clientes: "todos" } as Permisos;
 
-export type DatosMiembro = { id: string; nombre: string; email: string; telefono: string; rol_ids: string[]; accesos: Permisos | null; centros: string[]; clientes: string[]; todos_clientes: boolean; solo_asignados: boolean; da_clases: boolean };
+export type DatosMiembro = { id: string; nombre: string; email: string; telefono: string; rol_ids: string[]; accesos: Permisos | null; centros: string[]; clientes: string[]; todos_clientes: boolean; solo_asignados: boolean };
 
 export default function FormMiembro({ m, esSuper, esAdministrador, roles, centros, clientes }: { m: DatosMiembro | null; esSuper: boolean; esAdministrador?: boolean; roles: (Opcion & { permisos: unknown })[]; centros: Opcion[]; clientes: (Opcion & { centros: string[] })[] }) {
   const total = esSuper || !!esAdministrador;
@@ -30,8 +30,8 @@ export default function FormMiembro({ m, esSuper, esAdministrador, roles, centro
       <label className="c">Correo electrónico *<input name="email" type="email" defaultValue={m?.email ?? ""} required readOnly={esSuper || esAdministrador} /></label>
       <Campo n="telefono" t="Teléfono" v={m?.telefono} />
       {(esSuper || esAdministrador) && <p className="gris"><small>Su cuenta es de {esSuper ? "Superadmin" : "administrador/a"}: tiene acceso total y el correo no se cambia aquí.</small></p>}
-      {esSuper ? <div className="c">Roles<span><span className="pill">Superadmin</span></span></div>
-        : <Elegir n="rol_ids" t="Roles" opciones={roles} elegidas={m?.rol_ids} onCambia={(x) => { setRoles(x); setTocados(true); if (x.length) setSolo(deRoles(x)._clientes === "asignados"); }} />}
+      {esSuper && <div className="c">Rol fijo<span><span className="pill">🔒 Superadmin</span></span></div>}
+      <Elegir n="rol_ids" t={esSuper ? "Otros roles" : "Roles"} opciones={roles} elegidas={m?.rol_ids} onCambia={(x) => { setRoles(x); setTocados(true); if (x.length) setSolo(deRoles(x)._clientes === "asignados"); }} />
       <details className="accesos">
         <summary>Personalizar accesos</summary>
         <p className="gris"><small>{total ? "Con acceso total: no se puede recortar." : "Salen los permisos combinados de sus roles. Si cambias alguno, valdrá solo para esta persona."}</small></p>
@@ -42,8 +42,7 @@ export default function FormMiembro({ m, esSuper, esAdministrador, roles, centro
       <h2>Clientes asignados</h2>
       <label className="onoff"><input type="checkbox" name="todos_clientes" checked={esSuper || todos} disabled={esSuper} onChange={(e) => setTodos(e.target.checked)} /><i /> Todos los clientes de estas ubicaciones</label>
       {!esSuper && !todos && <Elegir n="clientes" t="Elegir clientes" opciones={deAqui} elegidas={m?.clientes} vacio={lugares.length ? "Elegir…" : "Selecciona primero al menos una ubicación"} />}
-      <label className="onoff"><input type="checkbox" name="da_clases" defaultChecked={m?.da_clases ?? false} /><i /> Da clases (sale al elegir entrenador/a)</label>
-      {!m && <p className="gris"><small>Al crear el miembro se crea su cuenta y se le envía una invitación por correo.</small></p>}
+      {!m && <p className="gris"><small>Si el correo es de un alumno/a, se usa su misma cuenta. Si es nuevo, se crea y se le envía una invitación.</small></p>}
       <div className="botones"><Boton clase="b">{m ? "Guardar" : "Crear"}</Boton><Link className="b x" href="/admin/equipo" scroll={false}>Cancelar</Link></div>
     </form>
   );

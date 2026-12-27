@@ -7,7 +7,7 @@ import { borrarRegla } from "../acciones";
 import Editor from "./Editor";
 
 export default async function Pagina({ params }: PageProps<"/admin/automatizaciones/[id]">) {
-  const { db } = await admin();
+  const { db } = await admin("Automatizaciones");
   const { id } = await params;
   const nueva = id === "nueva";
   if (!nueva && !/^[0-9a-f-]{36}$/i.test(id)) notFound();

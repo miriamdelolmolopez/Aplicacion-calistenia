@@ -21,7 +21,6 @@ export default async function Miembro({ params }: { params: Promise<{ id: string
     db.from("cliente_centros").select("user_id, centros"),
   ]);
   if (!nuevo && !m) notFound();
-  const { data: perfil } = m ? await db.from("profiles").select("es_coach").ilike("email", m.email as string).maybeSingle() : { data: null };
   const esSuper = (roles ?? []).some((r) => esFijo(r.permisos) && ((m?.rol_ids as string[] | undefined) ?? []).includes(r.id as string));
   const { data: cuenta } = m ? await db.from("profiles").select("rol").ilike("email", m.email as string).maybeSingle() : { data: null };
   const esAdministrador = !esSuper && cuenta?.rol === "admin";
@@ -30,7 +29,7 @@ export default async function Miembro({ params }: { params: Promise<{ id: string
     <Lista />
     <Ventana cerrar="/admin/equipo" titulo={m ? `Editar ${m.nombre}` : "Miembro nuevo"}>
       <FormMiembro esSuper={esSuper} esAdministrador={esAdministrador}
-        m={m ? { id: m.id as string, nombre: m.nombre as string, email: m.email as string, telefono: m.telefono as string, rol_ids: m.rol_ids as string[], accesos: m.accesos as Permisos | null, centros: (enlaces ?? []).map((e) => e.centro_id as string), clientes: m.clientes as string[], todos_clientes: !!m.todos_clientes, solo_asignados: !!m.solo_asignados, da_clases: !!perfil?.es_coach } : null}
+        m={m ? { id: m.id as string, nombre: m.nombre as string, email: m.email as string, telefono: m.telefono as string, rol_ids: m.rol_ids as string[], accesos: m.accesos as Permisos | null, centros: (enlaces ?? []).map((e) => e.centro_id as string), clientes: m.clientes as string[], todos_clientes: !!m.todos_clientes, solo_asignados: !!m.solo_asignados } : null}
         roles={(roles ?? []).filter((r) => !esFijo(r.permisos)).map((r) => ({ id: r.id as string, nombre: r.nombre as string, permisos: r.permisos, estilo: estiloRol(colorDe(r.permisos)) }))}
         centros={(centros ?? []).map((c) => ({ id: c.id as string, nombre: c.nombre as string }))}
         clientes={(clientes ?? []).map((c) => ({ id: c.id as string, nombre: (c.nombre as string) || (c.email as string), centros: ((donde ?? []).find((d) => d.user_id === c.id)?.centros as string[] | undefined) ?? [] }))} />

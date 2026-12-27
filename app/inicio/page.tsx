@@ -16,7 +16,7 @@ export default async function Inicio() {
   if (antes && !antes.completo && !antes.esAdmin && !antes.equipo) redirect("/datos");
   const q = await yo();
   if (q.esAdmin) redirect("/admin/reservas");
-  if (q.equipo) redirect("/admin/mas");
+  if (q.equipo && q.gestion) redirect("/admin/mas");
   if (!q.completo) redirect("/datos");
 
   const { t } = q;

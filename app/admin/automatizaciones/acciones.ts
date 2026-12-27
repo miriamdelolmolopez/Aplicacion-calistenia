@@ -10,7 +10,7 @@ import { FIJAS } from "./fijas";
 const BASE = "/admin/automatizaciones";
 // Solo administración.
 async function puerta() {
-  const q = await admin();
+  const q = await admin("Automatizaciones", "editar");
   return q;
 }
 

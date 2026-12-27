@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { equipoDe, type Equipo } from "@/lib/equipo";
@@ -24,7 +25,9 @@ export const quien = cache(async () => {
     db.from("reservas").select("id, sesiones_clase!inner(empieza_en)", { count: "exact", head: true }).eq("user_id", id).eq("estado", "reservada").gte("sesiones_clase.empieza_en", new Date().toISOString()),
   ]);
   if (!p || p.rol === "archivado") return null;
-  const equipo: Equipo | null = p.rol === "coach" && p.email ? await equipoDe(p.email as string) : null;
+  const equipo: Equipo | null = p.rol !== "admin" && p.email ? await equipoDe(p.email as string) : null;
+  // Un alumno/a con rol en el equipo elige en su Perfil si está en su parte de alumno/a o en gestión.
+  const gestion = p.rol === "admin" || (!!equipo && (p.rol === "coach" || (await cookies()).get("vista")?.value === "gestion"));
   const en = p.idioma === "en";
   // Pagos sin hacer, sean a plazos o de una vez. Sin fecha de vencimiento, cuenta el día en que se apuntó.
   const { data: pendientes } = await db.from("pagos").select("bono_id, vence_en, creado_en").eq("user_id", id).eq("estado", "pendiente");
@@ -43,8 +46,9 @@ export const quien = cache(async () => {
     foto: p.foto_path as string | null,
     esAdmin: p.rol === "admin",
     // Alumnado con textos legales sin firmar (nuevos o cambiados).
-    faltaFirmar: p.rol !== "admin" && !equipo && (await porFirmar(id)).length > 0,
+    faltaFirmar: p.rol !== "admin" && p.rol !== "coach" && (await porFirmar(id)).length > 0,
     equipo,
+    gestion,
     reservas: conReservas !== "no" || !!futuras,
     online: planOnline !== "no",
     conReservas,
@@ -61,14 +65,14 @@ export async function yo() {
   return q;
 }
 
-export type Seccion = "Clientes" | "Entrenamiento" | "Reservas" | "Tarifas" | "Informes" | "Equipo";
+export type Seccion = "Leads" | "Clientes" | "Reservas" | "Entrenamiento" | "Tarifas" | "Pagos" | "Informes" | "Equipo" | "Automatizaciones";
 type Quien = NonNullable<Awaited<ReturnType<typeof quien>>>;
 
 export function puede(q: Quien, seccion: Seccion, nivel: "ver" | "editar" = "ver") {
   if (q.esAdmin) return true;
   const n = q.equipo?.permisos[seccion];
-  // Informes enseña totales de todo el negocio: no se abre a quien solo lleva sus clientes.
-  if (seccion === "Informes" && q.equipo?.soloSusClientes) return false;
+  // Informes, Leads y Automatizaciones son de todo el negocio: no se abren a quien solo lleva sus clientes.
+  if (["Informes", "Leads", "Automatizaciones"].includes(seccion) && q.equipo?.soloSusClientes) return false;
   return n === "editar" || (n === "ver" && nivel === "ver");
 }
 
@@ -95,4 +99,14 @@ export async function exigirDuenoDe(q: Quien, tabla: "bonos" | "pagos" | "reserv
   if (q.esAdmin) return;
   const { data } = await createAdminClient().from(tabla).select("user_id").eq("id", id).maybeSingle();
   if (data?.user_id) await exigirCliente(q, data.user_id as string);
+}
+
+// Las cuentas de quien está en el equipo (correo, enlace de acceso, borrado) solo las toca la Superadmin.
+export async function exigirNoEquipo(q: Quien, persona: string) {
+  if (q.esAdmin) return;
+  const db = createAdminClient();
+  const { data: p } = await db.from("profiles").select("email").eq("id", persona).maybeSingle();
+  if (!p?.email) return;
+  const { count } = await db.from("equipo_miembros").select("id", { count: "exact", head: true }).eq("email", String(p.email).toLowerCase());
+  if (count) redirect("/admin/mas?m=" + encodeURIComponent("Esa cuenta es del equipo: solo la puede cambiar la Superadmin"));
 }
