@@ -8,11 +8,13 @@ type Base = { id: string; plazas: number; ocupadas: number; incluido: boolean; m
 export async function misClases<C extends Base>(userId: string, rol: string, clases: C[]): Promise<(C & { libres: number })[]> {
   const db = createAdminClient();
   const ids = clases.map((c) => c.id);
-  const [{ data: bonos }, { data: sesiones }, { data: reservas }, { data: fijas }, { data: creditos }, { data: tarifaTipos }] = await Promise.all([
+  const [{ data: bonos }, { data: sesiones }, { data: reservas }, { data: fijas }, { data: esFija }, { data: recupera }, { data: creditos }, { data: tarifaTipos }] = await Promise.all([
     db.from("bonos").select("servicio, estado, tipo_bono_id, tipos_bono(*)").eq("user_id", userId).in("estado", ["activo", "en_cola", "agotado"]),
     db.from("sesiones_clase").select("*, tipos_clase(*)").in("id", ids),
     db.from("reservas").select("*").in("sesion_id", ids),
-    db.from("plazas_fijas").select("user_id, tipo_id, dia_semana, hora"),
+    db.rpc("fijas_de_sesiones", { p_sesiones: ids }),
+    db.rpc("es_fija", { p_user: userId }),
+    db.rpc("recuperables", { p_user: userId }),
     db.from("tarifa_creditos").select("tarifa_id, disciplina_id"),
     db.from("tarifa_tipos").select("tarifa_id, tipo_id"),
   ]);
@@ -21,7 +23,7 @@ export async function misClases<C extends Base>(userId: string, rol: string, cla
   const porTarifa = new Map<string, (string | null)[]>();
   for (const c of creditos ?? []) porTarifa.set(c.tarifa_id, [...(porTarifa.get(c.tarifa_id) ?? []), c.disciplina_id]);
   type B = { servicio: string; estado: string; tipo_bono_id: string | null; tipos_bono: { tipos_clase_permitidos: string[] | null; modalidad?: string | null } | null };
-  type S = { id: string; tipo_id: string; plazas_prueba: number; plazas: number; plazas_fijas_n?: number | null; tipos_clase: { servicio: string; publico?: string; disciplina_id?: string | null } };
+  type S = { id: string; tipo_id: string; plazas_prueba: number; plazas: number; tipos_clase: { servicio: string; publico?: string; disciplina_id?: string | null } };
   const suyos = (bonos ?? []) as unknown as B[];
   const detalle = new Map(((sesiones ?? []) as unknown as S[]).map((s) => [s.id, s]));
 
@@ -34,46 +36,23 @@ export async function misClases<C extends Base>(userId: string, rol: string, cla
     return b.servicio === s.tipos_clase.servicio && (lista?.length ? lista.includes(s.tipo_id) : (s.tipos_clase.publico ?? "adultos") === "adultos");
   };
 
-  const claveDe = (empieza: string) => {
-    const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(empieza));
-    const v = (t: string) => p.find((x) => x.type === t)!.value;
-    return { dia: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(v("weekday")) + 1, hm: `${v("hour")}:${v("minute")}` };
-  };
-  const nFijas = (s: S, empieza: string) => {
-    const { dia, hm } = claveDe(empieza);
-    return (fijas ?? []).filter((f) => f.tipo_id === s.tipo_id && f.dia_semana === dia && String(f.hora).slice(0, 5) === hm).length;
-  };
-
-  const cupo = (s: S, empieza: string) => {
-    if (rol === "invitado") return "invitado";
-    const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(empieza));
-    const v = (t: string) => p.find((x) => x.type === t)!.value;
-    const dia = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(v("weekday")) + 1;
-    const hm = `${v("hour")}:${v("minute")}`;
-    return (fijas ?? []).some((f) => f.user_id === userId && f.tipo_id === s.tipo_id && f.dia_semana === dia && String(f.hora).slice(0, 5) === hm) ? "fija" : "flexible";
-  };
+  // Quién tiene plaza fija en cada clase, según la plantilla publicada para ese día.
+  const fijosDe = new Map<string, string[]>();
+  for (const f of (fijas ?? []) as { sesion_id: string; user_id: string }[]) fijosDe.set(f.sesion_id, [...(fijosDe.get(f.sesion_id) ?? []), f.user_id]);
+  const cupo = (s: S) => (rol === "invitado" ? "invitado" : fijosDe.get(s.id)?.includes(userId) ? "fija" : "flexible");
+  // Hasta cuándo se puede recuperar una clase cancelada de plaza fija.
+  const recuperaHasta = Math.max(0, ...((recupera ?? []) as { hasta: string }[]).map((r) => Date.parse(r.hasta)));
 
   return clases.flatMap((c) => {
     const s = detalle.get(c.id);
     if (!s) return [];
-    // Quien tiene plaza fija solo ve sus clases fijas; a las demás le apunta el equipo.
-    const conFija = rol !== "invitado" && (fijas ?? []).some((f) => f.user_id === userId);
-    if (conFija && !c.mi_reserva && cupo(s, c.empieza_en) !== "fija") return [];
+    // Quien tiene plaza fija solo ve sus clases fijas, salvo que tenga alguna por recuperar.
+    if (rol !== "invitado" && esFija && !c.mi_reserva && cupo(s) !== "fija" && Date.parse(c.empieza_en) > recuperaHasta) return [];
     const visible = c.mi_reserva || c.en_espera || (suyos.length ? suyos.some((b) => cubre(b, s)) : c.incluido);
     if (!visible) return [];
+    // Cualquier hueco libre vale; los invitados, además, hasta el máximo de esa clase.
     let libres = c.plazas - c.ocupadas;
-    {
-      const nf = nFijas(s, c.empieza_en);
-      const suyas = (reservas ?? []).filter((r) => r.sesion_id === c.id);
-      const activas = suyas.filter((r) => r.estado === "reservada");
-      const mio = cupo(s, c.empieza_en);
-      if (mio === "invitado") libres = Math.min(libres, s.plazas_prueba - activas.filter((r) => r.es_prueba || r.cupo === "invitado").length);
-      else {
-        const liberadas = suyas.filter((r) => r.cupo === "fija" && (r.estado === "cancelada" || r.estado === "cancelada_tarde")).length;
-        const tope = mio === "fija" ? nf : s.plazas - nf + Math.min(liberadas, nf);
-        libres = Math.min(libres, tope - activas.filter((r) => r.cupo === mio).length);
-      }
-    }
+    if (rol === "invitado") libres = Math.min(libres, s.plazas_prueba - (reservas ?? []).filter((r) => r.sesion_id === c.id && r.estado === "reservada" && (r.es_prueba || r.cupo === "invitado")).length);
     return [{ ...c, libres: Math.max(0, libres) }];
   });
 }

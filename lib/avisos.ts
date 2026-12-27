@@ -98,22 +98,33 @@ export function avisarReserva(userId: string, sesionId: string) {
   });
 }
 
+// Si al cancelar esa reserva queda una clase por recuperar, hasta cuándo.
+async function plazoRecuperar(userId: string, sesionId: string): Promise<string | null> {
+  const db = createAdminClient();
+  const { data: r } = await db.from("reservas").select("estado, recuperar_hasta, recupera").eq("user_id", userId).eq("sesion_id", sesionId).order("cancelada_en", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
+  if (!r || r.estado === "cancelada_tarde") return null;
+  if (!r.recupera) return r.recuperar_hasta;
+  const { data: o } = await db.from("reservas").select("recuperar_hasta").eq("id", r.recupera).maybeSingle();
+  return o?.recuperar_hasta ?? null;
+}
+
 // Confirmación de que la persona ha cancelado su reserva (opcional).
 export function avisarCancelacionAlumno(userId: string, sesionId: string, devuelta: boolean) {
   return protegido("cancelación", async () => {
     const [[persona], c] = await Promise.all([personas([userId]), clase(sesionId)]);
     if (!persona || !c) return;
+    const recuperaHasta = await plazoRecuperar(userId, sesionId);
     await notificarApp(userId, {
       tipo: "cancelacion",
       titulo: persona.idioma === "en" ? "Booking cancelled" : "Reserva cancelada",
       cuerpo: `${info(c).nombre} · ${fechaHora(c.empieza_en, persona.idioma)} · ${
-        devuelta ? (persona.idioma === "en" ? "the class is returned to you" : "se te devuelve la clase") : persona.idioma === "en" ? "the class is not returned" : "la clase no se devuelve"
+        recuperaHasta ? (persona.idioma === "en" ? "you can rebook it in another class" : "puedes recuperarla en otro hueco") : devuelta ? (persona.idioma === "en" ? "the class is returned to you" : "se te devuelve la clase") : persona.idioma === "en" ? "the class is not returned" : "la clase no se devuelve"
       }`,
       enlace: "/clases/mis-reservas",
     });
     if (!enviable(persona.email) || !persona.avisos_cancelacion) return;
     await enviarCorreo(
-      correoCancelacionAlumno({ para: persona.email, idioma: persona.idioma, nombrePersona: persona.nombre ?? "", clase: info(c), devuelta }),
+      correoCancelacionAlumno({ para: persona.email, idioma: persona.idioma, nombrePersona: persona.nombre ?? "", clase: info(c), devuelta, recuperaHasta }),
     );
   });
 }
@@ -259,6 +270,7 @@ export function avisarClaseCancelada(sesionId: string, dias: number, enEspera: s
           devuelta: devuelta.get(p.id) ?? false,
           dias,
           enEspera: !devuelta.has(p.id),
+          recuperaHasta: devuelta.has(p.id) ? await plazoRecuperar(p.id, sesionId) : null,
         }),
       );
     }

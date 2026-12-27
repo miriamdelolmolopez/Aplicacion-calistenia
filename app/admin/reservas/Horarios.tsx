@@ -100,7 +100,7 @@ export default async function Horarios({ modo, tipos, semana, vista, plantilla, 
     const { data: c } = await db.from("sesiones_clase").select("*").eq("id", editar).maybeSingle();
     if (c) {
       const d = clave(c.empieza_en);
-      const { count: apuntados } = await db.from("reservas").select("id", { count: "exact", head: true }).eq("sesion_id", c.id).eq("estado", "reservada");
+      const { count: apuntados } = await db.from("reservas").select("id", { count: "exact", head: true }).eq("sesion_id", c.id).eq("estado", "reservada").or("asistencia.is.null,asistencia.neq.no_asistio");
       return (
         <>
           <Atras href={`/admin/reservas?v=horarios&s=${d}`} />

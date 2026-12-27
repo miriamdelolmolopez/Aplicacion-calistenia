@@ -3,5 +3,6 @@ export const TABS_RESERVAS: [string, string, string][] = [
   ["reservas", "Reservas", "/admin/reservas"],
   ["horarios", "Horarios", "/admin/reservas?v=horarios"],
   ["plantillas", "Plantillas", "/admin/reservas?v=plantillas"],
+  ["fijos", "Clientes fijos", "/admin/reservas?v=fijos"],
   ["tipos", "Tipos de reserva", "/admin/reservas/tipos"],
 ];

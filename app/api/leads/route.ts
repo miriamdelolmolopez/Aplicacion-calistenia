@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { guardarOrigen } from "@/lib/leadsOrigen";
 import { SERVICIOS_INTERES } from "@/lib/leads";
-import { notificarApp } from "@/lib/notificaciones";
+import { avisarAdmin } from "@/lib/avisarAdmin";
 import { duenoDeLeads, estadosDe } from "@/app/admin/leads/datos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailValido } from "@/lib/validaciones";
@@ -113,15 +113,7 @@ export async function POST(request: Request) {
     .single();
   if (error || !nuevo) return responder({ ok: false, error: "guardar" }, 500);
 
-  // Aviso a la administradora: campana de la app y notificación en el móvil.
-  const { data: admins } = await admin.from("profiles").select("id").eq("rol", "admin");
-  await notificarApp((admins ?? []).map((a) => a.id as string), {
-    tipo: "admin_lead",
-    titulo: "Nuevo lead",
-    cuerpo: `${nombre} · ${email}`,
-    enlace: "/admin/leads",
-    ref: nuevo.id as string,
-  });
+  await avisarAdmin({ tipo: "admin_lead", titulo: "Nuevo lead", frase: `${nombre} · ${email}`, ruta: `/admin/leads/${nuevo.id}`, ref: nuevo.id as string });
 
   return responder({ ok: true });
 }

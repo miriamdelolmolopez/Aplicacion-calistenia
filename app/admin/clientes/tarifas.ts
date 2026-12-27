@@ -2,8 +2,8 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function tarifasActivas() {
-  const { data } = await createAdminClient().from("tipos_bono").select("id, nombre, precio_centimos, validez_dias, modalidad").eq("activo", true).order("orden");
-  return (data ?? []).map((t) => ({ id: t.id as string, nombre: t.nombre as string, precio: t.precio_centimos as number, dias: t.validez_dias as number, fijo: t.modalidad === "fijo" }));
+  const { data } = await createAdminClient().from("tipos_bono").select("id, nombre, precio_centimos, validez_dias, modalidad, servicio, servicio2, facturacion").eq("activo", true).order("orden");
+  return (data ?? []).map((t) => ({ id: t.id as string, nombre: t.nombre as string, precio: t.precio_centimos as number, dias: t.validez_dias as number, fijo: t.modalidad === "fijo", online: t.servicio === "online" && !t.servicio2, facturacion: t.facturacion as string | null }));
 }
 
 export async function ubicacionesActivas() {

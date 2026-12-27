@@ -1,5 +1,5 @@
 export type Serie = {
-  id: string; ejercicio_id: string | null; nombre_ejercicio: string; tipo: string; orden_ejercicio: number; numero: number; descanso_seg: number; nota_objetivo: string | null;
+  item_id?: string | null; id: string; ejercicio_id: string | null; nombre_ejercicio: string; tipo: string; orden_ejercicio: number; numero: number; descanso_seg: number; nota_objetivo: string | null;
   obj_reps_min: number | null; obj_reps_max: number | null; obj_segundos_min: number | null; obj_segundos_max: number | null; obj_peso_kg: number | null; obj_distancia_m: number | null;
   reps: number | null; segundos: number | null; peso_kg: number | null; distancia_m: number | null; detalle: string | null; completada: boolean;
 };

@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { nombreVisible } from "@/lib/regalos";
+import { recuperables } from "@/lib/recuperar";
 import { porVenir } from "@/lib/porVenir";
 import { yo } from "@/lib/yo";
 import { aviso } from "@/lib/acceso";
@@ -20,12 +22,14 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
   const sp = await searchParams;
   const mias = sp.v === "mias";
   const { t } = q;
+  if (!q.reservas) redirect("/inicio"); // sin tarifa de clases no hay nada que reservar
   const db = createAdminClient();
   const supabase = await createClient();
   const { data } = await supabase.rpc("clases_proximas", { p_dias: 28 });
   const clases = await misClases(q.id, q.rol, (data ?? []) as Clase[]);
 
-  const { count: fijas } = await db.from("plazas_fijas").select("user_id", { count: "exact", head: true }).eq("user_id", q.id);
+  const { data: fijas } = await db.rpc("es_fija", { p_user: q.id });
+  const porRecuperar = await recuperables(q.id);
 
   // Las listas de espera en las que estoy se ponen al día al entrar.
   for (const c of clases.filter((c) => c.en_espera)) await avanzar(c.id);
@@ -80,10 +84,10 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
     } else if (c.en_espera) {
       info = t(`En espera: eres la n.º ${c.posicion} de ${c.hay_espera}`, `Waiting: number ${c.posicion} of ${c.hay_espera}`);
       acc = <>{libres > 0 && !cerrada ? boton(reservar, t("Reservar", "Book")) : null}{boton(salirEspera, t("Salir", "Leave"), "b x")}</>;
-    } else if (q.conReservas === "caducado" || q.conReservas === "bloqueado") {
+    } else if (q.conReservas === "bloqueado" || (q.conReservas === "caducado" && !porRecuperar.some((r) => empieza <= Date.parse(r.hasta)))) {
       // Sin botón: el aviso de arriba ya lo explica.
-    } else if (sinReservas) {
-      acc = <span className="sin-reservas"><small>{t("Reservas insuficientes", "Not enough bookings left")}</small><Link className="b s" href="/servicios">{t("Comprar más", "Buy more")}</Link></span>;
+    } else if (sinReservas && !porRecuperar.some((r) => empieza <= Date.parse(r.hasta))) {
+      acc = <span className="sin-reservas"><small>{t("Reservas insuficientes", "Not enough bookings left")}</small></span>;
     } else if (libres) {
       if (cerrada) info = t("Reservas cerradas", "Bookings closed");
       else acc = boton(reservar, t("Reservar", "Book"));
@@ -98,13 +102,14 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
       <h1>{t("Reservas", "Bookings")}</h1>
       <Pestanas actual={mias ? "mias" : "res"} items={[["res", t("Reservar", "Book"), "/clases"], ["mias", t("Mis reservas", "My bookings"), "/clases?v=mias"]]} />
       {aviso(q.conReservas, q.en) && <p className="nota-acceso">{aviso(q.conReservas, q.en)}</p>}
-      {!!fijas && <p><small>{t("Tienes plaza fija. Si no puedes venir, avísanos y te apuntamos a otra clase.", "You have a fixed spot. If you cannot make it, tell us and we will book you into another class.")}</small></p>}
+      {!!fijas && <p><small>{t("Tienes plaza fija. Si no puedes venir, cancela a tiempo y podrás recuperar la clase en otro hueco.", "You have a fixed spot. If you cannot make it, cancel in time and you can rebook the class in another slot.")}</small></p>}
+      {!!porRecuperar.length && <p className="nota-acceso">{t(`Tienes ${porRecuperar.length} ${porRecuperar.length === 1 ? "clase" : "clases"} por recuperar. Reserva otro hueco antes del `, `You have ${porRecuperar.length} ${porRecuperar.length === 1 ? "class" : "classes"} to rebook. Book another slot before `)}{diaLargo(porRecuperar[0].hasta, q.en)}.</p>}
     </>
   );
 
   if (mias) {
     const mes = typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : hoy().slice(0, 7);
-    const { data: pasadas } = await db.from("reservas").select("estado, asistencia, sesiones_clase!inner(empieza_en, tipos_clase(nombre))").eq("user_id", q.id).neq("estado", "cancelada")
+    const { data: pasadas } = await db.from("reservas").select("estado, asistencia, sesiones_clase!inner(empieza_en, tipos_clase(nombre))").eq("user_id", q.id)
       .gte("sesiones_clase.empieza_en", mes + "-01T00:00:00+01:00").lt("sesiones_clase.empieza_en", new Date().toISOString());
     const historial = ((pasadas ?? []) as unknown as { estado: string; asistencia: string | null; sesiones_clase: { empieza_en: string; tipos_clase: { nombre: string } } }[])
       .filter((r) => clave(r.sesiones_clase.empieza_en).startsWith(mes) && r.estado !== "cancelada_clase")
@@ -131,7 +136,7 @@ export default async function Reservas({ searchParams }: PageProps<"/clases">) {
           {Array.from({ length: hueco }, (_, i) => <span key={"h" + i} />)}
           {Array.from({ length: new Date(Date.UTC(a, m, 0)).getUTCDate() }, (_, i) => <span key={i} className={marca.get(i + 1)}>{i + 1}</span>)}
         </div>
-        <p><small>{t("Verde: fuiste · Rojo: la clase contó y no fuiste", "Green: attended · Red: counted, not attended")}</small></p>
+        <p><small>{t("Verde: fuiste · Rojo con ✕: cancelada, anulada o no fuiste", "Green: attended · Red ✕: cancelled or missed")}</small></p>
         <Lista>{historial.map((r, i) => <Fila key={i} t={r.sesiones_clase.tipos_clase.nombre} s={`${diaLargo(r.sesiones_clase.empieza_en, q.en)} · ${hora(r.sesiones_clase.empieza_en)}`} d={<span className={"pill " + (fue(r) ? "ok" : "mal")}>{fue(r) ? t("Asistió", "Attended") : t("No vino", "Missed")}</span>} />)}</Lista>
       </>
     );

@@ -21,7 +21,7 @@ export default async function Clientes() {
       servicio: c.plan, servicios: c.bonos.flatMap((x) => x.tipos_bono?.nombre ?? []),
       duracion: b?.caduca_en ? (b.activo_desde ? `${dia(b.activo_desde)} – ${dia(b.caduca_en)}` : `hasta ${dia(b.caduca_en)}`) : b ? "Sin fecha de fin" : "",
       tipo: c.congelado ? "congelado" : c.rol, deuda: c.deuda ? euro(c.deuda) : "",
-      ubicaciones: suyas.get(c.id) ?? [],
+      ubicaciones: suyas.get(c.id) ?? [], alta: (c.creado_en as string | null) ?? "",
     };
   });
   const servicios = [...new Set(filas.flatMap((f) => f.servicios))].sort();

@@ -26,6 +26,6 @@ export function estadoDe(online: boolean, tarifas: Tarifa[], plazos: Plazo[], ah
 export function aviso(e: Estado, en: boolean): string | null {
   if (e === "caducado") return en ? "Your plan has expired. Talk to Miriam to renew it." : "Tu tarifa ha caducado. Habla con Miriam para renovarla.";
   if (e === "retraso") return en ? "You have a payment overdue. Talk to Miriam so you do not lose access." : "Tienes un pago pendiente. Habla con Miriam para no perder el acceso.";
-  if (e === "bloqueado") return en ? "You do not have an active plan." : "No tienes nada contratado.";
+  if (e === "bloqueado") return en ? "You have a payment pending. Talk to Miriam to book again." : "Tienes un pago pendiente. Habla con Miriam para volver a reservar.";
   return null;
 }

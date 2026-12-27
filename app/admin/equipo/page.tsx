@@ -12,14 +12,17 @@ import { activarMiembro, reenviarInvitacion } from "./acciones";
 export default async function Miembros() {
   const { db, duenaId: yo } = await admin("Equipo");
   await asegurarEquipo(yo);
-  const [{ data: miembros }, { data: roles }, { data: enlaces }, { data: centros }, { data: clientes }, { data: donde }] = await Promise.all([
+  const [{ data: miembros }, { data: roles }, { data: enlaces }, { data: centros }, { data: clientes }, { data: donde }, { data: admins }] = await Promise.all([
     db.from("equipo_miembros").select("*").eq("creado_por", yo).order("creado_en"),
     db.from("equipo_roles").select("id, nombre, permisos").eq("creado_por", yo),
     db.from("centro_miembros").select("centro_id, miembro_id"),
     db.from("centros").select("id, nombre").eq("creado_por", yo),
     db.from("profiles").select("id, nombre, email").eq("rol", "alumno"),
     db.from("cliente_centros").select("user_id, centros"),
+    db.from("profiles").select("id, nombre, apellidos, email").eq("rol", "admin"),
   ]);
+  const enLista = new Set((miembros ?? []).map((m) => String(m.email).toLowerCase()));
+  const otrosAdmin = (admins ?? []).filter((x) => x.email && !enLista.has(String(x.email).toLowerCase()));
   // Quién no ha entrado todavía: «Invitación pendiente».
   const { data: cuentas } = await db.from("profiles").select("id, email").in("email", (miembros ?? []).map((m) => m.email as string));
   const entro = new Set<string>();
@@ -59,6 +62,10 @@ export default async function Miembros() {
           </Tarjeta>
         );
       })}
+      {otrosAdmin.map((x) => (
+        <Tarjeta key={x.id as string} href={`/admin/clientes/${x.id}`} t={[x.nombre, x.apellidos].filter(Boolean).join(" ") || (x.email as string)} s={x.email as string}
+          extra={<><span className="pill">Administrador/a</span><span className="pill n">Todas las ubicaciones</span><span className="pill ok">Activo</span></>} />
+      ))}
       </Ordenable>
     </>
   );

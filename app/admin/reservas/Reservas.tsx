@@ -1,3 +1,4 @@
+import { huecoDeClase } from "@/lib/fijas";
 import Link from "next/link";
 import { admin } from "@/lib/yo";
 import { listaClientes } from "@/lib/clientes";
@@ -35,7 +36,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
     const [{ data: link }, propios] = await Promise.all([db.from("clase_enlaces").select("enlace").eq("sesion_id", c.id).maybeSingle(), motivosPropios(db)]);
     const r = `v=reservas&d=${dia}&c=${c.id}`;
     const [{ data: apuntados }, { data: espera }, clientes, { data: fuera }] = await Promise.all([
-      db.from("reservas").select("id, user_id, persona_nombre, es_prueba, cupo").eq("sesion_id", c.id).eq("estado", "reservada").order("creado_en"),
+      db.from("reservas").select("id, user_id, persona_nombre, es_prueba, cupo, asistencia").eq("sesion_id", c.id).eq("estado", "reservada").order("creado_en"),
       db.from("lista_espera").select("*").eq("sesion_id", c.id).order("creado_en"),
       listaClientes(),
       db.from("reservas").select("id, user_id, persona_nombre, estado, clase_devuelta").eq("sesion_id", c.id).neq("estado", "reservada").order("cancelada_en", { ascending: false }),
@@ -44,8 +45,13 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
     const fotos = await fotosDe([...(apuntados ?? []), ...(fuera ?? []), ...(espera ?? [])].map((x) => x.user_id));
     const cara = (id: string | null, quienEs: string) => <Avatar nombre={quienEs} url={id ? fotos.get(id) : null} />;
     const oculto = <><input type="hidden" name="r" value={r} /><input type="hidden" name="sesion" value={c.id} /></>;
+    // Las plazas fijas de esta hora, según la plantilla publicada.
+    const hueco = c.estado === "programada" ? await huecoDeClase(db, c) : null;
+    const { data: fijas } = hueco ? await db.from("plantilla_fijas").select("id, user_id").match({ plantilla_id: hueco.plantilla_id, tipo_id: hueco.tipo_id, dia_semana: hueco.dia_semana, hora: hueco.hora }) : { data: null };
     const perfil = (id: string | null) => (id ? <Link href={`/admin/clientes/${id}`}>Ver perfil</Link> : null);
-    const n = apuntados?.length ?? 0;
+    const presentes = (apuntados ?? []).filter((x) => x.asistencia !== "no_asistio");
+    const faltaron = (apuntados ?? []).filter((x) => x.asistencia === "no_asistio");
+    const n = presentes.length;
     // Cada persona sale una sola vez: si ya está apuntada otra vez, no aparece como cancelada ni anulada; y de varias bajas, solo la última.
     const vistas = new Set((apuntados ?? []).map((x) => x.user_id).filter(Boolean));
     const ultimas = (fuera ?? []).filter((x) => {
@@ -83,12 +89,13 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
           )}
         </div>
         {!n && <p><small>Nadie apuntado</small></p>}
-        {(apuntados ?? []).map((x) => (
+        {presentes.map((x) => (
           <div className={"pers" + (x.cupo === "invitado" || x.es_prueba ? " inv" : "")} key={x.id}>
             <span className="n">{cara(x.user_id, (x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "—")}{x.cupo === "fija" && <Chincheta />}{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "—"}</span>
             <details className="mn"><summary aria-label="Opciones">⋮</summary>
               <div>
                 {perfil(x.user_id)}
+                {c.estado === "programada" && empezada && x.user_id && <form action={a.noPresentado}>{oculto}<input type="hidden" name="id" value={x.id} /><Boton clase="">No se ha presentado</Boton></form>}
                 {c.estado === "programada" && (
                   <form action={a.quitar}>{oculto}<input type="hidden" name="id" value={x.id} />
                     <p>Eliminar. ¿Devolver el crédito?</p>
@@ -100,6 +107,31 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
             </details>
           </div>
         ))}
+
+        {!!faltaron.length && <h2>No presentados/as</h2>}
+        {faltaron.map((x) => (
+          <div className="pers" key={x.id}>
+            <span className="n">✕ {cara(x.user_id, (x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "—")}{(x.user_id && nombre.get(x.user_id)) || x.persona_nombre || "—"}</span>
+            <details className="mn"><summary aria-label="Opciones">⋮</summary><div>{perfil(x.user_id)}<form action={a.noPresentado}>{oculto}<input type="hidden" name="id" value={x.id} /><input type="hidden" name="vino" value="si" /><Boton clase="">Sí vino</Boton></form></div></details>
+          </div>
+        ))}
+
+        {hueco && (
+          <>
+            <h2>Alumnos/as fijos/as</h2>
+            <p><small>Vienen todas las semanas a esta hora, mientras les queden clases.</small></p>
+            {(fijas ?? []).map((x) => (
+              <div className="pers" key={x.id}>
+                <span className="n">{cara(x.user_id, nombre.get(x.user_id) ?? "—")}<Chincheta />{nombre.get(x.user_id) ?? "—"}</span>
+                <details className="mn"><summary aria-label="Opciones">⋮</summary><div>{perfil(x.user_id)}<form action={a.quitarFija}>{oculto}<input type="hidden" name="id" value={x.id} /><Boton clase="">Quitar plaza fija</Boton></form></div></details>
+              </div>
+            ))}
+            <form action={a.ponerFijaClase} className="linea">{oculto}
+              <select className="in" name="persona" aria-label="Persona fija"><option value="">Añadir persona…</option>{clientes.filter((x) => x.rol === "alumno" && !(fijas ?? []).some((y) => y.user_id === x.id)).map((x) => <option key={x.id} value={x.id}>{x.nombreCompleto}</option>)}</select>
+              <Boton clase="b s">Hacer fijo/a</Boton>
+            </form>
+          </>
+        )}
 
         <h2>Cancelados sin crédito devuelto</h2>
         {!sin.length && <p><small>Nadie</small></p>}
@@ -159,7 +191,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
   const l = lunes(dia);
   const desde = mes ? lunes(primero) : l;
   const hasta = mes ? mas(lunes(finMes), 7) : mas(l, 7);
-  const { data: delRango } = await db.from("sesiones_clase").select("id, tipo_id, empieza_en, plazas, estado, duracion_min, reservas(estado)")
+  const { data: delRango } = await db.from("sesiones_clase").select("id, tipo_id, empieza_en, plazas, estado, duracion_min, reservas(estado, asistencia)")
     .gte("empieza_en", instanteMadrid(desde, "00:00")!.toISOString()).lt("empieza_en", instanteMadrid(hasta, "00:00")!.toISOString()).order("empieza_en");
   const sesiones = (delRango ?? []).filter((s) => clave(s.empieza_en) === dia);
   const hay = new Set((delRango ?? []).map((s) => clave(s.empieza_en)));
@@ -192,7 +224,7 @@ export default async function Reservas({ tipos, dia, vista, cid }: { tipos: Tipo
       {!sesiones.length && <p className="centro"><small>No hay clases este día</small></p>}
       {sesiones.map((s) => {
         const t = tipoDe(s.tipo_id);
-        const n = (s.reservas as { estado: string }[]).filter((x) => x.estado === "reservada").length;
+        const n = (s.reservas as { estado: string; asistencia: string | null }[]).filter((x) => x.estado === "reservada" && x.asistencia !== "no_asistio").length;
         const cancel = s.estado === "cancelada";
         return (
           <Link key={s.id} className={"clase" + (cancel ? " cancelada" : "") + (t?.color ? " tc" : "")} style={t?.color ? ({ "--tc": t.color } as React.CSSProperties) : undefined} href={`${base}&d=${dia}&vista=${vista}&c=${s.id}`}>

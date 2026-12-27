@@ -1,10 +1,10 @@
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { yo } from "@/lib/yo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { diaLargo } from "@/lib/dia";
 import { videosDe } from "@/lib/videosEjercicio";
-import type { Opciones, Serie } from "@/lib/entreno-datos";
+import type { Serie } from "@/lib/entreno-datos";
+import type { Serie as SerieDetalle } from "@/lib/programa";
 import EntrenoHecho from "@/lib/EntrenoHecho";
 import { Atras } from "../../ui";
 import Correr, { Valorar } from "./Correr";
@@ -21,9 +21,11 @@ export default async function Entreno({ params }: PageProps<"/entreno/[id]">) {
     const ids = [...new Set(series.map((s) => s.ejercicio_id).filter(Boolean))] as string[];
     const { data: ejs } = await db.from("ejercicios").select("id, video_url, videos").in("id", ids);
     const videos = Object.fromEntries((ejs ?? []).flatMap((x) => (videosDe(x)[0] ? [[x.id, videosDe(x)[0].url]] : [])));
-    let opciones: Opciones = {};
-    try { opciones = JSON.parse((await cookies()).get("op-" + id)?.value ?? "{}"); } catch {}
-    return <Correr id={id} nombre={e.nombre_sesion} empezado={e.empezado_en} series={series} videos={videos} opciones={opciones} en={q.en} />;
+    // Lo que ha puesto Miriam para cada serie.
+    const items = [...new Set(series.map((x) => x.item_id).filter(Boolean))] as string[];
+    const { data: filas } = await db.from("rutina_items").select("id, series_detalle").in("id", items);
+    const detalle = Object.fromEntries((filas ?? []).map((x) => [x.id, (x.series_detalle ?? []) as SerieDetalle[]]));
+    return <Correr id={id} nombre={e.nombre_sesion} empezado={e.empezado_en} series={series} videos={videos} detalle={detalle} en={q.en} />;
   }
   const resumen = e.resumen as { valoracion?: string; esfuerzo?: number } | null;
   // Recién terminado y sin valorar: antes de seguir hay que contar cómo ha ido.

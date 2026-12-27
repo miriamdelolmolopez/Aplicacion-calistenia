@@ -12,12 +12,15 @@ import { Boton } from "../../Cliente";
 
 export const metadata = { title: "Tu oferta · CalisCoach", robots: { index: false } };
 
+// Con tarjeta solo se cobra el entrenamiento online; el presencial se paga a Miriam.
+const conTarjeta = (o: { tipos_bono: { servicio: string; servicio2: string | null } }) => stripeActivo() && o.tipos_bono.servicio === "online" && !o.tipos_bono.servicio2;
+
 async function enviar(f: FormData) {
   "use server";
   const o = await ofertaDe(String(f.get("token") ?? ""));
   if (!o || o.estado !== "enviada" || caducada(o)) notFound();
   const en = o.leads.idioma === "en";
-  if (stripeActivo()) {
+  if (conTarjeta(o)) {
     const h = await headers();
     const base = process.env.NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
     const s = await pagarOferta(o, base);
@@ -40,8 +43,12 @@ export default async function PaginaOferta({ params, searchParams }: PageProps<"
   // Al volver de Stripe se comprueba el pago.
   if (typeof sp.pago === "string" && stripeActivo() && o.estado === "enviada") {
     const s = await leerPago(sp.pago);
-    if (s) enlace = (await completarOferta(s, o))?.enlace ?? "";
-    o = (await ofertaDe(token))!;
+    if (s) {
+      const hecha = await completarOferta(s, o);
+      // Se recarga limpia: en la misma carga la oferta aún se leería como sin aceptar.
+      if (hecha) redirect(`/oferta/${token}${hecha.enlace ? `?alta=${encodeURIComponent(hecha.enlace)}` : ""}`);
+      o = (await ofertaDe(token))!;
+    }
   }
   const en = o.leads.idioma === "en";
   const t = (es: string, ing: string) => (en ? ing : es);
@@ -87,11 +94,11 @@ export default async function PaginaOferta({ params, searchParams }: PageProps<"
           </div>
         )}
       </div>
-      {stripeActivo() && o.renueva && <p><small>{t(`Al aceptar pones tu tarjeta y autorizas un cobro de ${euro(o.cuota_centimos)} ${periodo}.`, `By accepting you enter your card and authorise a charge of ${euro(o.cuota_centimos)} ${periodo}.`)}</small></p>}
-      {stripeActivo() && varios && <p><small>{t(`Al aceptar pones tu tarjeta y autorizas ${o.cuotas} cobros mensuales de ${euro(o.cuota_centimos)}.`, `By accepting you enter your card and authorise ${o.cuotas} monthly charges of ${euro(o.cuota_centimos)}.`)}</small></p>}
+      {conTarjeta(o) && o.renueva && <p><small>{t(`Al aceptar pones tu tarjeta y autorizas un cobro de ${euro(o.cuota_centimos)} ${periodo}.`, `By accepting you enter your card and authorise a charge of ${euro(o.cuota_centimos)} ${periodo}.`)}</small></p>}
+      {conTarjeta(o) && varios && <p><small>{t(`Al aceptar pones tu tarjeta y autorizas ${o.cuotas} cobros mensuales de ${euro(o.cuota_centimos)}.`, `By accepting you enter your card and authorise ${o.cuotas} monthly charges of ${euro(o.cuota_centimos)}.`)}</small></p>}
       <form action={enviar}>
         <input type="hidden" name="token" value={o.token} />
-        <Boton clase="b ancho">{stripeActivo() ? t("Aceptar y pagar", "Accept and pay") : t("Aceptar la oferta", "Accept the offer")}</Boton>
+        <Boton clase="b ancho">{conTarjeta(o) ? t("Aceptar y pagar", "Accept and pay") : t("Aceptar la oferta", "Accept the offer")}</Boton>
       </form>
     </>
   );

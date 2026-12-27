@@ -30,7 +30,7 @@ export const PLANTILLAS: PlantillaAuto[] = [
     dias: { defecto: 14, etiqueta: "Días sin venir ni entrenar" },
     asunto_es: "Te echamos de menos, {nombre}",
     mensaje_es:
-      "Hola {nombre},\n\nHace {dias} días que no te vemos por aquí y queremos que sepas que tu sitio te espera.\n\nSi tienes alguna duda o te cuesta encontrar hueco, respóndeme a este correo y lo vemos juntas.\n\nReserva tu próxima clase cuando quieras.",
+      "Hola {nombre},\n\nHace {dias} días que no te vemos por aquí y queremos que sepas que tu sitio te espera.\n\nSi tienes alguna duda o te cuesta encontrar hueco, respóndeme a este correo y lo vemos.\n\nReserva tu próxima clase cuando quieras.",
     asunto_en: "We miss you, {nombre}",
     mensaje_en:
       "Hi {nombre},\n\nIt has been {dias} days since we last saw you and we want you to know your spot is waiting.\n\nIf you have any questions or find it hard to fit a class in, just reply to this email and we'll work it out together.\n\nBook your next class whenever you like.",
@@ -69,7 +69,7 @@ export const PLANTILLAS: PlantillaAuto[] = [
     titulo: "Bono agotado",
     cuando: "Cuando a un/a alumno/a se le acaban las clases de su bono (en los últimos dos días), en la revisión de la mañana.",
     aQuien: "A quien se ha quedado sin clases y no ha apagado los avisos del bono.",
-    queHace: "Le avisa de que ha usado todas las clases y le invita a renovar, con un enlace a las tarifas. Una vez por bono.",
+    queHace: "Le avisa de que ha usado todas las clases y le invita a renovar, con un enlace a Reservas. Una vez por bono.",
     variables: "{nombre}, {bono}",
     asunto_es: "Has usado todas las clases de tu bono",
     mensaje_es: "Hola {nombre},\n\nHas usado todas las clases de tu bono ({bono}). ¡Qué buen ritmo!\n\nCuando quieras seguir entrenando, puedes renovarlo. Escríbeme y te lo activo.",

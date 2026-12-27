@@ -125,8 +125,9 @@ export default function FichaLead({ lead, estados, etiquetas, tipos, notas, tari
               <>
                 <button type="button" className={`${styles.boton} ${styles.botonOscuro}`} onClick={() => setOfertando(true)}>
                   Enviar oferta
-                </button>
-                <small className={estilos.ayudaConvertir}>Pasará a Clientes cuando la acepte.</small>
+                </button>{" "}
+                <Link className={`${styles.boton} ${styles.botonSecundario}`} href={`/admin/clientes/nuevo?lead=${lead.id}`}>Convertir en cliente</Link>
+                <small className={estilos.ayudaConvertir}>La oferta es para el entrenamiento online. Si viene a presencial, conviértelo tú.</small>
               </>
             )}
           </div>

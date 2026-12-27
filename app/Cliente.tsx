@@ -36,6 +36,7 @@ export function Aviso() {
 }
 
 const I: Record<string, string> = {
+  casa: "M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6",
   cal: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   iman: "M6 4.5v9a6 6 0 0012 0v-9h-4v9a2 2 0 01-4 0v-9zM6 8.5h4M14 8.5h4",
   tarj: "M3 6h18v12H3zM3 10h18M6 15h4",

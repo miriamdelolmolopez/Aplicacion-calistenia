@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { aceptar, type Oferta } from "@/lib/ofertas";
 import { stripe, type SesionPago } from "@/lib/stripe";
 import { sumarPeriodo } from "@/lib/periodos";
+import { avisarAdmin } from "@/lib/avisarAdmin";
 
 // Con Stripe activado: la persona pone su tarjeta, se cobra el primer pago y, si son varios, se domicilia uno cada mes.
 export function pagarOferta(o: Oferta, base: string) {
@@ -101,4 +102,17 @@ export async function cobroMensual(f: Factura) {
     }
   }
   await cobrarSiguiente(bono, f.id, o.creada_por as string | null);
+  await db.rpc("reservar_fijas");
+}
+
+// La tarjeta ha fallado en un cobro: se avisa al equipo. Stripe lo reintenta según su configuración.
+export async function cobroFallido(f: Factura) {
+  const sub = f.subscription ?? f.parent?.subscription_details?.subscription;
+  if (!sub) return;
+  const { data } = await createAdminClient().from("ofertas").select("cliente_id, tipos_bono(nombre), leads(nombre, apellidos)").eq("stripe_suscripcion", sub).maybeSingle();
+  const o = data as unknown as { cliente_id: string | null; tipos_bono: { nombre: string } | null } | null;
+  if (!o?.cliente_id) return;
+  const { data: p } = await createAdminClient().from("profiles").select("nombre, apellidos, email").eq("id", o.cliente_id).maybeSingle();
+  const quien = `${p?.nombre ?? ""} ${p?.apellidos ?? ""}`.trim() || p?.email || "Un/a cliente";
+  await avisarAdmin({ tipo: "admin_pago", titulo: "Ha fallado un cobro con tarjeta", frase: `${quien}: no se ha podido cobrar ${o.tipos_bono?.nombre ?? "su tarifa"}.`, ruta: `/admin/clientes/${o.cliente_id}?v=pagos`, ref: f.id });
 }

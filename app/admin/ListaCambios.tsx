@@ -10,7 +10,7 @@ export default function ListaCambios({ cambios }: { cambios: Cambio[] }) {
     <Ordenable clase="">
       {cambios.map((c) => (
         <div className="pers" key={c.id}>
-          <span className="n">
+          <span>
             <b>{c.autor}</b> · {c.accion}
             <small style={{ display: "block" }}>{[c.cliente, c.detalle].filter(Boolean).join(" · ")}</small>
             <small style={{ display: "block" }}>{cuando(c.creado_en)}</small>

@@ -1,6 +1,6 @@
 "use server";
 
-import { sincronizarFijas } from "@/lib/fijas";
+import { sincronizarFijas, huecoDeClase } from "@/lib/fijas";
 import { anotar, duenoDe, nombreDe } from "@/lib/historial";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
@@ -78,9 +78,20 @@ export async function quitar(f: FormData) {
     await q.db.from("reservas").update({ quitada_por: q.id }).eq("id", id);
     await plazaLibre(r!.sesion_id);
   }
-  const { data: despues } = await q.db.from("reservas").select("clase_devuelta").eq("id", id).single();
+  const { data: despues } = await q.db.from("reservas").select("clase_devuelta, recuperar_hasta").eq("id", id).single();
   await anotar("Quitó de una clase", { persona: r!.user_id, detalle: await nombreClase(r!.sesion_id), si: !error });
-  volver(ruta(f), error ? error.message : !devolver ? "Quitado/a; la clase cuenta" : despues?.clase_devuelta ? "Quitado/a y crédito devuelto" : "Quitado/a. Esa reserva no tenía bono, así que no hay crédito que devolver");
+  volver(ruta(f), error ? error.message : !devolver ? "Quitado/a; la clase cuenta" : despues?.recuperar_hasta ? "Quitado/a. Puede recuperar la clase en otro hueco" : despues?.clase_devuelta ? "Quitado/a y crédito devuelto" : "Quitado/a. Esa reserva no tenía bono, así que no hay crédito que devolver");
+}
+
+// Marca (o desmarca) que no vino: la clase cuenta, pero deja libre la plaza en la lista.
+export async function noPresentado(f: FormData) {
+  const q = await admin("Reservas", "editar");
+  await exigirDuenoDe(q, "reservas", uuid(f, "id"));
+  const id = uuid(f, "id");
+  const vino = f.get("vino") === "si";
+  const { data: r, error } = await q.db.from("reservas").update({ asistencia: vino ? null : "no_asistio", asistencia_en: new Date().toISOString() }).eq("id", id).eq("estado", "reservada").select("user_id, sesion_id").single();
+  if (r) await anotar(vino ? "Quitó la marca de no presentado" : "Marcó como no presentado", { persona: r.user_id, detalle: await nombreClase(r.sesion_id), si: !error });
+  volver(ruta(f), error ? "No se ha podido guardar" : vino ? "Vuelve a la clase" : "Marcado/a como no presentado/a");
 }
 
 export async function quitarEspera(f: FormData) {
@@ -105,7 +116,7 @@ export async function cancelarClase(f: FormData) {
   const enEspera = await personasEnEspera(sesion);
   const propio = texto(f, "motivo_nuevo", 60);
   if (propio && f.get("guardar_motivo")) await guardarMotivo(q.db, propio);
-  const { error } = await q.db.rpc("cancelar_clase", { p_sesion: sesion, p_motivo: [propio || texto(f, "motivo_tipo"), texto(f, "motivo")].filter(Boolean).join(" · ") || null, p_dias: dias, p_admin: q.id });
+  const { error } = await q.db.rpc("cancelar_clase", { p_sesion: sesion, p_motivo: [propio || (texto(f, "motivo_tipo") === "Otro" ? "" : texto(f, "motivo_tipo")), texto(f, "motivo")].filter(Boolean).join(" · ") || null, p_dias: dias, p_admin: q.id });
   if (!error) after(() => avisarClaseCancelada(sesion, dias, enEspera));
   await anotar("Canceló una clase", { detalle: await nombreClase(sesion), si: !error });
   volver(ruta(f), error ? error.message : "Clase cancelada y créditos devueltos");
@@ -163,7 +174,6 @@ export async function publicar(f: FormData) {
   }
   const { data, error } = await db.rpc("crear_clases_rango", { p_plantilla: plantilla, p_desde: desde, p_hasta: hasta });
   if (!error) {
-    await db.rpc("reservar_fijas");
     await db.from("publicaciones_horario").insert({ plantilla_id: plantilla, desde, hasta });
     await sincronizarFijas(db, plantilla);
   }
@@ -307,6 +317,44 @@ export async function ponerFija(f: FormData) {
   volver(ruta(f), !error ? "Plaza fija puesta" : error.code === "23505" ? "Ya la tiene" : "No se ha podido guardar");
 }
 
+// Plaza fija puesta desde una clase del horario: se guarda en su hora de la plantilla.
+export async function ponerFijaClase(f: FormData) {
+  const q = await admin("Reservas", "editar");
+  const { db } = q;
+  const persona = texto(f, "persona");
+  if (!persona) volver(ruta(f), "Elige una persona");
+  await exigirCliente(q, uuid(f, "persona"));
+  const { data: s } = await db.from("sesiones_clase").select("tipo_id, empieza_en, plazas").eq("id", uuid(f, "sesion")).single();
+  const h = s && (await huecoDeClase(db, s));
+  if (!h) volver(ruta(f), "Esa hora no está en la plantilla publicada. Añádela primero a la plantilla");
+  const clave = { plantilla_id: h!.plantilla_id, tipo_id: h!.tipo_id, dia_semana: h!.dia_semana, hora: h!.hora };
+  const { count } = await db.from("plantilla_fijas").select("id", { count: "exact", head: true }).match(clave);
+  if ((count ?? 0) >= (h!.plazas ?? s!.plazas)) volver(ruta(f), "Ya están ocupadas todas las plazas de esa hora");
+  const { error } = await db.from("plantilla_fijas").insert({ user_id: uuid(f, "persona"), ...clave });
+  if (!error) await sincronizarFijas(db, h!.plantilla_id);
+  await anotar("Puso una plaza fija", { persona, si: !error });
+  volver(ruta(f), !error ? "Plaza fija puesta" : error.code === "23505" ? "Ya la tiene" : "No se ha podido guardar");
+}
+
+// Pasa una plaza fija a otra hora de la misma plantilla.
+export async function cambiarFija(f: FormData) {
+  const q = await admin("Reservas", "editar");
+  const { db } = q;
+  await exigirDuenoDe(q, "plantilla_fijas", uuid(f, "id"));
+  const id = uuid(f, "id");
+  const persona = await duenoDe("plantilla_fijas", id);
+  const { data: x } = await db.from("plantilla_fijas").select("plantilla_id").eq("id", id).single();
+  const { data: h } = await db.from("plantilla_clases").select("tipo_id, dia_semana, hora, plazas, tipos_clase(plazas_max)").eq("id", uuid(f, "hora")).eq("plantilla_id", x!.plantilla_id).single();
+  if (!h) volver(ruta(f), "Elige una hora de la misma plantilla");
+  const clave = { tipo_id: h!.tipo_id, dia_semana: h!.dia_semana, hora: h!.hora };
+  const { count } = await db.from("plantilla_fijas").select("id", { count: "exact", head: true }).match({ plantilla_id: x!.plantilla_id, ...clave });
+  if ((count ?? 0) >= (h!.plazas ?? (h!.tipos_clase as unknown as { plazas_max: number | null } | null)?.plazas_max ?? 10)) volver(ruta(f), "Ya están ocupadas todas las plazas de esa hora");
+  const { error } = await db.from("plantilla_fijas").update(clave).eq("id", id);
+  if (!error) await sincronizarFijas(db, x!.plantilla_id);
+  await anotar("Cambió una plaza fija de hora", { persona, si: !error });
+  volver(ruta(f), !error ? "Plaza fija cambiada" : error.code === "23505" ? "Ya tiene esa hora" : "No se ha podido guardar");
+}
+
 export async function quitarFija(f: FormData) {
   const q = await admin("Reservas", "editar");
   const { db } = q;
@@ -317,5 +365,5 @@ export async function quitarFija(f: FormData) {
   await db.from("plantilla_fijas").delete().eq("id", id);
   if (x) await sincronizarFijas(db, x.plantilla_id);
   await anotar("Quitó una plaza fija", { persona });
-  volver(ruta(f), "Plaza fija quitada. Sus reservas hechas se mantienen.");
+  volver(ruta(f), "Plaza fija quitada. Se liberan sus clases que aún no han pasado.");
 }

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { avisarAdmin } from "@/lib/avisarAdmin";
 import { guardarOrigen } from "@/lib/leadsOrigen";
 import { catalogosDe, duenoDeLeads, estadosDe } from "@/app/admin/leads/datos";
 import { camposDe, huella, leadDe, LIMITE_POR_MINUTO, MAX_BYTES, tipoYEtiquetasDeLead } from "@/lib/leadsEntrada";
@@ -84,7 +85,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
         total += 1;
       }
     }
-    const { error } = await admin.from("leads").insert({
+    const { data: creado, error } = await admin.from("leads").insert({
       entrenador_id: entrenadorId,
       estado_id: estados[0].id,
       nombre: lead.nombre,
@@ -99,8 +100,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       destino: await guardarOrigen(entrenadorId, conexion.nombre),
       manual: false,
       conexion_id: conexion.id,
-    });
+    }).select("id").single();
     if (error) return responder({ ok: false, error: "No se ha podido crear el lead." }, 500);
+    after(() => avisarAdmin({ tipo: "admin_lead", titulo: "Nuevo lead", frase: `${lead.nombre} · ${lead.email} (formulario «${conexion.nombre}»)`, ruta: `/admin/leads/${creado.id}`, ref: creado.id as string }));
   }
 
   await admin

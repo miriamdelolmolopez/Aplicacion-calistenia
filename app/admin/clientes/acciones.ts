@@ -1,6 +1,9 @@
 "use server";
 
 import { stripe } from "@/lib/stripe";
+import { cobroEspecial } from "@/lib/cobros";
+import { ganarLead } from "@/lib/ofertas";
+import { requireLeads } from "../leads/acceso";
 import { instanteMadrid } from "@/lib/fechas";
 import { porVenir } from "@/lib/porVenir";
 import { anotar, nombreDe } from "@/lib/historial";
@@ -98,13 +101,23 @@ async function ponerTarifa(f: FormData, persona: string) {
   return error;
 }
 
+// Stripe o suscripción van por su camino; el resto, como siempre.
+async function ponerCobro(f: FormData, persona: string, admin: string) {
+  const especial = await cobroEspecial(f, persona, admin);
+  if (!especial) return { error: await ponerTarifa(f, persona), mensaje: "" };
+  const fijas = f.getAll("fija").map(String);
+  if (!especial.error && f.get("metodo") !== "stripe" && fijas.length) await ponerDiasFijos(persona, fijas);
+  return { error: especial.error ? { message: especial.error } : null, mensaje: especial.mensaje ?? "" };
+}
+
 export async function nuevoPago(f: FormData) {
-  await puerta(f);
-  const error = await ponerTarifa(f, uuid(f, "persona"));
+  const q = await puerta(f);
+  const { error, mensaje } = await ponerCobro(f, uuid(f, "persona"), q.id);
   const quien = uuid(f, "persona");
-  if (!error && texto(f, "pagado") !== "no") after(() => alOcurrir(quien, "pago"));
+  if (!error) await q.db.rpc("reservar_fijas"); // si es fijo/a, se apunta ya a las clases publicadas
+  if (!error && texto(f, "metodo") !== "stripe" && texto(f, "pagado") !== "no") after(() => alOcurrir(quien, "pago"));
   await anotar("Añadió una tarifa y su pago", { persona: uuid(f, "persona"), detalle: await nombreDe("tipos_bono", uuid(f, "tipo")), si: !error });
-  volver(ruta(f, "pagos"), fallo(error, texto(f, "pagado") === "no" ? "Añadido como pendiente" : "Pago añadido"));
+  volver(ruta(f, "pagos"), fallo(error, mensaje || (texto(f, "pagado") === "no" ? "Añadido como pendiente" : "Pago añadido")));
 }
 
 async function regalar(f: FormData, persona: string) {
@@ -153,12 +166,22 @@ export async function alta(f: FormData) {
     q.equipo.clientes.add(id);
   }
   if (texto(f, "ubicacion_id")) await db.from("cliente_centros").upsert({ user_id: id, centros: [uuid(f, "ubicacion_id")] }, { onConflict: "user_id" });
-  const error = alumno ? await ponerTarifa(f, id) : await regalar(f, id);
+  const puesto = alumno ? await ponerCobro(f, id, q.id) : { error: await regalar(f, id), mensaje: "" };
+  const error = puesto.error;
+  // Viene de «Convertir en cliente»: se copian sus datos y el lead queda ganado.
+  if (f.has("lead_id")) {
+    const { duenoId, user } = await requireLeads();
+    const { data: lead } = await db.from("leads").select("id, nombre, apellidos, telefono, idioma").eq("id", uuid(f, "lead_id")).eq("entrenador_id", duenoId).maybeSingle();
+    if (lead) {
+      if (!ya) await db.from("profiles").update({ nombre: lead.nombre, apellidos: lead.apellidos, telefono: lead.telefono || null, idioma: lead.idioma === "en" ? "en" : "es" }).eq("id", id);
+      await ganarLead(lead.id as string, duenoId, id, "Convertido en cliente", user.email ?? "");
+    }
+  }
   const enviado = await enviarCorreo(correoInvitacion({ para: correo, alumno, ruta: `/auth/confirmar?token_hash=${hash}&type=${tipoEnlace}` }));
   revalidatePath("/", "layout");
   const aviso = antes ? ` Ya estuvo antes${antes.hizo_prueba ? " y ya hizo la clase de prueba" : ""}.` : "";
   await anotar("Dio de alta", { persona: id });
-  redirect(`/admin/clientes/${id}?v=${error ? "pagos" : "inicio"}&m=${encodeURIComponent((error ? "Creado, pero falta el servicio: " + error.message : enviado ? "Dado/a de alta. Correo enviado." : "Dado/a de alta. El correo no ha salido: crea el enlace en Ajustes.") + aviso)}`);
+  redirect(`/admin/clientes/${id}?v=${error ? "pagos" : "inicio"}&m=${encodeURIComponent((error ? "Creado, pero falta el servicio: " + error.message : enviado ? `Dado/a de alta. Correo enviado. ${puesto.mensaje}`.trim() : "Dado/a de alta. El correo no ha salido: crea el enlace en Ajustes.") + aviso)}`);
 }
 
 export async function editarBono(f: FormData) {
@@ -206,6 +229,7 @@ export async function cobrar(f: FormData) {
     }
   }
   const { error } = await q.db.rpc("cobrar_pago", { p_pago: uuid(f, "id"), p_pagado_en: cuando.toISOString(), p_metodo: metodo(f), p_nota: null, p_periodo: null, p_admin: q.id });
+  if (!error) await q.db.rpc("reservar_fijas");
   const pagador = uuid(f, "persona");
   if (!error) after(() => alOcurrir(pagador, "pago"));
   await anotar("Marcó un pago como pagado", { persona: uuid(f, "persona"), si: !error });
@@ -243,6 +267,12 @@ export async function borrarCliente(f: FormData) {
   const borrado = await nombreDe("profiles", persona, "email");
   const { data: futuras } = await q.db.from("reservas").select("id, sesiones_clase!inner(empieza_en)").eq("user_id", persona).eq("estado", "reservada").gte("sesiones_clase.empieza_en", new Date().toISOString());
   for (const r of futuras ?? []) await q.db.rpc("cancelar_reserva", { p_user: persona, p_reserva: r.id, p_admin: q.id, p_devolver: false });
+  // Antes de borrar se para lo que Stripe le esté cobrando.
+  const { data: subs } = await q.db.from("ofertas").select("stripe_suscripcion").eq("cliente_id", persona).is("cancelada_en", null).not("stripe_suscripcion", "is", null);
+  for (const s of subs ?? []) {
+    const actual = await stripe("subscriptions/" + s.stripe_suscripcion);
+    if (!actual || ((actual as { status?: string }).status !== "canceled" && !(await stripe("subscriptions/" + s.stripe_suscripcion, { cancel_at_period_end: "true" })))) volver(ruta(f, "ajustes"), "No se ha podido cancelar su suscripción en Stripe: cancélala antes de borrar");
+  }
   if (p.foto_path) await q.db.storage.from("avatares").remove([p.foto_path]);
 
   // Sus pagos y sus reservas pasadas se quedan con su nombre; su correo queda en el registro de «ya estuvo».
@@ -284,6 +314,12 @@ export async function guardarUbicacion(f: FormData) {
   const { error } = await q.db.from("cliente_centros").upsert({ user_id: persona, todos: false, centros: texto(f, "ubicacion_id") ? [uuid(f, "ubicacion_id")] : [] }, { onConflict: "user_id" });
   await anotar("Cambió la ubicación", { persona: uuid(f, "persona"), si: !error });
   volver(ruta(f, "ajustes"), fallo(error, "Ubicación guardada"));
+}
+
+export async function anularEnlace(f: FormData) {
+  const q = await puerta(f);
+  await q.db.from("ofertas").update({ estado: "anulada" }).eq("id", uuid(f, "id")).eq("cliente_id", uuid(f, "persona")).eq("estado", "enviada");
+  volver(ruta(f, "pagos"), "Enlace anulado");
 }
 
 export async function cancelarSuscripcion(f: FormData) {

@@ -14,7 +14,8 @@ import EntrenoHecho from "@/lib/EntrenoHecho";
 import { Atras, Campo, Fila, Lista, Pestanas } from "../../../ui";
 import { Boton } from "../../../Cliente";
 import Campos, { type Datos } from "../../../datos/Campos";
-import { anular, borrarCliente, borrarNota, congelar, guardarDatos, guardarUbicacion, nuevoPago, ponerNota, cancelarSuscripcion } from "../acciones";
+import { anular, borrarCliente, borrarNota, congelar, guardarDatos, guardarUbicacion, nuevoPago, ponerNota, cancelarSuscripcion, anularEnlace } from "../acciones";
+import { enlaceOferta } from "@/lib/cobros";
 import { CamposTarifa } from "../Campos";
 import { huecosDe, huecosFijos } from "@/lib/fijas";
 import { descuentosActivos, tarifasActivas, ubicacionesActivas } from "../tarifas";
@@ -26,6 +27,7 @@ import Acceso from "./Acceso";
 import Ordenable from "../../../Ordenar";
 import CrearRutina from "./CrearRutina";
 import Actividad from "./Actividad";
+import { sinAgotadas } from "@/lib/sinAgotadas";
 import { actividadDe } from "./actividadDe";
 import Estadisticas from "./Estadisticas";
 import HistorialEntrenos from "./HistorialEntrenos";
@@ -46,7 +48,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
   const oculto = <input type="hidden" name="persona" value={id} />;
   const nombre = [p.nombre, p.apellidos].filter(Boolean).join(" ") || p.email;
   const { data: bonosData } = await db.from("bonos").select("id, servicio, estado, tipo_bono_id, clases_total, clases_restantes, activo_desde, caduca_en, tipos_bono(nombre)").eq("user_id", id).in("estado", ["activo", "en_cola", "agotado"]).order("creado_en");
-  const bonos = (bonosData ?? []) as unknown as { id: string; estado: string; clases_total: number; clases_restantes: number; caduca_en: string | null; activo_desde: string | null; tipo_bono_id: string; servicio: string; tipos_bono: { nombre: string } | null }[];
+  const bonos = sinAgotadas((bonosData ?? []) as unknown as { id: string; estado: string; clases_total: number; clases_restantes: number; caduca_en: string | null; activo_desde: string | null; tipo_bono_id: string; servicio: string; tipos_bono: { nombre: string } | null }[]);
   const [{ data: bolsas }, { data: discs }] = await Promise.all([
     bonos.length ? db.from("bono_creditos").select("bono_id, disciplina_id, total").in("bono_id", bonos.map((b) => b.id)) : Promise.resolve({ data: [] }),
     db.from("disciplinas").select("id, nombre"),
@@ -69,7 +71,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
     cuerpo = (
       <>
         <h2>Tarifa</h2>
-        <Lista vacio="Sin tarifa">{bonos.map((b) => <Fila key={b.id} t={b.tipos_bono?.nombre} s={desc(b)} />)}</Lista>
+        <Lista vacio="Sin tarifa">{bonos.map((b) => <Fila key={b.id} href={`/admin/clientes/${id}?v=pagos`} t={b.tipos_bono?.nombre} s={(b.estado === "en_cola" && b.activo_desde && Date.parse(b.activo_desde) > Date.now() ? `Empieza el ${fecha(b.activo_desde)} · ` : "") + desc(b)} />)}</Lista>
         <h2>Notas privadas (lesiones, etc.)</h2>
         <details className="capsula"><summary>+ Nota nueva</summary>
           <form action={ponerNota} className="linea" style={{ marginBottom: 10 }}>{oculto}<input className="in" name="texto" placeholder="Escribe la nota" aria-label="Nueva nota" required /><Boton clase="b s">Guardar</Boton></form>
@@ -174,12 +176,23 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
     const { data: subs } = await db.from("ofertas").select("id, cuota_centimos, renueva_en, cada, periodo, tipos_bono(nombre)").eq("cliente_id", id).eq("renueva", true).eq("estado", "aceptada").is("cancelada_en", null);
     const { data } = await db.from("pagos").select("id, importe_centimos, metodo, estado, creado_en, pagado_en, bono_id, cuota_n, cuotas_total, vence_en, es_matricula, nota, bonos!pagos_bono_id_fkey(tipos_bono(nombre))").eq("user_id", id).neq("estado", "anulado").order("creado_en", { ascending: false });
     const tarifas = await tarifasActivas();
+    const { data: esperando } = await db.from("ofertas").select("id, token, cuota_centimos, renueva, cada, periodo, tipos_bono(nombre)").eq("cliente_id", id).eq("estado", "enviada").gt("caduca_en", new Date().toISOString());
+    const enlaces = await Promise.all(((esperando ?? []) as unknown as { id: string; token: string; cuota_centimos: number; renueva: boolean; cada: number; periodo: string; tipos_bono: { nombre: string } | null }[]).map(async (x) => ({ ...x, enlace: await enlaceOferta(x.token) })));
     type Cuota = { bono_id: string | null; estado: string; importe_centimos: number; cuota_n: number | null; cuotas_total: number | null; bonos: { tipos_bono: { nombre: string } | null } | null };
     // Lo que se paga en varias veces: una tarjeta con una raya por pago.
     const planes = new Map<string, Cuota[]>();
     for (const p of (data ?? []) as unknown as Cuota[]) if (p.bono_id && (p.cuotas_total ?? 0) > 1) planes.set(p.bono_id, [...(planes.get(p.bono_id) ?? []), p]);
     cuerpo = (
       <>
+      {enlaces.map((x) => (
+        <div className="tarj" key={x.id}>
+          <small>Pendiente de que pague (Stripe)</small>
+          <b style={{ display: "block" }}>{x.tipos_bono?.nombre ?? "Tarifa"}</b>
+          <small>{euro(x.cuota_centimos)}{x.renueva ? ` ${cadaTexto(x.cada, x.periodo)}` : ""}</small>
+          <p style={{ overflowWrap: "anywhere" }}><small>{x.enlace}</small></p>
+          <form action={anularEnlace}><input type="hidden" name="persona" value={id} /><input type="hidden" name="id" value={x.id} /><Boton clase="b x">Anular enlace</Boton></form>
+        </div>
+      ))}
       {((subs ?? []) as unknown as { id: string; cuota_centimos: number; renueva_en: string | null; cada: number; periodo: string; tipos_bono: { nombre: string } | null }[]).map((x) => (
         <div className="tarj" key={x.id}>
           <small>Suscripción activa</small>
@@ -260,7 +273,7 @@ export default async function Ficha({ params, searchParams }: PageProps<"/admin/
     <>
       <Atras href="/admin/clientes" t="Clientes" />
       <h1 className="quien"><Avatar grande nombre={nombre} url={(await fotosDe([id])).get(id)} />{nombre} <span className={"pill " + (TIPOS[p.congelado ? "congelado" : p.rol]?.[1] ?? "n")}>{TIPOS[p.congelado ? "congelado" : p.rol]?.[0] ?? p.rol}</span></h1>
-      {antes && <p className="aviso">Ya estuvo antes (se fue el {fecha(antes.baja_en)}){antes.hizo_prueba ? " · ya hizo la clase de prueba" : ""}</p>}
+      {antes && <p className="nota-antes">Ya estuvo antes (se fue el {fecha(antes.baja_en)}){antes.hizo_prueba ? " · ya hizo la clase de prueba" : ""}</p>}
       <Pestanas actual={v} items={PESTANAS.map((x) => [x, x[0].toUpperCase() + x.slice(1), `/admin/clientes/${id}?v=${x}`])} />
       {cuerpo}
     </>

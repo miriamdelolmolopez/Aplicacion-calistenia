@@ -120,12 +120,12 @@ export default function Reservas({ persona, filas, tarifas, hoy }: { persona: st
               return (
                 <button type="button" key={d} disabled={!suyas.length} aria-pressed={elegido === d} className={d === hoy ? "hoy" : ""} onClick={() => setElegido(elegido === d ? "" : d)}>
                   {i + 1}
-                  <span className="puntos">{suyas.map((x) => <i key={x.id} className={"p-" + x.estado} title={ESTADOS[x.estado][0]} />)}</span>
+                  <span className="puntos">{suyas.map((x) => <i key={x.id} className={"p-" + x.estado + (x.estado === "proxima" || x.estado === "asistio" ? "" : " equis")} title={ESTADOS[x.estado][0]} />)}</span>
                 </button>
               );
             })}
           </div>
-          <div className="leyenda">{(Object.keys(ESTADOS) as (keyof typeof ESTADOS)[]).map((k) => <span key={k}><i className={"p-" + k} />{ESTADOS[k][0]}</span>)}</div>
+          <div className="leyenda">{(Object.keys(ESTADOS) as (keyof typeof ESTADOS)[]).map((k) => <span key={k}><i className={"p-" + k + (k === "proxima" || k === "asistio" ? "" : " equis")} />{ESTADOS[k][0]}</span>)}</div>
           {elegido && (
             <>
               <h2 className="mayus">{DIA.format(fechaDe(elegido))}</h2>

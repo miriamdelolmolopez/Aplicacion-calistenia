@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireLeads } from "./acceso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarCorreo } from "@/lib/email";
-import { escapar } from "@/lib/plantillas-email";
+import { correoSimple } from "@/lib/plantillas-email";
 import { emailValido } from "@/lib/validaciones";
 import { euro } from "@/lib/dia";
 import { cadaTexto } from "@/lib/periodos";
@@ -41,8 +41,8 @@ export async function enviarOferta(leadId: string, tipoId: string, cuotas: numbe
   if (!emailValido(correo)) return { error: "Este lead no tiene un correo válido: añádelo en su ficha." };
   const { data: cuenta } = await db.from("profiles").select("rol").eq("email", correo).maybeSingle();
   if (cuenta && (cuenta.rol === "admin" || cuenta.rol === "coach")) return { error: "Ese correo es de alguien del equipo." };
-  const { data: tarifa } = await db.from("tipos_bono").select("nombre").eq("id", tipoId).eq("activo", true).maybeSingle();
-  if (!tarifa) return { error: "Esa tarifa no está disponible." };
+  const { data: tarifa } = await db.from("tipos_bono").select("nombre").eq("id", tipoId).eq("activo", true).eq("servicio", "online").is("servicio2", null).maybeSingle();
+  if (!tarifa) return { error: "Las ofertas son solo para entrenamiento online. A los presenciales, conviértelos en cliente." };
 
   // Solo vale la última oferta enviada.
   await db.from("ofertas").update({ estado: "anulada" }).eq("lead_id", leadId).eq("estado", "enviada");
@@ -57,12 +57,7 @@ export async function enviarOferta(leadId: string, tipoId: string, cuotas: numbe
   const precio = renueva ? `${euro(centimos)} ${cadaTexto(cada, periodo, en)}${dura ? (en ? ` for ${dura} months` : ` durante ${dura} meses`) : ""}` : cuotas > 1 ? `${cuotas} ${en ? "monthly payments of" : "pagos mensuales de"} ${euro(centimos)}` : euro(centimos);
   const mas = [matricula ? `${concepto}: ${euro(matricula)}` : "", prueba ? (en ? `${prueba}-day free trial` : `${prueba} días de prueba gratis`) : ""].filter(Boolean).join(". ");
   const texto = (en ? `Hi ${lead.nombre}, this is your offer: ${tarifa.nombre}, ${precio}.` : `Hola ${lead.nombre}, esta es tu oferta: ${tarifa.nombre}, ${precio}.`) + (mas ? ` ${mas}.` : "");
-  const enviado = await enviarCorreo({
-    para: correo,
-    asunto: en ? "Your offer" : "Tu oferta",
-    texto: `${texto}\n${enlace}`,
-    html: `<p>${escapar(texto)}</p><p><a href="${escapar(enlace)}">${en ? "See and accept the offer" : "Ver y aceptar la oferta"}</a></p>`,
-  });
+  const enviado = await enviarCorreo(correoSimple({ para: correo, idioma: en ? "en" : "es", asunto: en ? "Your offer" : "Tu oferta", frase: texto, boton: { texto: en ? "See and accept the offer" : "Ver y aceptar la oferta", ruta: `/oferta/${token}` } }));
 
   const { data: estado } = await db.from("leads_estados").select("id, nombre").eq("entrenador_id", duenoId).ilike("nombre", "Oferta enviada").maybeSingle();
   if (estado) await db.from("leads").update({ estado_id: estado.id, actualizado_en: new Date().toISOString() }).eq("id", leadId);

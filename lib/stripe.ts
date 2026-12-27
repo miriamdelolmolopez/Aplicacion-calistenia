@@ -25,22 +25,6 @@ export async function stripe(ruta: string, datos?: Record<string, string>): Prom
   return r.json();
 }
 
-export function crearPago(p: { userId: string; tipoId: string; nombre: string; centimos: number; correo?: string; base: string; en: boolean }) {
-  return stripe("checkout/sessions", {
-    mode: "payment",
-    locale: p.en ? "en" : "es",
-    "line_items[0][quantity]": "1",
-    "line_items[0][price_data][currency]": "eur",
-    "line_items[0][price_data][unit_amount]": String(p.centimos),
-    "line_items[0][price_data][product_data][name]": p.nombre,
-    "metadata[user_id]": p.userId,
-    "metadata[tipo_id]": p.tipoId,
-    ...(p.correo ? { customer_email: p.correo } : {}),
-    success_url: p.base + "/servicios?pago={CHECKOUT_SESSION_ID}",
-    cancel_url: p.base + "/servicios",
-  });
-}
-
 export const leerPago = (id: string) => (/^cs_[A-Za-z0-9_]+$/.test(id) ? stripe("checkout/sessions/" + id) : Promise.resolve(null));
 
 export function firmaValida(cuerpo: string, cabecera: string, secreto: string): boolean {

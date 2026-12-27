@@ -65,14 +65,14 @@ export async function cancelar(f: FormData) {
   if (!reserva) volver(vuelta, fallo(""));
   const { data, error } = await db.rpc("cancelar_reserva", { p_user: q.id, p_reserva: reserva.id, p_admin: null, p_devolver: null });
   if (error) volver(vuelta, fallo(error.message));
-  const devuelta = data === "devuelta";
+  const devuelta = data !== "perdida";
   after(async () => {
     await avisarCancelacionAlumno(q.id, sesion, devuelta);
     await avisarAdminCancelacion(q.id, sesion, devuelta);
     await plazaLibre(sesion);
     await alOcurrir(q.id, "cancelacion");
   });
-  volver(vuelta, devuelta ? q.t("Cancelada. Crédito devuelto", "Cancelled. Credit returned") : q.t("Cancelada. La clase cuenta", "Cancelled. The class counts"));
+  volver(vuelta, data === "recupera" ? q.t("Cancelada. Puedes recuperarla en otro hueco", "Cancelled. You can rebook it in another class") : devuelta ? q.t("Cancelada. Crédito devuelto", "Cancelled. Credit returned") : q.t("Cancelada. La clase cuenta", "Cancelled. The class counts"));
 }
 
 export async function apuntarEspera(f: FormData) {

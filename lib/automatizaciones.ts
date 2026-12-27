@@ -77,14 +77,14 @@ async function enviarPrueba(tipo: "prueba_recordatorio" | "prueba_despues", cuan
       const p = porId.get(r.user_id);
       if (p) {
         const sp = r.sesiones_clase!;
-        const cr = correo(a, { ...p, email: p.email ?? "" } as Persona & { email: string }, { clase: sp.tipos_clase?.nombre ?? "Clase", fecha: fechaHora(sp.empieza_en, p.idioma) }, tipo === "prueba_despues" ? "/tarifas" : "/clases");
-        if (a.canal_app !== false) await notificarApp(p.id, { tipo: tipo === "prueba_recordatorio" ? "recordatorio" : "mensaje", titulo: cr.asunto, cuerpo: cuerpoCorto(cr.texto), enlace: tipo === "prueba_despues" ? "/tarifas" : "/clases", ref: `${tipo}:${r.id}` });
+        const cr = correo(a, { ...p, email: p.email ?? "" } as Persona & { email: string }, { clase: sp.tipos_clase?.nombre ?? "Clase", fecha: fechaHora(sp.empieza_en, p.idioma) }, tipo === "prueba_despues" ? "/clases" : "/clases");
+        if (a.canal_app !== false) await notificarApp(p.id, { tipo: tipo === "prueba_recordatorio" ? "recordatorio" : "mensaje", titulo: cr.asunto, cuerpo: cuerpoCorto(cr.texto), enlace: tipo === "prueba_despues" ? "/clases" : "/clases", ref: `${tipo}:${r.id}` });
       }
       if (!p || !enviable(p.email) || a.canal_correo === false) continue;
       if (!(await reclamar(tipo, r.id, p.id))) continue;
       const s = r.sesiones_clase!;
       const ok = await enviarCorreo(
-        correo(a, p as Persona & { email: string }, { clase: s.tipos_clase?.nombre ?? "Clase", fecha: fechaHora(s.empieza_en, p.idioma) }, tipo === "prueba_despues" ? "/tarifas" : "/clases"),
+        correo(a, p as Persona & { email: string }, { clase: s.tipos_clase?.nombre ?? "Clase", fecha: fechaHora(s.empieza_en, p.idioma) }, tipo === "prueba_despues" ? "/clases" : "/clases"),
       );
       if (ok) enviados++;
       else await soltar(tipo, r.id, p.id);
@@ -418,7 +418,7 @@ async function candidatos(clave: ClavePlantilla, dias: number, paraApp = false):
     if (bonoIds.length > 0) {
       const { data: bonos } = await admin.from("bonos").select("id, user_id, estado, tipos_bono(nombre)").in("id", bonoIds).eq("estado", "agotado");
       for (const b of (bonos ?? []) as unknown as { id: string; user_id: string; tipos_bono: { nombre: string } | null }[]) {
-        brutos.push({ userId: b.user_id, ref: b.id, valores: (p) => ({ bono: b.tipos_bono?.nombre ?? (p.idioma === "en" ? "pass" : "bono") }), ruta: "/tarifas", requiere: "avisos_bono_clases" });
+        brutos.push({ userId: b.user_id, ref: b.id, valores: (p) => ({ bono: b.tipos_bono?.nombre ?? (p.idioma === "en" ? "pass" : "bono") }), ruta: "/clases", requiere: "avisos_bono_clases" });
       }
     }
   }

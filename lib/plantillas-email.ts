@@ -54,13 +54,13 @@ function marco(opts: {
     .map((p) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5;">${p}</p>`)
     .join("");
   const botonHtml = opts.boton
-    ? `<p style="margin:22px 0 6px;"><a href="${enlaceApp(opts.boton.ruta)}" style="display:inline-block;padding:12px 22px;background:#0aa8c0;color:#ffffff;text-decoration:none;border-radius:10px;font-size:16px;">${opts.boton.texto}</a></p>`
+    ? `<p style="margin:22px 0 6px;"><a href="${enlaceApp(opts.boton.ruta)}" style="display:inline-block;padding:12px 22px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:10px;font-size:16px;">${opts.boton.texto}</a></p>`
     : "";
   const html = `<!doctype html><html><body style="margin:0;padding:0;background:#f3f4f5;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f5;padding:24px 12px;"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;padding:28px;">
 <tr><td>
-<p style="margin:0 0 6px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#0e7490;">CalisCoach</p>
+<p style="margin:0 0 6px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#2563eb;">CalisCoach</p>
 <h1 style="margin:0 0 18px;font-family:Arial,Helvetica,sans-serif;font-size:26px;font-weight:700;">${opts.titulo}</h1>
 ${parrafosHtml}${botonHtml}
 <p style="margin:22px 0 0;font-size:13px;color:#6c757d;">${pie}</p>
@@ -93,7 +93,7 @@ export function correoReserva(p: { para: string; idioma: Idioma; nombrePersona: 
 }
 
 // Confirmación de que la persona ha cancelado su reserva (opcional).
-export function correoCancelacionAlumno(p: { para: string; idioma: Idioma; nombrePersona: string; clase: ClaseInfo; devuelta: boolean }): Correo {
+export function correoCancelacionAlumno(p: { para: string; idioma: Idioma; nombrePersona: string; clase: ClaseInfo; devuelta: boolean; recuperaHasta?: string | null }): Correo {
   const en = p.idioma === "en";
   const cuando = fechaHora(p.clase.empieza_en, p.idioma);
   const titulo = en ? "Booking cancelled" : "Reserva cancelada";
@@ -102,7 +102,11 @@ export function correoCancelacionAlumno(p: { para: string; idioma: Idioma; nombr
     titulo,
     parrafos: [
       en ? `You have cancelled your booking for <strong>${escapar(p.clase.nombre)}</strong> · <strong>${cuando}</strong>.` : `Has cancelado tu reserva de <strong>${escapar(p.clase.nombre)}</strong> · <strong>${cuando}</strong>.`,
-      p.devuelta
+      p.recuperaHasta
+        ? en
+          ? `You can rebook this class in another slot until ${fechaHora(p.recuperaHasta, "en")}.`
+          : `Puedes recuperar esta clase en otro hueco hasta el ${fechaHora(p.recuperaHasta, "es")}.`
+        : p.devuelta
         ? en
           ? "The class has been returned to your pass."
           : "Te hemos devuelto la clase a tu tarifa."
@@ -141,6 +145,7 @@ export function correoClaseCancelada(p: {
   devuelta: boolean;
   dias: number;
   enEspera: boolean;
+  recuperaHasta?: string | null;
 }): Correo {
   const { idioma, clase } = p;
   const cuando = escapar(fechaHora(clase.empieza_en, idioma));
@@ -152,7 +157,9 @@ export function correoClaseCancelada(p: {
       ? [`Hi ${nombre}, we are sorry: <strong>${escapar(clase.nombre)}</strong> on <strong>${cuando}</strong> has been cancelled.`]
       : [`Hola ${nombre}, lo sentimos: la clase <strong>${escapar(clase.nombre)}</strong> del <strong>${cuando}</strong> se ha cancelado.`];
   if (motivo) parrafos.push(idioma === "en" ? `Reason: ${motivo}` : `Motivo: ${motivo}`);
-  if (!p.enEspera && p.devuelta) {
+  if (!p.enEspera && p.recuperaHasta) {
+    parrafos.push(idioma === "en" ? `You can rebook it in another slot until ${fechaHora(p.recuperaHasta, "en")}.` : `Puedes recuperarla en otro hueco hasta el ${fechaHora(p.recuperaHasta, "es")}.`);
+  } else if (!p.enEspera && p.devuelta) {
     parrafos.push(idioma === "en" ? "The class has been returned to your pass." : "Te hemos devuelto la clase a tu bono.");
     if (p.dias > 0) {
       parrafos.push(
@@ -247,7 +254,7 @@ export function correoMinimoNoAlcanzado(p: { para: string; clase: ClaseInfo; apu
       `Hay ${p.apuntados} ${p.apuntados === 1 ? "persona apuntada" : "personas apuntadas"} y el mínimo es ${p.minimo}.`,
       "Puedes cancelarla desde el panel si lo ves necesario (se devuelve la clase a todas las apuntadas).",
     ],
-    boton: { texto: "Ir al panel de clases", ruta: "/admin/clases" },
+    boton: { texto: "Ir al panel de clases", ruta: "/admin/reservas" },
   });
   return { para: p.para, asunto: `${titulo} · ${p.clase.nombre}`, ...m };
 }
@@ -338,4 +345,10 @@ export function correoAnuncio(p: { para: string; idioma: Idioma; titulo: string;
     boton: { texto: en ? "See the notice board" : "Ver el tablón", ruta: "/tablon" },
   });
   return { para: p.para, asunto: p.titulo, ...m };
+}
+
+// Correos cortos con un único enlace (oferta, pago, turno de lista de espera), con el mismo diseño.
+export function correoSimple(p: { para: string; idioma: Idioma; asunto: string; frase: string; boton: { texto: string; ruta: string } }): Correo {
+  const m = marco({ idioma: p.idioma, titulo: escapar(p.asunto), parrafos: [escapar(p.frase)], boton: p.boton });
+  return { para: p.para, asunto: p.asunto, ...m };
 }

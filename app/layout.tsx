@@ -25,9 +25,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const menu: [string, string, string, ("pc" | "movil")?][] = !q || enAlta ? [] : deEquipo
     ? ([["/admin/leads", "Leads", "iman", "pc"], ["/admin/clientes", "Clientes", "gente"], ["/admin/reservas", "Reservas", "cal"], ["/admin/entreno", "Entrenamiento", "pesa", "pc"], ["/admin/tarifas", "Tarifas", "saco", "pc"], ["/admin/pagos", "Pagos", "tarj"], ["/admin/informes", "Informes", "graf", "pc"], ["/admin/equipo", "Equipo", "gente", "pc"], ["/admin/automatizaciones", "Automatizaciones", "rayo", "pc"], ["/admin/mas", "Más", "mas", "movil"]] as [string, string, string, ("pc" | "movil")?][]).filter(([, texto]) => texto === "Más" || (texto === "Leads" || texto === "Automatizaciones" ? q.esAdmin : puede(q, (texto === "Pagos" ? "Clientes" : texto) as Seccion)))
     : [
+        ["/inicio", q.t("Inicio", "Home"), "casa"],
         ...(q.reservas ? [["/clases", q.t("Reservas", "Bookings"), "cal"] as [string, string, string]] : []),
         ...(q.online ? [["/rutina", q.t("Entreno", "Training"), "pesa"] as [string, string, string]] : []),
-        ["/servicios", q.t("Servicios", "Services"), "bolsa"],
         ["/perfil", q.t("Perfil", "Profile"), "yo"],
       ];
   const sinLeer = q ? (await createAdminClient().from("notificaciones").select("id", { count: "exact", head: true }).eq("user_id", q.id).eq("leida", false)).count ?? 0 : 0;

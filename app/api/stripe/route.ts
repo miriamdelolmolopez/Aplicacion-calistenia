@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { activar, firmaValida, type SesionPago } from "@/lib/stripe";
 import { ofertaDe } from "@/lib/ofertas";
-import { cobroMensual, completarOferta } from "@/lib/ofertasStripe";
+import { cobroFallido, cobroMensual, completarOferta } from "@/lib/ofertasStripe";
 
 // Stripe llama aquí cuando alguien paga.
 export async function POST(peticion: Request) {
@@ -17,5 +17,6 @@ export async function POST(peticion: Request) {
     else await activar(s);
   }
   if (evento.type === "invoice.paid") await cobroMensual(evento.data.object as unknown as Parameters<typeof cobroMensual>[0]);
+  if (evento.type === "invoice.payment_failed") await cobroFallido(evento.data.object as unknown as Parameters<typeof cobroFallido>[0]);
   return NextResponse.json({ recibido: true });
 }
