@@ -142,10 +142,13 @@ export default function ListaLeads({ antes, leads, estados, etiquetas, tipos, or
     return !!f && (f.op === "vacio" || f.op === "no_vacio" || f.valores.length > 0);
   };
 
+  // Nuevo = sigue en el primer estado (lo mismo que cuenta el número rojo del menú).
+  const primerEstado = [...estados].sort((a, b) => a.orden - b.orden)[0]?.id;
   const celdas: Record<ColId, (l: Lead) => React.ReactNode> = {
     nombre: (l) => (
       <Link href={`/admin/leads/${l.id}`} className={estilos.enlaceNombre}>
         {`${l.nombre} ${l.apellidos}`.trim()}
+        {l.estado_id === primerEstado && <i className="cuenta-lead" title="Lead nuevo">1</i>}
       </Link>
     ),
     etiquetas: (l) => (

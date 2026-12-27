@@ -678,3 +678,6 @@ main details.capsula[open]{background:var(--bl);border:1px solid var(--ln);borde
 .linea.herramientas{flex-wrap:wrap}.linea.herramientas input{min-width:140px}
 .g-cifra{display:block;font-size:24px;color:var(--az)}
 .g-nota{grid-column:1/-1;font-size:13px;color:var(--gr)}
+/* Lista de leads: nombres en negrita; los nuevos llevan su 1 rojo. */
+td[data-col=nombre] a{font-weight:700}
+.cuenta-lead{display:inline-grid;place-content:center;min-width:18px;height:18px;margin-left:8px;border-radius:99px;background:#dc2626;color:#fff;font-style:normal;font-size:11px;font-weight:700;vertical-align:middle}
